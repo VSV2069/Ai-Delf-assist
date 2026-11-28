@@ -22,7 +22,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   4 | Authentication & protected app shell              | 1 · Foundation     |   ✅   |
 |   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ✅   |
 |  5b | Admin console (super admin)                       | 1 · Foundation     |   ⬜   |
-|   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ⬜   |
+|   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ✅   |
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ⬜   |
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ⬜   |
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ⬜   |
@@ -159,13 +159,24 @@ the app.
 
 ## Phase 2 — Realtime AI & vertical slice
 
-### Day 6 — Conversation engine core + session API
+### Day 6 — Conversation engine core + session API ✅
 
-- Pure TypeScript engine (`src/ai`): context builder, CEFR adaptation profiles,
-  teacher personas, mode policies, instruction composer, lesson topics.
-- Session lifecycle API: create, heartbeat, complete, abandon (Zod, typed errors).
-- Postgres-backed rate limiting for expensive endpoints.
-- **Acceptance:** engine unit tests (snapshot instructions per level × mode); API tests.
+- Pure TypeScript engine (`src/ai/conversation`): CEFR level profiles (speed, sentence
+  length, vocabulary, grammar scope, correction style, elaboration threshold — monotonic
+  by level), teacher persona, friendly / strict / examiner policies, activities (speaking
+  topic, grammar-focused practice, free practice, placement), instruction composer,
+  provider-independent `SessionPlan` (speed, semantic-VAD eagerness, pause thresholds,
+  transcription keywords, engine version) and in-session control instructions.
+- Prompt-injection safety for learner-provided text (sanitised, quoted as data).
+- Context builder from the database: profile, goal, preferences, recurring mistakes
+  (30 days), previous report summary, catalogue material.
+- Session API: `POST /api/sessions`, `/api/sessions/:id/start|complete|abandon` —
+  same-origin (CSRF) check, Zod validation, error envelope, onboarding gate,
+  Postgres rate limit (30 sessions/hour), state machine with idempotent transitions,
+  optimistic-concurrency guard and server-computed durations (capped at 3 h).
+- Verified: 196 unit tests (35 engine incl. 18 level × mode combinations and a
+  reviewed snapshot; service tests with a fake client; route tests for 201/400/401/
+  403/404/409/429/500/503).
 
 ### Day 7 — Realtime transport
 
@@ -291,6 +302,7 @@ These are tracked so nothing is reported as done while unverified.
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |
+|   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                   |
 |  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                |
 |   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP. |
 |   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                            |

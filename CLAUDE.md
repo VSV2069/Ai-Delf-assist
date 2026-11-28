@@ -95,6 +95,18 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Auth errors are mapped with `authErrorMessage()`; never show raw provider messages;
   never reveal whether an email has an account (reset flow).
 
+## API rules (Route Handlers)
+
+- Wrap handlers in `handleRoute()` (`src/server/http.ts`): known `ApiError`s map to the
+  `{ error: { code, message, details? } }` envelope; anything else is logged by code and
+  returned as a generic 500. Never put internal messages in responses.
+- Every mutating handler calls `assertSameOrigin()` then `requireApiUser()` /
+  `requireApiLearner()`, then `parseJsonBody(request, schema)`.
+- Expensive endpoints call `enforceRateLimit(supabase, name)` before any provider call
+  (limits in `src/server/rate-limit.ts`).
+- Prompt changes: update `ENGINE_VERSION` when behaviour changes and review the
+  snapshot diff in `src/ai/conversation/__snapshots__/`.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

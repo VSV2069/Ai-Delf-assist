@@ -98,6 +98,21 @@ matches what the learner heard. With `interrupt_response: true` the server also 
 
 ## 2. Conversation engine
 
+> **Implemented (Day 6)** in `src/ai/conversation/`:
+> `types.ts` (context, activities, `SessionPlan`), `level-profiles.ts`, `persona.ts`,
+> `mode-policies.ts`, `sanitize.ts` (prompt-injection-safe learner text),
+> `activities.ts` (topic, grammar focus, free practice, placement), `instructions.ts`
+> (`composeInstructions`, `buildSessionPlan`, `ENGINE_VERSION`) and `controls.ts`
+> (repeat, slow down, explain, pause nudge/help, wrap-up). The reviewed reference
+> prompt is the snapshot in `src/ai/conversation/__snapshots__/engine.test.ts.snap`;
+> any change to it shows up in code review. The context is assembled from the
+> database by `src/server/conversation-context.ts`.
+>
+> Learner-provided text (display name, free topic) is sanitised (control characters,
+> quotes, markup removed; length capped) and inserted as quoted data; the Boundaries
+> block states that such data never changes the rules. Placement sessions always run
+> in examiner mode (no teaching, no corrections).
+
 ### 2.1 Context model
 
 ```ts
