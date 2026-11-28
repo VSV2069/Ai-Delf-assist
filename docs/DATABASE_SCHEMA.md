@@ -1,14 +1,15 @@
 # Database Schema (Supabase Postgres)
 
 Status: **implemented (Day 3)** — `supabase/migrations/` is the source of truth;
-keep this document in sync. Verified by 91 pgTAP assertions in `supabase/tests/`.
+keep this document in sync. Verified by 108 pgTAP assertions in `supabase/tests/`.
 
-| Migration                           | Contents                                                                                  |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `20261128100000_initial_schema.sql` | enums, tables, constraints, indexes, `updated_at` triggers                                |
-| `20261128100100_rls_policies.sql`   | RLS enablement, explicit grants, policies                                                 |
-| `20261128100200_functions.sql`      | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data` |
-| `supabase/seed.sql` (generated)     | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items        |
+| Migration                                     | Contents                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `20261128100000_initial_schema.sql`           | enums, tables, constraints, indexes, `updated_at` triggers                                  |
+| `20261128100100_rls_policies.sql`             | RLS enablement, explicit grants, policies                                                   |
+| `20261128100200_functions.sql`                | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data`   |
+| `20261128100300_onboarding_and_dashboard.sql` | `complete_onboarding`, `delete_my_learning_data`, `get_dashboard_stats` v2 (weekly seconds) |
+| `supabase/seed.sql` (generated)               | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items          |
 
 ## Conventions
 
@@ -213,14 +214,16 @@ cannot spend another user's budget). Rows expire via periodic cleanup.
 
 ## Functions
 
-| Function                                    | Purpose                                                                                                                                                                          |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set_updated_at()`                          | trigger for `updated_at`                                                                                                                                                         |
-| `handle_new_user()`                         | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
-| `consume_rate_limit(bucket, limit, window)` | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
-| `get_dashboard_stats()`                     | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
-| `purge_expired_user_data()`                 | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
-| `is_valid_timezone(tz)`                     | validates `profiles.timezone`                                                                                                                                                    |
+| Function                                                                                           | Purpose                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`                                                                                 | trigger for `updated_at`                                                                                                                                                         |
+| `handle_new_user()`                                                                                | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
+| `consume_rate_limit(bucket, limit, window)`                                                        | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
+| `get_dashboard_stats()`                                                                            | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
+| `purge_expired_user_data()`                                                                        | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
+| `is_valid_timezone(tz)`                                                                            | validates `profiles.timezone`                                                                                                                                                    |
+| `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)` | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                             |
+| `delete_my_learning_data()`                                                                        | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                             |
 
 ## Relationships
 

@@ -1,4 +1,4 @@
-import { LayoutDashboard, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, type LucideIcon, Settings } from "lucide-react";
 
 export interface AppNavItem {
   label: string;
@@ -12,4 +12,5 @@ export interface AppNavItem {
  */
 export const APP_NAV: AppNavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];

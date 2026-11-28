@@ -1,82 +1,119 @@
-import { MessagesSquare, UserRoundCog } from "lucide-react";
+import { Clock, Flame, GraduationCap, Mic } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { EmptyState } from "@/components/feedback/empty-state";
+import { ErrorState } from "@/components/feedback/error-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CEFR_LEVEL_INFO } from "@/domain/cefr";
-import { requireUser } from "@/server/auth/session";
-import { getProfile } from "@/server/profiles";
+import { LEARNING_OBJECTIVE_LABELS } from "@/domain/learning";
+import { isExamObjective } from "@/domain/onboarding";
+import {
+  PerformanceCard,
+  QuickActions,
+  RecentSessions,
+  RecommendationCard,
+  WeaknessesCard,
+  WeeklyGoalCard,
+} from "@/features/dashboard/dashboard-sections";
+import { StatTile } from "@/features/dashboard/stat-tile";
+import { daysUntil, formatDuration } from "@/lib/utils/format";
+import { getDashboardData } from "@/server/dashboard";
+import { getActiveGoal, requireOnboardedLearner } from "@/server/learner";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
 async function DashboardContent() {
-  const user = await requireUser("/dashboard");
-  const profile = await getProfile(user);
-  const name = profile?.display_name ?? "there";
-  const onboarded = Boolean(profile?.onboarding_completed_at);
+  const { user, profile } = await requireOnboardedLearner("/dashboard");
+  const goal = await getActiveGoal(user);
+
+  let data;
+  try {
+    data = await getDashboardData(user, {
+      level: profile.current_level,
+      mainDifficulty: goal?.main_difficulty ?? null,
+    });
+  } catch {
+    return (
+      <ErrorState description="We couldn’t load your progress right now. Please refresh in a moment." />
+    );
+  }
+
+  const { stats } = data;
+  const examDays =
+    goal?.target_exam_date && isExamObjective(goal.objective)
+      ? daysUntil(goal.target_exam_date)
+      : null;
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <p className="text-sm text-muted-foreground" lang="fr">
-          Bonjour,
-        </p>
-        <h1 className="font-display text-display-lg">{name}</h1>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground" lang="fr">
+            Bonjour,
+          </p>
+          <h1 className="font-display text-display-lg">{profile.display_name ?? "there"}</h1>
+        </div>
+        {goal ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {LEARNING_OBJECTIVE_LABELS[goal.objective]}
+            <Badge variant="brand">
+              {profile.current_level} → {profile.target_level}
+            </Badge>
+            {examDays !== null && examDays >= 0 ? (
+              <Badge variant="outline">Exam in {examDays} days</Badge>
+            ) : null}
+          </p>
+        ) : null}
       </header>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <UserRoundCog className="size-4 text-brand" aria-hidden="true" />
-              Learning profile
-            </CardTitle>
-            <CardDescription>
-              {onboarded
-                ? "Your teacher adapts every conversation to this profile."
-                : "Not set up yet — your level and goal let Camille adapt to you."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-xl bg-surface-sunken px-3 py-2.5">
-                <dt className="text-xs text-muted-foreground">Current level</dt>
-                <dd className="mt-0.5 font-medium">
-                  {profile?.current_level ? (
-                    <span className="flex items-center gap-2">
-                      <Badge variant="brand">{profile.current_level}</Badge>
-                      {CEFR_LEVEL_INFO[profile.current_level].name}
-                    </span>
-                  ) : (
-                    "Not set"
-                  )}
-                </dd>
-              </div>
-              <div className="rounded-xl bg-surface-sunken px-3 py-2.5">
-                <dt className="text-xs text-muted-foreground">Target level</dt>
-                <dd className="mt-0.5 font-medium">
-                  {profile?.target_level ? (
-                    <Badge variant="brand">{profile.target_level}</Badge>
-                  ) : (
-                    "Not set"
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </CardContent>
-        </Card>
-
-        <EmptyState
-          icon={MessagesSquare}
-          title="No sessions yet"
-          description="Your conversations with Camille, their transcripts and reports will appear here."
-          className="py-10"
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTile
+          icon={GraduationCap}
+          label="Current level"
+          value={profile.current_level}
+          caption={`${CEFR_LEVEL_INFO[profile.current_level].name} · target ${profile.target_level}`}
         />
+        <StatTile
+          icon={Flame}
+          label="Streak"
+          value={`${stats.current_streak_days} ${stats.current_streak_days === 1 ? "day" : "days"}`}
+          caption={
+            stats.current_streak_days > 0 ? "Keep it going today" : "Practise today to start one"
+          }
+        />
+        <StatTile
+          icon={Mic}
+          label="Speaking time"
+          value={formatDuration(stats.total_speaking_seconds)}
+          caption={`${formatDuration(stats.total_session_seconds)} in sessions`}
+        />
+        <StatTile
+          icon={Clock}
+          label="Completed"
+          value={stats.completed_lessons}
+          caption={`lessons · ${stats.completed_exams} exam simulations`}
+        />
+      </dl>
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <RecommendationCard recommendation={data.recommendation} />
+        <WeeklyGoalCard
+          weekSeconds={stats.week_session_seconds}
+          goalMinutes={goal?.weekly_minutes_goal ?? 120}
+        />
+      </div>
+
+      <QuickActions />
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <RecentSessions sessions={data.recentSessions} />
+        <div className="space-y-6">
+          <WeaknessesCard weaknesses={data.weaknesses} />
+          <PerformanceCard />
+        </div>
       </div>
     </div>
   );
@@ -89,9 +126,14 @@ function DashboardSkeleton() {
         <Skeleton className="h-4 w-16" />
         <Skeleton className="h-10 w-56" />
       </div>
-      <div className="grid gap-5 md:grid-cols-2">
-        <Skeleton className="h-48 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-28 rounded-2xl" />
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
       </div>
     </div>
   );

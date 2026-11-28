@@ -54,20 +54,20 @@ failures without contacting OpenAI.
 
 ## Required scenario matrix
 
-| #   | Scenario                            | Layer                                                  | Planned day |
-| --- | ----------------------------------- | ------------------------------------------------------ | ----------- |
-| 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅              | 4           |
-| 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅              | 4           |
-| 3   | Onboarding completion               | E2E + component                                        | 5           |
-| 4   | AI session creation                 | route integration                                      | 6           |
-| 5   | Microphone permission denied        | component + E2E                                        | 7           |
-| 6   | Camera permission denied            | component + E2E                                        | 10          |
-| 7   | Realtime connection failure         | adapter + E2E (`page.route`)                           | 7           |
-| 8   | AI response interruption (barge-in) | adapter (fixtures)                                     | 9           |
-| 9   | Session completion                  | route integration + E2E                                | 8           |
-| 10  | Evaluation generation               | unit (schema, evidence validation) + route integration | 9 / 14      |
-| 11  | Saving session history              | route integration + DB                                 | 8           |
-| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route integration         | 3 / 6       |
+| #   | Scenario                            | Layer                                                          | Planned day |
+| --- | ----------------------------------- | -------------------------------------------------------------- | ----------- |
+| 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅                      | 4           |
+| 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅                      | 4           |
+| 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅ | 5           |
+| 4   | AI session creation                 | route integration                                              | 6           |
+| 5   | Microphone permission denied        | component + E2E                                                | 7           |
+| 6   | Camera permission denied            | component + E2E                                                | 10          |
+| 7   | Realtime connection failure         | adapter + E2E (`page.route`)                                   | 7           |
+| 8   | AI response interruption (barge-in) | adapter (fixtures)                                             | 9           |
+| 9   | Session completion                  | route integration + E2E                                        | 8           |
+| 10  | Evaluation generation               | unit (schema, evidence validation) + route integration         | 9 / 14      |
+| 11  | Saving session history              | route integration + DB                                         | 8           |
+| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route integration                 | 3 / 6       |
 
 ## Definition of green (per segment)
 

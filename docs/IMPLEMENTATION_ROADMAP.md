@@ -20,7 +20,8 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   2 | Marketing landing page                            | 1 · Foundation     |   ⬜   |
 |   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ✅   |
 |   4 | Authentication & protected app shell              | 1 · Foundation     |   ✅   |
-|   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ⬜   |
+|   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ✅   |
+|  5b | Admin console (super admin)                       | 1 · Foundation     |   ⬜   |
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ⬜   |
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ⬜   |
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ⬜   |
@@ -110,15 +111,43 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
   sign-out, password reset, expired link, open-redirect refusal.
 - Interim: sign-up continues to `/onboarding`, which ships on Day 5.
 
-### Day 5 — Onboarding, settings/privacy & dashboard v1
+### Day 5 — Onboarding, settings/privacy & dashboard v1 ✅
 
-- Onboarding wizard: current level, target level, objective, intensity, main difficulty,
-  conversation style; optional placement conversation (wired on Day 9).
-- Settings: teacher mode default, support language, subtitles, transcript storage,
-  camera analysis opt-in, data retention, **delete my data / delete account**.
-- Dashboard v1 from real data: level, target, streak, speaking time, lessons, recent
-  sessions, weaknesses, recommended next lesson, quick actions — with empty states.
-- **Acceptance:** onboarding persists and gates the app; dashboard queries covered by tests.
+- Onboarding wizard (6 questions + review with "Edit"): current level with CEFR
+  "can do" descriptions, target level (never below current, next level suggested),
+  objective (+ optional exam date, DELF/DALF family hint), intensity, main difficulty,
+  conversation style. Saved atomically by `complete_onboarding()`; the dashboard and
+  future learning pages are gated by `requireOnboardedLearner()`. Sign-out available.
+- Settings: learning profile, classroom defaults (teacher mode, explanation language,
+  speed, subtitles, pause thresholds), privacy (transcript storage, camera observations,
+  automatic transcript deletion), name, delete learning data, delete account (secret
+  key; honest notice when not configured) — destructive actions require typing DELETE.
+- Dashboard v1 on real queries: level, streak, speaking time, completed lessons/exams,
+  weekly goal, deterministic next-lesson recommender (recurring mistakes → grammar
+  difficulty → level topics → stretch), recent sessions, recurring mistakes,
+  performance placeholder; quick actions labelled "Coming soon" until they ship.
+- Placement conversation: deferred to Day 9 (needs the live AI teacher); onboarding
+  uses self-assessment with can-do statements meanwhile.
+- Verified: 108 pgTAP assertions, 126 unit tests, 24 Playwright E2E (desktop + mobile)
+  including full onboarding, settings persistence, data and account deletion.
+
+### Day 5b — Admin console (super admin) ⬜
+
+Requested by the product owner on Day 4: see and control registrations from inside
+the app.
+
+- Role: `app_metadata.role = "admin"` (only settable with the secret key / SQL, never by
+  learners); `requireAdmin()` in the DAL; `/admin` hidden from everyone else (404).
+- Overview: sign-ups per day/week, confirmed vs unconfirmed, onboarding completion,
+  active learners, sessions and exam simulations; AI minutes and estimated cost once
+  the AI ships.
+- Users: searchable/filterable list (email, sign-up date, last sign-in, level, plan,
+  status); detail page with profile, goal and session metadata; actions: block/unblock,
+  delete, change plan.
+- Content: publish/unpublish learning materials.
+- Audit log table for every admin action. Privacy: admins see metadata and aggregates,
+  **not transcripts**; the privacy page is updated to disclose admin access.
+- Verified with pgTAP (admin-only access paths) and E2E (non-admins get 404).
 
 ## Phase 2 — Realtime AI & vertical slice
 
@@ -251,9 +280,10 @@ These are tracked so nothing is reported as done while unverified.
 
 ## Session log
 
-| Day | Date       | Notes                                                                                                                                                                                                      |
-| --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                        |
-|   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                           |
-|   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                 |
-|   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch. |
+| Day | Date       | Notes                                                                                                                                                                                                                                                       |
+| --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |
+|   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP. |
+|   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                            |
+|   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                                                                  |
+|   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch.                                                  |

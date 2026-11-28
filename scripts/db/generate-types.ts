@@ -37,6 +37,8 @@ interface TableInfo {
 interface FunctionInfo {
   name: string;
   args: { name: string; typname: string }[] | null;
+  /** Number of trailing arguments that have defaults (optional in RPC calls). */
+  defaultCount: number;
   returnsSet: boolean;
   returnTypname: string;
   outColumns: { name: string; typname: string }[] | null;
@@ -112,6 +114,7 @@ select json_build_object(
   'functions', (
     select json_agg(json_build_object(
       'name', p.proname,
+      'defaultCount', p.pronargdefaults,
       'args', (
         select json_agg(json_build_object(
           'name', p.proargnames[i],
@@ -220,9 +223,12 @@ ${relationships.join("\n")}
   });
 
   const functions = (db.functions ?? []).map((fn) => {
+    const firstOptional = (fn.args?.length ?? 0) - fn.defaultCount;
     const args =
       fn.args && fn.args.length > 0
-        ? `{ ${fn.args.map((a) => `${a.name}: ${tsType(a.typname, enums)}`).join("; ")} }`
+        ? `{ ${fn.args
+            .map((a, i) => `${a.name}${i >= firstOptional ? "?" : ""}: ${tsType(a.typname, enums)}`)
+            .join("; ")} }`
         : "never";
     let returns: string;
     if (fn.outColumns && fn.outColumns.length > 0) {

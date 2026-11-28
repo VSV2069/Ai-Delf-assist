@@ -847,9 +847,26 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      complete_onboarding: {
+        Args: {
+          p_current_level: Database["public"]["Enums"]["cefr_level"];
+          p_target_level: Database["public"]["Enums"]["cefr_level"];
+          p_objective: Database["public"]["Enums"]["learning_objective"];
+          p_intensity: Database["public"]["Enums"]["learning_intensity"];
+          p_main_difficulty: Database["public"]["Enums"]["main_difficulty"];
+          p_conversation_style: Database["public"]["Enums"]["conversation_style"];
+          p_weekly_minutes_goal: number;
+          p_target_exam_date?: string;
+        };
+        Returns: undefined;
+      };
       consume_rate_limit: {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number };
         Returns: { allowed: boolean; remaining: number; reset_at: string }[];
+      };
+      delete_my_learning_data: {
+        Args: never;
+        Returns: number;
       };
       get_dashboard_stats: {
         Args: never;
@@ -861,6 +878,7 @@ export type Database = {
           total_session_seconds: number;
           total_speaking_seconds: number;
           last_session_at: string;
+          week_session_seconds: number;
         }[];
       };
       is_valid_timezone: {

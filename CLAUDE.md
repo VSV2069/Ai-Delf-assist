@@ -83,6 +83,10 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   Server Action and Route Handler calls it — layouts and the proxy are not
   authorization boundaries.
 - Session reads live inside `<Suspense>`; the DAL calls `connection()` first.
+- Learning pages use `requireOnboardedLearner()` (`src/server/learner.ts`); settings and
+  onboarding use `requireUser()`.
+- Server Actions called from client components return `ActionResult`
+  (`src/lib/actions/result.ts`); log failures with `failure()` — codes only, no user data.
 - Redirect targets from input go through `safeNextPath()`; emailed links are built
   from `NEXT_PUBLIC_SITE_URL`.
 - Auth errors are mapped with `authErrorMessage()`; never show raw provider messages;

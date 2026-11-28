@@ -109,7 +109,7 @@ export default function PrivacyPage() {
           <li>Turn transcript storage on or off at any time.</li>
           <li>Opt in or out of camera measurements.</li>
           <li>Choose how long conversation transcripts are kept.</li>
-          <li>Delete individual sessions, all your learning data, or your whole account.</li>
+          <li>Delete all your learning data, or your whole account.</li>
         </ul>
         <p>
           These controls live in your account settings. Deleting your account permanently removes

@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 4 of 20 complete** (foundation, landing page, database, authentication). See
+> Status: **Day 5 of 20 complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard). Next: Day 5b admin console. See
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 

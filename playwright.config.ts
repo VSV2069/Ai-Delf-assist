@@ -40,6 +40,8 @@ export default defineConfig({
         NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${APP_PORT}`,
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}`,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e_mock",
+        // Test-only value understood by the mock (enables account deletion).
+        SUPABASE_SECRET_KEY: "sb_secret_e2e_mock",
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

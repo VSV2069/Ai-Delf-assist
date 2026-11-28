@@ -37,19 +37,21 @@ test("sign-up validates input before contacting the auth service", async ({ page
   await expect(page.getByLabel("Email")).toHaveValue("not-an-email");
 });
 
-test("new user registration signs the learner in", async ({ page }) => {
+test("new user registration signs the learner in and starts onboarding", async ({ page }) => {
   const email = uniqueEmail("new");
   await signUp(page, "Marie", email);
-  // Onboarding is the next step (built on Day 5); the learner is signed in.
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(
+    page.getByRole("heading", { name: "What is your French level today?" }),
+  ).toBeVisible();
+
+  // The dashboard waits for onboarding.
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/onboarding$/);
 
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Marie" })).toBeVisible();
-  await expect(page.getByText("No sessions yet")).toBeVisible();
-
-  // Guest-only pages now redirect to the dashboard.
+  // Guest-only pages redirect signed-in learners away.
   await page.goto("/sign-in");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).not.toHaveURL(/\/sign-in/);
 });
 
 test("registering an existing email shows a helpful error", async ({ page, context }) => {
@@ -62,10 +64,15 @@ test("registering an existing email shows a helpful error", async ({ page, conte
   await expect(page.getByText("An account with this email already exists.")).toBeVisible();
 });
 
-test("existing user login, wrong password, return path and sign-out", async ({ page, context }) => {
+test("existing user login, wrong password, return path and sign-out", async ({
+  page,
+  context,
+  request,
+}) => {
   const email = uniqueEmail("login");
   await signUp(page, "Bruno", email);
   await expect(page).toHaveURL(/\/onboarding$/);
+  await request.post(`${MOCK}/__onboard`, { data: { email } });
   await context.clearCookies();
 
   await page.goto("/dashboard");
@@ -110,10 +117,11 @@ test("an expired reset link is handled gracefully", async ({ page }) => {
   );
 });
 
-test("open redirects through ?next= are refused", async ({ page }) => {
+test("open redirects through ?next= are refused", async ({ page, request }) => {
   const email = uniqueEmail("redirect");
   await signUp(page, "Chloé", email);
   await expect(page).toHaveURL(/\/onboarding$/);
+  await request.post(`${MOCK}/__onboard`, { data: { email } });
   await page.context().clearCookies();
 
   await page.goto("/sign-in?next=//evil.example/phish");
