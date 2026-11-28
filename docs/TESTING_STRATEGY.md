@@ -2,16 +2,16 @@
 
 ## Commands
 
-| Command                 | What it runs                                                            |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                                |
-| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings   |
-| `npm run test`          | Vitest unit & component tests (jsdom)                                   |
-| `npm run test:coverage` | Same with V8 coverage                                                   |
-| `npm run check`         | typecheck → lint → test                                                 |
-| `npm run build`         | Production build (must pass before a segment is marked done)            |
-| `npm run test:e2e`      | Playwright end-to-end (added Day 4)                                     |
-| `npm run test:db`       | pgTAP schema/RLS/function tests on a throwaway Postgres (91 assertions) |
+| Command                 | What it runs                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                                                              |
+| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings                                 |
+| `npm run test`          | Vitest unit & component tests (jsdom)                                                                 |
+| `npm run test:coverage` | Same with V8 coverage                                                                                 |
+| `npm run check`         | typecheck → lint → test                                                                               |
+| `npm run build`         | Production build (must pass before a segment is marked done)                                          |
+| `npm run test:e2e`      | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
+| `npm run test:db`       | pgTAP schema/RLS/function tests on a throwaway Postgres (91 assertions)                               |
 
 ## Test layers
 
@@ -36,6 +36,15 @@
 
 ## Media in E2E
 
+### Auth stand-in
+
+`tests/e2e/mock-supabase.mjs` is an in-memory implementation of the Supabase Auth
+(GoTrue) and PostgREST endpoints used by the auth flows, with response and error
+shapes taken from `@supabase/auth-js`. It issues HS256 tokens, so `getClaims()`
+verifies them through `GET /auth/v1/user`. It lets E2E tests cover cookies, the proxy,
+server actions and the DAL without a hosted project. It is not a substitute for a
+smoke test against a real Supabase project (email delivery, rate limits).
+
 Chromium is launched with `--use-fake-ui-for-media-stream` and
 `--use-fake-device-for-media-stream` (synthetic microphone/camera). Permission-denied
 scenarios use a context without the `microphone`/`camera` permissions granted, or a
@@ -47,8 +56,8 @@ failures without contacting OpenAI.
 
 | #   | Scenario                            | Layer                                                  | Planned day |
 | --- | ----------------------------------- | ------------------------------------------------------ | ----------- |
-| 1   | New user registration               | E2E + action integration                               | 4           |
-| 2   | Existing user login                 | E2E + action integration                               | 4           |
+| 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅              | 4           |
+| 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅              | 4           |
 | 3   | Onboarding completion               | E2E + component                                        | 5           |
 | 4   | AI session creation                 | route integration                                      | 6           |
 | 5   | Microphone permission denied        | component + E2E                                        | 7           |
@@ -58,7 +67,7 @@ failures without contacting OpenAI.
 | 9   | Session completion                  | route integration + E2E                                | 8           |
 | 10  | Evaluation generation               | unit (schema, evidence validation) + route integration | 9 / 14      |
 | 11  | Saving session history              | route integration + DB                                 | 8           |
-| 12  | Accessing another user's data       | DB policy tests + route integration                    | 3 / 6       |
+| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route integration         | 3 / 6       |
 
 ## Definition of green (per segment)
 

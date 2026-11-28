@@ -19,7 +19,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   1 | Architecture, tooling & design system foundation  | 1 · Foundation     |   ✅   |
 |   2 | Marketing landing page                            | 1 · Foundation     |   ⬜   |
 |   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ✅   |
-|   4 | Authentication & protected app shell              | 1 · Foundation     |   ⬜   |
+|   4 | Authentication & protected app shell              | 1 · Foundation     |   ✅   |
 |   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ⬜   |
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ⬜   |
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ⬜   |
@@ -90,14 +90,25 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
   forged writes, consent enforcement, cascade deletion, functions) and 52 unit tests
   (seed validity + sync, enum sync with `src/domain`, type-level client contract).
 
-### Day 4 — Authentication & protected app shell
+### Day 4 — Authentication & protected app shell ✅
 
-- `@supabase/ssr` browser/server clients; `proxy.ts` session refresh + optimistic redirects.
-- Sign up, sign in, sign out, password reset (request + update), email confirmation
-  callback route; Zod-validated server actions; safe error messages.
-- Data Access Layer (`src/server/auth`) that re-verifies the user on every request.
-- Authenticated app shell (sidebar/top bar, mobile nav) with Suspense-streamed user UI.
-- **Acceptance:** auth unit tests; protected routes redirect when signed out.
+- `@supabase/ssr` clients: browser, server (per request), proxy (`updateSession` with the
+  library's `getAll`/`setAll` + no-cache headers), admin (secret key, server-only).
+- `src/proxy.ts`: session refresh + optimistic redirects; open-redirect-safe `?next=`.
+- Data Access Layer (`src/server/auth/session.ts`): `getClaims()`-verified user,
+  `connection()` so time-dependent token checks never run during prerendering.
+- Flows: sign up (profile metadata, time zone, plan), sign in, sign out, forgot
+  password (no account enumeration), reset password (recovery session gate),
+  `/auth/callback` (PKCE) and `/auth/confirm` (token hash) routes; Zod validation and
+  safe error mapping; "not configured" notice instead of a non-working form.
+- Authenticated shell: sidebar (desktop), top bar + nav (mobile), Suspense-streamed
+  user menu with sign-out; interim dashboard reading the real profile.
+- Verified: 93 unit/component tests (schemas, error mapping, actions with a mocked
+  client, redirect rules, aria wiring, not-configured page) and **16 Playwright E2E
+  tests** (desktop + mobile) against the real app with an in-memory Supabase Auth
+  stand-in: registration, duplicate email, login, wrong password, return path,
+  sign-out, password reset, expired link, open-redirect refusal.
+- Interim: sign-up continues to `/onboarding`, which ships on Day 5.
 
 ### Day 5 — Onboarding, settings/privacy & dashboard v1
 
@@ -243,5 +254,6 @@ These are tracked so nothing is reported as done while unverified.
 | Day | Date       | Notes                                                                                                                                                                                                      |
 | --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                        |
+|   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                           |
 |   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                 |
 |   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch. |

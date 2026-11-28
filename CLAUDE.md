@@ -19,6 +19,7 @@ npm run build          # production build — must pass at the end of every segm
 npm run test:watch     # Vitest watch mode
 npm run format         # Prettier (with Tailwind class sorting)
 npm run test:db        # pgTAP database tests (throwaway Postgres, no Docker needed)
+npm run test:e2e       # Playwright E2E (next dev + in-memory Supabase Auth stand-in)
 npm run db:reset       # recreate local test DB: shim + migrations + seed
 npm run db:types       # regenerate src/lib/supabase/database.types.ts
 npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
@@ -74,6 +75,18 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Tests live next to code (`*.test.ts(x)`); `server-only` is stubbed in Vitest.
 - Shared vocabulary (CEFR levels, modes, objectives) comes from `src/domain/*` and must
   stay in sync with the database enums.
+
+## Auth rules
+
+- Identity on the server comes only from `getSessionUser()` / `requireUser()`
+  (`src/server/auth/session.ts`, verified via `getClaims()`). Every protected page,
+  Server Action and Route Handler calls it — layouts and the proxy are not
+  authorization boundaries.
+- Session reads live inside `<Suspense>`; the DAL calls `connection()` first.
+- Redirect targets from input go through `safeNextPath()`; emailed links are built
+  from `NEXT_PUBLIC_SITE_URL`.
+- Auth errors are mapped with `authErrorMessage()`; never show raw provider messages;
+  never reveal whether an email has an account (reset flow).
 
 ## Database rules
 

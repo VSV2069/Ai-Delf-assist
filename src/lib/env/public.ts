@@ -35,3 +35,21 @@ export const publicEnv: PublicEnv = readPublicEnv();
 export function isSupabaseConfigured(env: PublicEnv = publicEnv): boolean {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
+
+export interface SupabasePublicConfig {
+  url: string;
+  publishableKey: string;
+}
+
+/** Returns the Supabase URL + publishable key, or null when not configured. */
+export function getSupabasePublicConfig(env: PublicEnv = publicEnv): SupabasePublicConfig | null {
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
+  return {
+    url: env.NEXT_PUBLIC_SUPABASE_URL,
+    publishableKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  };
+}
+
+export const SUPABASE_NOT_CONFIGURED_MESSAGE =
+  "Accounts are not available yet: this deployment has no Supabase project configured " +
+  "(NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).";

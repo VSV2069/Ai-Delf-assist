@@ -19,7 +19,8 @@
     "db:reset": "scripts/db/local.sh reset",
     "test:db": "scripts/db/local.sh test",
     "db:seed:generate": "tsx scripts/db/generate-seed.ts",
-    "db:types": "tsx scripts/db/generate-types.ts && prettier --write src/lib/supabase/database.types.ts"
+    "db:types": "tsx scripts/db/generate-types.ts && prettier --write src/lib/supabase/database.types.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -38,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

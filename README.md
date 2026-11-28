@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 3 of 20 complete** (foundation, landing page, database). See
+> Status: **Day 4 of 20 complete** (foundation, landing page, database, authentication). See
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
@@ -41,7 +41,14 @@ production build.
    `supabase/seed.sql` in the Supabase SQL editor, or `npx supabase db reset --linked`
    on a fresh project (this wipes data).
 4. In Authentication → URL configuration, set the site URL and add
-   `<site>/auth/callback` to the redirect URLs.
+   `<site>/auth/callback` and `<site>/auth/confirm` to the redirect URLs.
+5. Recommended (links then work even when opened on another device): in
+   Authentication → Email templates, point the links at the token-hash route:
+   - Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding`
+   - Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+
+   The default templates also work through `/auth/callback` (PKCE), but only in the
+   browser where the request was made.
 
 Local development and tests:
 
@@ -55,14 +62,15 @@ Seed content lives in `src/content/*.ts`; regenerate `supabase/seed.sql` with
 
 ## Scripts
 
-| Script                                          | Purpose                        |
-| ----------------------------------------------- | ------------------------------ |
-| `npm run dev`                                   | Development server             |
-| `npm run build` / `npm start`                   | Production build / serve       |
-| `npm run check`                                 | Typecheck + lint + unit tests  |
-| `npm run test` / `test:watch` / `test:coverage` | Vitest                         |
-| `npm run format`                                | Prettier                       |
-| `npm run test:db` / `db:reset` / `db:types`     | Database tests / reset / types |
+| Script                                          | Purpose                                                  |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| `npm run dev`                                   | Development server                                       |
+| `npm run build` / `npm start`                   | Production build / serve                                 |
+| `npm run check`                                 | Typecheck + lint + unit tests                            |
+| `npm run test` / `test:watch` / `test:coverage` | Vitest                                                   |
+| `npm run format`                                | Prettier                                                 |
+| `npm run test:db` / `db:reset` / `db:types`     | Database tests / reset / types                           |
+| `npm run test:e2e`                              | Playwright E2E (uses a mock auth server; no keys needed) |
 
 ## Environment variables
 
