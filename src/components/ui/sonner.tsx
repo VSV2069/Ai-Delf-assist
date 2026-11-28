@@ -3,14 +3,19 @@
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
+
 /**
  * App-wide toast host. Trigger toasts with `import { toast } from "sonner"`.
  * Styled with design tokens so it follows light/dark surfaces.
+ * Bottom-right on larger screens, top-center on phones.
  */
 export function Toaster(props: ToasterProps) {
+  // On phones, bottom toasts cover primary actions; show them at the top instead.
+  const isPhone = useMediaQuery("(max-width: 639px)");
   return (
     <Sonner
-      position="bottom-right"
+      position={isPhone ? "top-center" : "bottom-right"}
       closeButton
       icons={{
         success: <CircleCheck className="size-4 text-success" />,

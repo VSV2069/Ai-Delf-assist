@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -37,5 +38,6 @@ export async function saveLearningProfileAction(
   }
 
   if (mode === "onboarding") redirect("/dashboard");
+  refresh();
   return { ok: true };
 }

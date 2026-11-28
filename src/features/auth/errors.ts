@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
     "This link is invalid or was opened in a different browser. Request a new one.",
   bad_code_verifier: "This link was opened in a different browser. Request a new one.",
   link_invalid: "This link is invalid or has already been used. Request a new one.",
+  user_banned: "This account has been suspended. Contact support if you think this is a mistake.",
   not_configured: "Accounts are not available on this deployment yet.",
 };
 

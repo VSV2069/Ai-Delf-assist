@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 5 of 20 complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard). Next: Day 5b admin console. See
+> Status: **Day 5b complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard, admin console). Next: Day 6 — conversation engine.
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
@@ -59,6 +59,29 @@ Local development and tests:
 
 Seed content lives in `src/content/*.ts`; regenerate `supabase/seed.sql` with
 `npm run db:seed:generate`. Regenerate DB types with `npm run db:types`.
+
+## Super admin (admin console)
+
+The admin console lives at `/admin`. Everyone without the admin role gets a 404.
+
+1. Sign up in the app with your own email (and confirm it).
+2. In the Supabase dashboard → SQL editor, run once:
+   ```sql
+   update auth.users
+   set raw_app_meta_data = raw_app_meta_data || '{"role": "admin"}'
+   where email = 'you@example.com';
+   ```
+3. Sign out and sign in again (the role is added to your session token at sign-in).
+   Open the account menu → **Admin console**.
+
+What it shows: registrations (search, filters, status), sign-ups per day, onboarding
+and activity counts, each learner's account metadata and session list, content
+publishing, and an audit log of every admin action. It never shows transcripts,
+reports or detected mistakes. Blocking and deleting accounts need
+`SUPABASE_SECRET_KEY`; the read-only views work without it.
+
+To revoke: `update auth.users set raw_app_meta_data = raw_app_meta_data - 'role' where email = '…';`
+— access stops immediately (the database re-checks on every request).
 
 ## Scripts
 

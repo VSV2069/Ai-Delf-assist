@@ -23,6 +23,10 @@ let revokedAccess = new Set();
 let resetRequests = [];
 /** @type {Map<string, {profile: Record<string, unknown>, preferences: Record<string, unknown>, goals: Record<string, unknown>[]}>} */
 let learnerState = new Map();
+/** @type {{id: string, created_at: string, action: string, actor_id: string, target_user_id: string | null, target_material_id: string | null}[]} */
+let auditLog = [];
+/** @type {Map<string, boolean>} material id → published */
+let publishedState = new Map();
 
 const CATALOGUE = [
   {
@@ -140,7 +144,8 @@ function userJson(user) {
     confirmed_at: user.createdAt,
     created_at: user.createdAt,
     updated_at: user.createdAt,
-    app_metadata: { provider: "email", providers: ["email"] },
+    app_metadata: { provider: "email", providers: ["email"], ...(user.appMetadata ?? {}) },
+    banned_until: user.bannedUntil ?? null,
     user_metadata: user.metadata,
     identities: [{ id: user.id, provider: "email" }],
   };
@@ -157,6 +162,7 @@ function sessionFor(user) {
     iat: now,
     exp: now + expiresIn,
     session_id: randomUUID(),
+    app_metadata: { provider: "email", ...(user.appMetadata ?? {}) },
   });
   const refreshToken = randomBytes(16).toString("hex");
   refreshTokens.set(refreshToken, user.id);
@@ -213,6 +219,14 @@ const server = createServer(async (req, res) => {
       const target = findUserById(adminUser[1]);
       if (!target) return authError(res, 404, "user_not_found", "User not found");
       if (req.method === "GET") return send(res, 200, userJson(target));
+      if (req.method === "PUT") {
+        const body = await readJson(req);
+        if (body.ban_duration === "none") target.bannedUntil = null;
+        else if (typeof body.ban_duration === "string") {
+          target.bannedUntil = new Date(Date.now() + 100 * 365 * 86_400_000).toISOString();
+        }
+        return send(res, 200, userJson(target));
+      }
       if (req.method === "DELETE") {
         usersByEmail.delete(target.email);
         learnerState.delete(target.id);
@@ -230,6 +244,8 @@ const server = createServer(async (req, res) => {
         revokedAccess = new Set();
         resetRequests = [];
         learnerState = new Map();
+        auditLog = [];
+        publishedState = new Map();
         return send(res, 200, { ok: true });
 
       case "GET /__reset-requests":
@@ -264,6 +280,10 @@ const server = createServer(async (req, res) => {
           if (!user || user.password !== body.password) {
             return authError(res, 400, "invalid_credentials", "Invalid login credentials");
           }
+          if (user.bannedUntil && Date.parse(user.bannedUntil) > Date.now()) {
+            return authError(res, 400, "user_banned", "User is banned");
+          }
+          user.lastSignInAt = new Date().toISOString();
           return send(res, 200, sessionFor(user));
         }
         if (grant === "refresh_token") {
@@ -317,6 +337,186 @@ const server = createServer(async (req, res) => {
         return send(res, 200, user ? { exists: true, ...stateFor(user) } : { exists: false });
       }
 
+      case "POST /__make-admin": {
+        const body = await readJson(req);
+        const user = usersByEmail.get(String(body.email ?? "").toLowerCase());
+        if (!user) return send(res, 404, { message: "unknown user" });
+        user.appMetadata = { ...(user.appMetadata ?? {}), role: "admin" };
+        return send(res, 200, { ok: true });
+      }
+
+      case "POST /rest/v1/rpc/is_admin": {
+        const { user } = bearerUser(req);
+        return send(res, 200, user?.appMetadata?.role === "admin");
+      }
+
+      case "POST /rest/v1/rpc/admin_overview":
+      case "POST /rest/v1/rpc/admin_list_users":
+      case "POST /rest/v1/rpc/admin_get_user":
+      case "POST /rest/v1/rpc/admin_list_materials":
+      case "POST /rest/v1/rpc/admin_set_material_published":
+      case "POST /rest/v1/rpc/admin_list_audit":
+      case "POST /rest/v1/rpc/admin_record_action": {
+        const { user: actor } = bearerUser(req);
+        if (actor?.appMetadata?.role !== "admin") {
+          return send(res, 403, { code: "42501", message: "admin only" });
+        }
+        const args = await readJson(req);
+        const fn = url.pathname.split("/").pop();
+        const users = [...usersByEmail.values()];
+        const isBanned = (u) => Boolean(u.bannedUntil && Date.parse(u.bannedUntil) > Date.now());
+        const audit = (action, extra) =>
+          auditLog.unshift({
+            id: randomUUID(),
+            created_at: new Date().toISOString(),
+            action,
+            actor_id: actor.id,
+            target_user_id: null,
+            target_material_id: null,
+            ...extra,
+          });
+
+        if (fn === "admin_overview") {
+          const days = [...Array(14).keys()].map((i) => {
+            const day = new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10);
+            return { day, count: users.filter((u) => u.createdAt.slice(0, 10) === day).length };
+          });
+          return send(res, 200, {
+            total_users: users.length,
+            confirmed_users: users.length,
+            onboarded_users: users.filter((u) => stateFor(u).profile.onboarding_completed_at)
+              .length,
+            blocked_users: users.filter(isBanned).length,
+            signups_today: days.at(-1).count,
+            signups_7d: users.length,
+            signups_30d: users.length,
+            active_learners_7d: 0,
+            sessions_7d: 0,
+            completed_sessions_total: 0,
+            exam_attempts_7d: 0,
+            daily_signups: days,
+          });
+        }
+        if (fn === "admin_list_users") {
+          const term = String(args.p_search ?? "").toLowerCase();
+          const rows = users
+            .filter(
+              (u) =>
+                !term ||
+                u.email.includes(term) ||
+                String(u.metadata.display_name ?? "")
+                  .toLowerCase()
+                  .includes(term),
+            )
+            .filter((u) =>
+              args.p_filter === "blocked"
+                ? isBanned(u)
+                : args.p_filter === "admins"
+                  ? u.appMetadata?.role === "admin"
+                  : true,
+            )
+            .map((u) => {
+              const state = stateFor(u);
+              return {
+                id: u.id,
+                email: u.email,
+                display_name: state.profile.display_name,
+                created_at: u.createdAt,
+                last_sign_in_at: u.lastSignInAt ?? null,
+                email_confirmed_at: u.createdAt,
+                banned_until: u.bannedUntil ?? null,
+                is_admin: u.appMetadata?.role === "admin",
+                current_level: state.profile.current_level,
+                target_level: state.profile.target_level,
+                onboarding_completed_at: state.profile.onboarding_completed_at,
+                session_count: 0,
+                last_session_at: null,
+              };
+            });
+          return send(
+            res,
+            200,
+            rows.map((row) => ({ ...row, total_count: rows.length })),
+          );
+        }
+        if (fn === "admin_get_user") {
+          const target = findUserById(args.p_user_id);
+          if (!target) return send(res, 400, { code: "P0002", message: "user not found" });
+          const state = stateFor(target);
+          audit("user_viewed", { target_user_id: target.id });
+          return send(res, 200, {
+            account: {
+              id: target.id,
+              email: target.email,
+              created_at: target.createdAt,
+              last_sign_in_at: target.lastSignInAt ?? null,
+              email_confirmed_at: target.createdAt,
+              banned_until: target.bannedUntil ?? null,
+              is_admin: target.appMetadata?.role === "admin",
+              signup_plan: target.metadata.signup_plan ?? null,
+            },
+            profile: state.profile,
+            goal: state.goals.find((g) => g.is_active) ?? null,
+            privacy: {
+              store_transcripts: state.preferences.store_transcripts,
+              camera_analysis_enabled: state.preferences.camera_analysis_enabled,
+              data_retention_days: state.preferences.data_retention_days,
+            },
+            sessions: [],
+            session_totals: { total: 0, completed: 0, total_seconds: 0 },
+          });
+        }
+        if (fn === "admin_list_materials") {
+          return send(
+            res,
+            200,
+            CATALOGUE.map((m) => ({
+              id: m.id,
+              slug: m.slug,
+              kind: m.kind,
+              level: m.level,
+              title: m.title,
+              is_published: publishedState.get(m.id) ?? true,
+              version: 1,
+              updated_at: new Date().toISOString(),
+            })),
+          );
+        }
+        if (fn === "admin_set_material_published") {
+          publishedState.set(args.p_material_id, Boolean(args.p_published));
+          audit(args.p_published ? "material_published" : "material_unpublished", {
+            target_material_id: args.p_material_id,
+          });
+          res.writeHead(204);
+          return res.end();
+        }
+        if (fn === "admin_record_action") {
+          audit(args.p_action, { target_user_id: args.p_target_user_id ?? null });
+          res.writeHead(204);
+          return res.end();
+        }
+        if (fn === "admin_list_audit") {
+          return send(
+            res,
+            200,
+            auditLog.slice(0, args.p_limit ?? 50).map((entry) => ({
+              id: entry.id,
+              created_at: entry.created_at,
+              action: entry.action,
+              actor_email: findUserById(entry.actor_id)?.email ?? null,
+              target_user_id: entry.target_user_id,
+              target_email: entry.target_user_id
+                ? (findUserById(entry.target_user_id)?.email ?? null)
+                : null,
+              target_material_title:
+                CATALOGUE.find((m) => m.id === entry.target_material_id)?.title ?? null,
+              details: {},
+            })),
+          );
+        }
+        return send(res, 404, { message: "unknown admin function" });
+      }
+
       case "POST /rest/v1/rpc/complete_onboarding": {
         const { user } = bearerUser(req);
         if (!user) return send(res, 401, { code: "42501", message: "authentication required" });
@@ -357,7 +557,8 @@ const server = createServer(async (req, res) => {
             if (state && table === "user_preferences") rows = [state.preferences];
             if (state && table === "learning_goals")
               rows = state.goals.filter((goal) => goal.is_active);
-            if (table === "learning_materials") rows = CATALOGUE;
+            if (table === "learning_materials")
+              rows = CATALOGUE.filter((m) => publishedState.get(m.id) ?? true);
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1

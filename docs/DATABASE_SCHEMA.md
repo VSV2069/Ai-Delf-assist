@@ -1,15 +1,16 @@
 # Database Schema (Supabase Postgres)
 
 Status: **implemented (Day 3)** — `supabase/migrations/` is the source of truth;
-keep this document in sync. Verified by 108 pgTAP assertions in `supabase/tests/`.
+keep this document in sync. Verified by 135 pgTAP assertions in `supabase/tests/`.
 
-| Migration                                     | Contents                                                                                    |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `20261128100000_initial_schema.sql`           | enums, tables, constraints, indexes, `updated_at` triggers                                  |
-| `20261128100100_rls_policies.sql`             | RLS enablement, explicit grants, policies                                                   |
-| `20261128100200_functions.sql`                | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data`   |
-| `20261128100300_onboarding_and_dashboard.sql` | `complete_onboarding`, `delete_my_learning_data`, `get_dashboard_stats` v2 (weekly seconds) |
-| `supabase/seed.sql` (generated)               | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items          |
+| Migration                                     | Contents                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `20261128100000_initial_schema.sql`           | enums, tables, constraints, indexes, `updated_at` triggers                                                  |
+| `20261128100100_rls_policies.sql`             | RLS enablement, explicit grants, policies                                                                   |
+| `20261128100200_functions.sql`                | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data`                   |
+| `20261128100300_onboarding_and_dashboard.sql` | `complete_onboarding`, `delete_my_learning_data`, `get_dashboard_stats` v2 (weekly seconds)                 |
+| `20261128100400_admin_console.sql`            | `is_admin`, `admin_audit_log`, admin overview / users / user detail / materials / publish / audit functions |
+| `supabase/seed.sql` (generated)               | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items                          |
 
 ## Conventions
 
@@ -212,18 +213,29 @@ Only reachable through `consume_rate_limit(p_bucket text, p_limit int, p_window_
 (security definer, keys derived from `auth.uid()` inside the function so callers
 cannot spend another user's budget). Rows expire via periodic cleanup.
 
+### `admin_audit_log`
+
+`id`, `actor_id → profiles on delete set null`, `action admin_action`
+(user_viewed, user_blocked, user_unblocked, user_deleted, material_published,
+material_unpublished), `target_user_id uuid` (no FK — survives account deletion),
+`target_material_id → learning_materials on delete set null`, `details jsonb`,
+`created_at default clock_timestamp()`. RLS: select for admins only; writes only through
+the audited functions.
+
 ## Functions
 
-| Function                                                                                           | Purpose                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set_updated_at()`                                                                                 | trigger for `updated_at`                                                                                                                                                         |
-| `handle_new_user()`                                                                                | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
-| `consume_rate_limit(bucket, limit, window)`                                                        | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
-| `get_dashboard_stats()`                                                                            | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
-| `purge_expired_user_data()`                                                                        | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
-| `is_valid_timezone(tz)`                                                                            | validates `profiles.timezone`                                                                                                                                                    |
-| `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)` | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                             |
-| `delete_my_learning_data()`                                                                        | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                             |
+| Function                                                                                                                                                                                                                  | Purpose                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`                                                                                                                                                                                                        | trigger for `updated_at`                                                                                                                                                         |
+| `handle_new_user()`                                                                                                                                                                                                       | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
+| `consume_rate_limit(bucket, limit, window)`                                                                                                                                                                               | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
+| `get_dashboard_stats()`                                                                                                                                                                                                   | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
+| `purge_expired_user_data()`                                                                                                                                                                                               | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
+| `is_valid_timezone(tz)`                                                                                                                                                                                                   | validates `profiles.timezone`                                                                                                                                                    |
+| `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)`                                                                                                                        | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                             |
+| `delete_my_learning_data()`                                                                                                                                                                                               | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                             |
+| `is_admin()`                                                                                                                                                                                                              | security definer: `auth.users.raw_app_meta_data ->> 'role' = 'admin'` for the caller, read fresh on every call                                                                   |
+| `admin_overview()`, `admin_list_users(search, filter, limit, offset)`, `admin_get_user(id)`, `admin_list_materials()`, `admin_set_material_published(id, published)`, `admin_list_audit(limit)`, `admin_record_action(…)` | security definer, refuse non-admins (42501); metadata and aggregates only; views and changes are written to `admin_audit_log`                                                    |
 
 ## Relationships
 

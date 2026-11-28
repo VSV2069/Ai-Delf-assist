@@ -8,6 +8,8 @@ import type { Database } from "./database.types";
 export interface SessionUpdate {
   response: NextResponse;
   isAuthenticated: boolean;
+  /** app_metadata.role claim — optimistic only; the DAL re-checks the database. */
+  hasAdminClaim: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ export async function updateSession(request: NextRequest): Promise<SessionUpdate
   let response = NextResponse.next({ request });
   const config = getSupabasePublicConfig();
   if (!config) {
-    return { response, isAuthenticated: false };
+    return { response, isAuthenticated: false, hasAdminClaim: false };
   }
 
   const supabase = createServerClient<Database>(config.url, config.publishableKey, {
@@ -47,10 +49,16 @@ export async function updateSession(request: NextRequest): Promise<SessionUpdate
     // Do not run code between client creation and getClaims(): it refreshes
     // an expired session and verifies the JWT.
     const { data, error } = await supabase.auth.getClaims();
-    return { response, isAuthenticated: !error && Boolean(data?.claims?.sub) };
+    const claims = error ? undefined : data?.claims;
+    const appMetadata = claims?.app_metadata as { role?: unknown } | undefined;
+    return {
+      response,
+      isAuthenticated: Boolean(claims?.sub),
+      hasAdminClaim: appMetadata?.role === "admin",
+    };
   } catch {
     // Auth service unreachable: treat as signed out for optimistic routing;
     // protected pages still verify through the DAL.
-    return { response, isAuthenticated: false };
+    return { response, isAuthenticated: false, hasAdminClaim: false };
   }
 }

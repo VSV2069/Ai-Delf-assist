@@ -87,10 +87,22 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   onboarding use `requireUser()`.
 - Server Actions called from client components return `ActionResult`
   (`src/lib/actions/result.ts`); log failures with `failure()` — codes only, no user data.
+  Mutating actions call `refresh()` (next/cache) so `<Activity>`-kept routes don't go stale.
+- Client components using `usePathname()`/`useSearchParams()` in layouts render inside
+  `<Suspense>` with a static fallback (required on dynamic routes).
 - Redirect targets from input go through `safeNextPath()`; emailed links are built
   from `NEXT_PUBLIC_SITE_URL`.
 - Auth errors are mapped with `authErrorMessage()`; never show raw provider messages;
   never reveal whether an email has an account (reset flow).
+
+## Admin rules
+
+- Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);
+  non-admins get `notFound()`. Admin data comes from the `admin_*` SECURITY DEFINER
+  functions — never widen learner RLS policies for admins.
+- Admin views show metadata and aggregates only — never transcripts, reports or
+  detected mistakes. Log admin actions (`admin_record_action` or inside the function).
+- Admins can't act on their own account from the console.
 
 ## Database rules
 

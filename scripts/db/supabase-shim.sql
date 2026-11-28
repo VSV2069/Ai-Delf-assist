@@ -37,6 +37,11 @@ create table if not exists auth.users (
   updated_at timestamptz not null default now()
 );
 
+-- Columns of the real auth.users that our admin functions read.
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
+alter table auth.users add column if not exists last_sign_in_at timestamptz;
+alter table auth.users add column if not exists banned_until timestamptz;
+
 -- Same resolution order as Supabase's auth.uid()
 create or replace function auth.uid() returns uuid
 language sql stable as $$

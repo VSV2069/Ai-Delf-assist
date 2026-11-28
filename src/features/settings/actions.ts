@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -32,6 +33,7 @@ export async function updatePreferencesAction(input: unknown): Promise<ActionRes
     .eq("user_id", user.id);
   if (error)
     return failure("We couldn’t save your settings. Please try again.", "preferences", error);
+  refresh();
   return { ok: true };
 }
 
@@ -47,6 +49,7 @@ export async function updateDisplayNameAction(input: unknown): Promise<ActionRes
     .update({ display_name: parsed.data })
     .eq("id", user.id);
   if (error) return failure("We couldn’t save your name. Please try again.", "display-name", error);
+  refresh();
   return { ok: true };
 }
 
@@ -61,6 +64,7 @@ export async function deleteLearningDataAction(
   const { data, error } = await supabase.rpc("delete_my_learning_data");
   if (error)
     return failure("We couldn’t delete your data. Please try again.", "delete-data", error);
+  refresh();
   return { ok: true, data: { deletedSessions: data ?? 0 } };
 }
 

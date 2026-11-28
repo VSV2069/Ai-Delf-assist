@@ -16,6 +16,7 @@ export const PROTECTED_PREFIXES = [
   "/progress",
   "/reports",
   "/settings",
+  "/admin",
 ] as const;
 
 /** Pages that make no sense once signed in. */
@@ -27,6 +28,10 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some((prefix) => matchesPrefix(pathname, prefix));
+}
+
+export function isAdminPath(pathname: string): boolean {
+  return matchesPrefix(pathname, "/admin");
 }
 
 export function isGuestOnlyPath(pathname: string): boolean {

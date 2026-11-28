@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useTransition } from "react";
 
 import {
@@ -18,6 +19,7 @@ interface UserMenuClientProps {
   name: string;
   email: string | null;
   compact?: boolean;
+  isAdmin?: boolean;
 }
 
 function initialsOf(name: string): string {
@@ -31,7 +33,12 @@ function initialsOf(name: string): string {
   );
 }
 
-export function UserMenuClient({ name, email, compact = false }: UserMenuClientProps) {
+export function UserMenuClient({
+  name,
+  email,
+  compact = false,
+  isAdmin = false,
+}: UserMenuClientProps) {
   const [pending, startTransition] = useTransition();
 
   return (
@@ -63,6 +70,17 @@ export function UserMenuClient({ name, email, compact = false }: UserMenuClientP
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {isAdmin ? (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href="/admin">
+                <ShieldCheck />
+                Admin console
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuItem
           variant="destructive"
           disabled={pending}

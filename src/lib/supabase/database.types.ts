@@ -9,6 +9,51 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_audit_log: {
+        Row: {
+          id: string;
+          actor_id: string | null;
+          action: Database["public"]["Enums"]["admin_action"];
+          target_user_id: string | null;
+          target_material_id: string | null;
+          details: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_id?: string | null;
+          action: Database["public"]["Enums"]["admin_action"];
+          target_user_id?: string | null;
+          target_material_id?: string | null;
+          details?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          actor_id?: string | null;
+          action?: Database["public"]["Enums"]["admin_action"];
+          target_user_id?: string | null;
+          target_material_id?: string | null;
+          details?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_log_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "admin_audit_log_target_material_id_fkey";
+            columns: ["target_material_id"];
+            isOneToOne: false;
+            referencedRelation: "learning_materials";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       conversation_messages: {
         Row: {
           id: string;
@@ -847,6 +892,72 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_get_user: {
+        Args: { p_user_id: string };
+        Returns: Json;
+      };
+      admin_list_audit: {
+        Args: { p_limit?: number };
+        Returns: {
+          id: string;
+          created_at: string;
+          action: Database["public"]["Enums"]["admin_action"];
+          actor_email: string;
+          target_user_id: string;
+          target_email: string;
+          target_material_title: string;
+          details: Json;
+        }[];
+      };
+      admin_list_materials: {
+        Args: never;
+        Returns: {
+          id: string;
+          slug: string;
+          kind: Database["public"]["Enums"]["material_kind"];
+          level: Database["public"]["Enums"]["cefr_level"];
+          title: string;
+          is_published: boolean;
+          version: number;
+          updated_at: string;
+        }[];
+      };
+      admin_list_users: {
+        Args: { p_search?: string; p_filter?: string; p_limit?: number; p_offset?: number };
+        Returns: {
+          id: string;
+          email: string;
+          display_name: string;
+          created_at: string;
+          last_sign_in_at: string;
+          email_confirmed_at: string;
+          banned_until: string;
+          is_admin: boolean;
+          current_level: Database["public"]["Enums"]["cefr_level"];
+          target_level: Database["public"]["Enums"]["cefr_level"];
+          onboarding_completed_at: string;
+          session_count: number;
+          last_session_at: string;
+          total_count: number;
+        }[];
+      };
+      admin_overview: {
+        Args: never;
+        Returns: Json;
+      };
+      admin_record_action: {
+        Args: {
+          p_action: Database["public"]["Enums"]["admin_action"];
+          p_target_user_id?: string;
+          p_target_material_id?: string;
+          p_details?: Json;
+        };
+        Returns: undefined;
+      };
+      admin_set_material_published: {
+        Args: { p_material_id: string; p_published: boolean };
+        Returns: undefined;
+      };
       complete_onboarding: {
         Args: {
           p_current_level: Database["public"]["Enums"]["cefr_level"];
@@ -881,6 +992,10 @@ export type Database = {
           week_session_seconds: number;
         }[];
       };
+      is_admin: {
+        Args: never;
+        Returns: boolean;
+      };
       is_valid_timezone: {
         Args: { tz: string };
         Returns: boolean;
@@ -891,6 +1006,13 @@ export type Database = {
       };
     };
     Enums: {
+      admin_action:
+        | "user_viewed"
+        | "user_blocked"
+        | "user_unblocked"
+        | "user_deleted"
+        | "material_published"
+        | "material_unpublished";
       cefr_level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
       conversation_style: "casual" | "balanced" | "academic";
       exam_attempt_status: "in_progress" | "completed" | "abandoned";
@@ -944,6 +1066,14 @@ export type Enums<T extends keyof PublicSchema["Enums"]> = PublicSchema["Enums"]
 export const Constants = {
   public: {
     Enums: {
+      admin_action: [
+        "user_viewed",
+        "user_blocked",
+        "user_unblocked",
+        "user_deleted",
+        "material_published",
+        "material_unpublished",
+      ],
       cefr_level: ["A1", "A2", "B1", "B2", "C1", "C2"],
       conversation_style: ["casual", "balanced", "academic"],
       exam_attempt_status: ["in_progress", "completed", "abandoned"],

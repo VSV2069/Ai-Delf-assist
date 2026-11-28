@@ -7,17 +7,25 @@ import { cn } from "@/lib/utils/cn";
 
 import { APP_NAV } from "./nav";
 
-export function AppNavLinks({
-  orientation = "vertical",
-}: {
+interface AppNavLinksProps {
   orientation?: "vertical" | "horizontal";
-}) {
-  const pathname = usePathname();
+}
 
+/** Uses the URL, so render it inside <Suspense> (required on dynamic routes). */
+export function AppNavLinks(props: AppNavLinksProps) {
+  return <AppNavList {...props} pathname={usePathname()} />;
+}
+
+/** Presentational list; `pathname: null` renders without an active item (Suspense fallback). */
+export function AppNavList({
+  orientation = "vertical",
+  pathname,
+}: AppNavLinksProps & { pathname: string | null }) {
   return (
     <ul className={cn("flex gap-1", orientation === "vertical" ? "flex-col" : "flex-row")}>
       {APP_NAV.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active =
+          pathname !== null && (pathname === item.href || pathname.startsWith(`${item.href}/`));
         return (
           <li key={item.href}>
             <Link

@@ -11,7 +11,7 @@
 | `npm run check`         | typecheck → lint → test                                                                               |
 | `npm run build`         | Production build (must pass before a segment is marked done)                                          |
 | `npm run test:e2e`      | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
-| `npm run test:db`       | pgTAP schema/RLS/function tests on a throwaway Postgres (91 assertions)                               |
+| `npm run test:db`       | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (135 assertions)                        |
 
 ## Test layers
 

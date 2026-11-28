@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { resolveAuthRedirect } from "@/lib/auth/routes";
+import { isAdminPath, resolveAuthRedirect } from "@/lib/auth/routes";
 import { updateSession } from "@/lib/supabase/proxy";
 
 /**
@@ -10,7 +10,15 @@ import { updateSession } from "@/lib/supabase/proxy";
  *    away from guest-only pages). Pages still verify the user via the DAL.
  */
 export async function proxy(request: NextRequest) {
-  const { response, isAuthenticated } = await updateSession(request);
+  const { response, isAuthenticated, hasAdminClaim } = await updateSession(request);
+
+  // The admin console answers 404 to everyone without the admin claim (signed
+  // out included), so its existence is not revealed. requireAdmin() re-checks
+  // the database on every request.
+  if (isAdminPath(request.nextUrl.pathname) && !hasAdminClaim) {
+    return NextResponse.rewrite(new URL("/__not-found", request.url), { status: 404 });
+  }
+
   const target = resolveAuthRedirect(
     request.nextUrl.pathname,
     request.nextUrl.search,

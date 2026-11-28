@@ -5,6 +5,7 @@ const update = vi.fn();
 const eq = vi.fn();
 const deleteUser = vi.fn();
 
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);

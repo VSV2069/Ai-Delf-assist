@@ -56,3 +56,12 @@ describe("resolveAuthRedirect", () => {
     expect(resolveAuthRedirect("/reset-password", "", false)).toBeNull();
   });
 });
+
+describe("isAdminPath", () => {
+  it("matches the admin console only", async () => {
+    const { isAdminPath } = await import("./routes");
+    expect(isAdminPath("/admin")).toBe(true);
+    expect(isAdminPath("/admin/users/123")).toBe(true);
+    expect(isAdminPath("/administrator")).toBe(false);
+  });
+});

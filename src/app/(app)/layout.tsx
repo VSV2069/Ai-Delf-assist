@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
-import { AppNavLinks } from "@/features/app-shell/app-nav-links";
+import { AppNavLinks, AppNavList } from "@/features/app-shell/app-nav-links";
 import { UserMenu, UserMenuSkeleton } from "@/features/app-shell/user-menu";
 
 /**
@@ -18,7 +18,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Logo />
         </Link>
         <nav aria-label="App" className="mt-8 flex-1">
-          <AppNavLinks />
+          <Suspense fallback={<AppNavList pathname={null} />}>
+            <AppNavLinks />
+          </Suspense>
         </nav>
         <Suspense fallback={<UserMenuSkeleton />}>
           <UserMenu />
@@ -35,7 +37,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         </header>
         <nav aria-label="App" className="border-b bg-background px-4 py-2 lg:hidden">
-          <AppNavLinks orientation="horizontal" />
+          <Suspense fallback={<AppNavList orientation="horizontal" pathname={null} />}>
+            <AppNavLinks orientation="horizontal" />
+          </Suspense>
         </nav>
         <main id="main" className="flex-1">
           {children}

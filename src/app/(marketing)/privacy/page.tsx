@@ -104,6 +104,21 @@ export default function PrivacyPage() {
       </section>
 
       <section>
+        <h2>Administrators</h2>
+        <p>
+          A small number of authorised administrators operate the service. To support you and keep
+          the service safe they can see account information: your email address, sign-up and last
+          sign-in dates, whether your email is confirmed, your level and learning goal, your privacy
+          choices, and the dates and number of your sessions.
+        </p>
+        <p>
+          Administrators cannot see your transcripts, reports, detected mistakes, voice or video.
+          Every administrator action — including opening your account record — is recorded in an
+          audit log.
+        </p>
+      </section>
+
+      <section>
         <h2>Your controls</h2>
         <ul>
           <li>Turn transcript storage on or off at any time.</li>

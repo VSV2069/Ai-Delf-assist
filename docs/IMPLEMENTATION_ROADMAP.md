@@ -131,23 +131,31 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 - Verified: 108 pgTAP assertions, 126 unit tests, 24 Playwright E2E (desktop + mobile)
   including full onboarding, settings persistence, data and account deletion.
 
-### Day 5b — Admin console (super admin) ⬜
+### Day 5b — Admin console (super admin) ✅
 
 Requested by the product owner on Day 4: see and control registrations from inside
 the app.
 
-- Role: `app_metadata.role = "admin"` (only settable with the secret key / SQL, never by
-  learners); `requireAdmin()` in the DAL; `/admin` hidden from everyone else (404).
-- Overview: sign-ups per day/week, confirmed vs unconfirmed, onboarding completion,
-  active learners, sessions and exam simulations; AI minutes and estimated cost once
-  the AI ships.
-- Users: searchable/filterable list (email, sign-up date, last sign-in, level, plan,
-  status); detail page with profile, goal and session metadata; actions: block/unblock,
-  delete, change plan.
-- Content: publish/unpublish learning materials.
-- Audit log table for every admin action. Privacy: admins see metadata and aggregates,
-  **not transcripts**; the privacy page is updated to disclose admin access.
-- Verified with pgTAP (admin-only access paths) and E2E (non-admins get 404).
+- Role: `app_metadata.role = "admin"` (settable only with SQL / the secret key).
+  `is_admin()` reads `auth.users` on every call, so revocation is immediate; the proxy
+  answers **404** on `/admin` to everyone without the role claim (signed-out included).
+- Database: `admin_audit_log` (RLS: admins read; written only by audited functions) and
+  SECURITY DEFINER admin functions that refuse non-admins: overview, user list (search
+  with escaped wildcards, filters, paging), user detail (metadata only, logged as
+  `user_viewed`), materials list, publish/unpublish, audit listing.
+- UI: overview (8 stat tiles + sign-ups-per-day chart), users (search, filters,
+  pagination, status badges), user detail (account, learning profile, sessions,
+  privacy flags; block/unblock and delete with typed confirmation; self-protection),
+  content (publish switches), audit log. "Admin console" link in the account menu for
+  admins only. Privacy page discloses what admins can and cannot see.
+- Not in scope (no billing yet): changing a learner's plan.
+- Found and fixed while testing: `usePathname()` navs must sit inside `<Suspense>` on
+  dynamic routes; mutations now call `refresh()` so routes kept alive by `<Activity>`
+  never show stale data; toasts move to the top on phones so they never cover actions.
+- Verified: **135 pgTAP assertions** (incl. 27 admin: refusal for learners, literal
+  search, no transcript leakage, audit on view/publish, immediate revocation),
+  139 unit tests, **30 Playwright E2E** (desktop + mobile) incl. 404 for non-admins and
+  the full block → suspended sign-in → unblock → delete → audit flow.
 
 ## Phase 2 — Realtime AI & vertical slice
 
@@ -283,6 +291,7 @@ These are tracked so nothing is reported as done while unverified.
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |
+|  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                |
 |   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP. |
 |   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                            |
 |   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                                                                  |
