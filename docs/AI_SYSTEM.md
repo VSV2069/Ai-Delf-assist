@@ -1,0 +1,261 @@
+# AI System
+
+The AI system has four independent parts:
+
+1. **Conversation engine** (`src/ai/conversation`) — pure TypeScript that turns learner
+   context into realtime session configuration and in-session instructions.
+2. **Realtime transport** (`src/lib/realtime`) — WebRTC connection to the OpenAI
+   Realtime API, typed event stream.
+3. **Session intelligence** (`src/ai/analysis`) — pause monitor, speech metrics,
+   language-issue detection with transcription-uncertainty guard.
+4. **Evaluation engine** (`src/ai/evaluation`) — learning feedback and exam scoring,
+   evidence-based, structured outputs validated with Zod.
+
+No module talks to a provider directly except the transport and the server-side
+provider clients; everything else is deterministic and unit-tested.
+
+---
+
+## 1. Provider facts (verification record)
+
+> The build environment blocks `platform.openai.com` / `developers.openai.com` /
+> `api.openai.com`. On 2026-11-28 the facts below were verified against the official
+> SDK packages `openai@7.65.0` (types generated from the OpenAPI spec) and
+> `@openai/agents-realtime@0.22.0`, plus search excerpts of the official docs.
+> **Re-check the live docs on Day 7 before shipping.**
+
+### Ephemeral client secret (server)
+
+`POST https://api.openai.com/v1/realtime/client_secrets` with
+`Authorization: Bearer $OPENAI_API_KEY`.
+
+```jsonc
+{
+  "expires_after": { "anchor": "created_at", "seconds": 600 }, // 10–7200
+  "session": {
+    "type": "realtime",
+    "model": "gpt-realtime-2.1",
+    "instructions": "…composed by the engine…",
+    "include": ["item.input_audio_transcription.logprobs"],
+    "audio": {
+      "input": {
+        "noise_reduction": { "type": "near_field" },
+        "transcription": { "model": "gpt-transcribe", "language": "fr" },
+        "turn_detection": {
+          "type": "semantic_vad",
+          "eagerness": "low",
+          "create_response": true,
+          "interrupt_response": true,
+        },
+      },
+      "output": { "voice": "marin", "speed": 1.0 },
+    },
+  },
+}
+```
+
+Response: `{ value: "ek_…", expires_at: <epoch s>, session: {…} }`. A started session
+keeps running after the secret expires. The voice cannot change after the first
+audio response.
+
+### WebRTC (browser)
+
+`RTCPeerConnection` + data channel **`oai-events`** + mic track → SDP offer →
+`POST https://api.openai.com/v1/realtime/calls` (`Content-Type: application/sdp`,
+`Authorization: Bearer ek_…`) → SDP answer (`Location` header carries the call id).
+Events are JSON over the data channel. Treat the connection as ready after `session.updated`.
+
+### Models
+
+| Purpose               | Default                                         | Notes                                                                                                                                                                |
+| --------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speech-to-speech      | `gpt-realtime-2.1` (`OPENAI_REALTIME_MODEL`)    | `gpt-realtime` / `gpt-realtime-mini*` are **deprecated, shutdown 2027-01-20** — do not use. `gpt-realtime-2.1-mini` is the cost option.                              |
+| Input transcription   | `gpt-transcribe` (`OPENAI_TRANSCRIPTION_MODEL`) | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` deprecated (shutdown 2027-02-26). Logprob support for `gpt-transcribe` is **UNVERIFIED** — test on Day 7. |
+| Voice                 | `marin` (`OPENAI_REALTIME_VOICE`)               | SDK recommends `marin` / `cedar`.                                                                                                                                    |
+| Analysis & evaluation | set on Day 9 (`OPENAI_ANALYSIS_MODEL`)          | Choose from the live model list with structured-output support.                                                                                                      |
+
+### Server events used
+
+| Concern                   | Events                                                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lifecycle                 | `session.created`, `session.updated`, `error`, `rate_limits.updated`                                                                             |
+| Learner VAD               | `input_audio_buffer.speech_started`, `input_audio_buffer.speech_stopped`, `input_audio_buffer.committed`, `input_audio_buffer.timeout_triggered` |
+| Learner transcript        | `conversation.item.input_audio_transcription.delta` / `.completed` / `.failed`                                                                   |
+| Teacher transcript        | `response.output_audio_transcript.delta` / `.done`                                                                                               |
+| Teacher playback (WebRTC) | `output_audio_buffer.started` / `.stopped` / `.cleared`                                                                                          |
+| Responses                 | `response.created`, `response.done` (status `cancelled` after barge-in)                                                                          |
+| Items                     | `conversation.item.added` / `.done`, `conversation.item.truncated`                                                                               |
+
+Client events: `session.update`, `conversation.item.create`, `response.create`
+(`conversation: "none"` for out-of-band responses), `response.cancel`,
+`output_audio_buffer.clear`, `conversation.item.truncate`.
+
+**Interruption:** on learner barge-in send `response.cancel` → `output_audio_buffer.clear`,
+then `conversation.item.truncate` to the audio actually played so the model's context
+matches what the learner heard. With `interrupt_response: true` the server also cancels.
+
+---
+
+## 2. Conversation engine
+
+### 2.1 Context model
+
+```ts
+interface ConversationContext {
+  learner: {
+    displayName: string;
+    level: CefrLevel;
+    targetLevel: CefrLevel;
+    supportLanguage: "en" | "fr";
+    mainDifficulty: MainDifficulty;
+    objective: LearningObjective;
+  };
+  mode: TeacherMode; // friendly | strict | examiner
+  style: ConversationStyle;
+  activity: {
+    kind: "lesson" | "practice" | "exam" | "placement";
+    topic?: string;
+    materialId?: string;
+    exerciseBrief?: string;
+    exam?: { code: string; stageKey: string; stagePolicy: StagePolicy };
+  };
+  memory: {
+    recurringIssues: { ruleKey: string; label: string; count: number }[];
+    lastSessionSummary?: string;
+    goals: string[];
+  };
+  timing: { plannedMinutes: number; elapsedSeconds: number };
+  speechSpeed: number; // 0.5–1.5, maps to audio.output.speed
+}
+```
+
+### 2.2 Instruction composition
+
+Instructions are assembled from small, individually tested blocks (in this order):
+
+1. **Identity** — "You are Camille, a warm, professional French teacher…" (one teacher
+   persona for the MVP; persona is data, not code).
+2. **Language policy** — speak French; switch to the support language only when the
+   learner asks for an explanation or is clearly lost, then return to French.
+3. **Level profile** — from the table below.
+4. **Mode policy** — friendly / strict / examiner rules.
+5. **Activity brief** — topic, exercise or exam stage script.
+6. **Memory** — up to 3 recurring issues to weave in naturally (never lecture).
+7. **Turn discipline** — one question at a time, ≤ 2–3 sentences per turn at A1–B1,
+   wait for the learner, encourage elaboration (« Pouvez-vous développer avec un exemple ? »).
+8. **Safety & honesty** — stay on language learning, never claim to be human, never
+   claim official exam authority.
+
+### 2.3 CEFR adaptation profiles
+
+| Level | Teacher speech                | Sentence length | Vocabulary & grammar scope                        | Correction style                     |
+| ----- | ----------------------------- | --------------- | ------------------------------------------------- | ------------------------------------ |
+| A1    | slow (speed 0.85), very clear | 5–8 words       | present tense, everyday nouns, _être/avoir/aller_ | recast + 1 short tip, often          |
+| A2    | slowish (0.9)                 | 6–10 words      | passé composé, futur proche, routines             | recast, short explanations           |
+| B1    | natural (1.0)                 | 8–14 words      | imparfait vs passé composé, connectors, opinions  | recast; explain recurring errors     |
+| B2    | natural (1.0)                 | up to 20 words  | subjonctif, hypotheses, argument structure        | targeted, after the learner finishes |
+| C1    | natural/fast (1.05)           | complex         | nuance, register, idioms, abstract topics         | precise, sparse, register-focused    |
+| C2    | native pace (1.1)             | unrestricted    | full range, implicit meaning                      | only meaningful slips; stylistics    |
+
+The learner's `speech_speed` preference multiplies the profile speed (clamped 0.5–1.5);
+the **Slow down** control lowers it for the rest of the session via `session.update`.
+
+### 2.4 Modes
+
+|               | Friendly                        | Strict                                       | Examiner                                  |
+| ------------- | ------------------------------- | -------------------------------------------- | ----------------------------------------- |
+| Corrections   | gentle, during the conversation | after the learner's turn, explicit           | **none** during the exam                  |
+| Hints         | yes                             | minimal                                      | **none**                                  |
+| Follow-ups    | supportive                      | demanding, asks for justification and length | as the exam procedure prescribes          |
+| Interruptions | never mid-sentence              | never mid-sentence                           | only to manage time, as an examiner would |
+| Tone          | warm                            | professional, exacting                       | neutral, courteous                        |
+| Explanations  | on request + when useful        | on request                                   | deferred to the report                    |
+
+### 2.5 In-session controls
+
+| Control             | Mechanism                                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Repeat question     | `response.create` with instructions "repeat your last question more simply" (mode-aware: examiner repeats verbatim)                    |
+| Slow down           | `session.update` → lower `audio.output.speed`; persisted for the session                                                               |
+| Request explanation | out-of-band `response.create` — explain the last correction in the support language, then resume in French (disabled in examiner mode) |
+| Subtitles           | UI only (transcript overlay on the stage)                                                                                              |
+
+---
+
+## 3. Pause detection
+
+Pauses are measured client-side from VAD and playback events, so no audio leaves the
+browser for this purpose.
+
+**States:** `teacher_speaking` → `awaiting_learner` → `learner_speaking` → `learner_paused` → …
+
+| Situation                        | Trigger                                                                     | Action                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Natural pause mid-answer         | `speech_stopped` then `speech_started` within the semantic-VAD window       | nothing (counted in fluency metrics if > 3 s)                                   |
+| Learner hasn't started answering | `awaiting_learner` for `pause_nudge_seconds` (default 8 s)                  | one gentle, level-adapted nudge: « Prenez votre temps. Vous pouvez continuer. » |
+| Extended silence                 | `awaiting_learner` for `pause_help_seconds` (default 20 s)                  | offer help: rephrase, give an example, or switch to an easier question          |
+| Short answer                     | completed turn < level threshold (e.g. < 6 words at B1) and mode ≠ examiner | the model is instructed to ask for elaboration                                  |
+| Examiner mode                    | same timers                                                                 | neutral prompts only (« Prenez votre temps. »), never hints                     |
+
+Rules: never trigger while the teacher is speaking or while a response is in flight;
+at most one nudge per silence; thresholds are configurable per user
+(`user_preferences`) and per exam stage (preparation phases disable nudges).
+
+Metrics recorded: long pauses (> 3 s inside a turn), longest pause, response latency
+(teacher stops → learner starts), nudges given.
+
+---
+
+## 4. Language analysis
+
+- Source text = final learner transcripts. Each transcript carries ASR confidence when
+  available (logprobs). **Low-confidence spans are excluded from error detection** and
+  shown as "we may have misheard this" — never as a mistake.
+- Analysis runs after each learner turn (lessons, async, out-of-band) or after the
+  session (exams — nothing is shown during the exam).
+- Output (Zod-validated): `{ issues: [{ category, ruleKey, original, corrected,
+explanation, severity, confidence }], vocabularySuggestions: [...] }`.
+  Issues below a confidence threshold are dropped. `ruleKey` uses a controlled
+  vocabulary (`src/ai/analysis/rules.ts`) so the weakness tracker can aggregate.
+- **Pronunciation:** text transcripts cannot judge pronunciation. Options evaluated
+  for Day 17: (a) the realtime model's own audio perception for in-session remarks,
+  labelled as the teacher's impression; (b) an audio-scoring service such as Azure AI
+  Speech Pronunciation Assessment (phoneme-level, fr-FR to verify) on short,
+  consented recordings. Until one ships, the report says pronunciation was not scored.
+
+---
+
+## 5. Evaluation engine
+
+Two separate evaluators with separate prompts, schemas and storage:
+
+|            | Learning feedback                                                   | Exam scoring                                                                               |
+| ---------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Table      | `session_reports`                                                   | `exam_evaluations`                                                                         |
+| Dimensions | fluency, grammar, vocabulary, pronunciation, coherence, interaction | the level's official grid criteria (from the exam definition)                              |
+| Scale      | descriptive band relative to the learner's level                    | official performance levels and points                                                     |
+| Evidence   | ≥ 1 transcript quote per rated dimension                            | ≥ 1 quote per criterion; otherwise `score: null` + "insufficient evidence"                 |
+| Output     | strengths, improvements, recommended next activity                  | total (null if any criterion unscored), strengths, weaknesses, recommendations, disclaimer |
+
+Determinism & transparency: temperature low, versioned prompts (`engine_version`),
+the model id stored with every report, evidence quotes validated to be substrings of
+the stored transcript (quotes that do not match are discarded).
+
+The UI always shows: _"Practice results are generated by AI to help you prepare. They
+are not official DELF or DALF results."_
+
+---
+
+## 6. Avatar & voice synchronisation
+
+The OpenAI remote audio track is the single voice source. It plays through an
+`<audio>` element and is also handed to the avatar provider:
+
+- **Fallback (default):** illustrated teacher animated from the audio level
+  (WebAudio `AnalyserNode`) — labelled "Illustrated teacher".
+- **Simli:** `listenToMediastreamTrack(track)`; `ClearBuffer()` on barge-in.
+- **Tavus (alternative):** echo mode via Daily `conversation.echo` interactions with
+  base64 PCM; incompatible with Tavus perception features.
+
+When a realistic avatar renders its own audio, the `<audio>` element is muted to avoid
+double playback.

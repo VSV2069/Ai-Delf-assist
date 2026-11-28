@@ -1,0 +1,225 @@
+# Database Schema (Supabase Postgres)
+
+Status: **designed (Day 1)** · migrations land on **Day 3** in `supabase/migrations/`.
+The migrations are the source of truth once they exist; keep this document in sync.
+
+## Conventions
+
+- `uuid` primary keys (`gen_random_uuid()`), except 1:1 extension tables keyed by `user_id`.
+- Every table has `created_at timestamptz not null default now()`; mutable tables also
+  have `updated_at` maintained by a shared `set_updated_at()` trigger.
+- Every user-owned row carries `user_id uuid not null references auth.users(id) on delete cascade`
+  (directly, not only through a parent) so RLS policies stay simple and fast, and
+  deleting the auth user deletes everything.
+- RLS enabled on **every** table. Policies use `(select auth.uid())` (evaluated once per
+  statement, per Supabase guidance). No policy grants access to another user's rows.
+- snake_case names; enums mirror `src/domain/*.ts` exactly.
+- Raw audio/video is never stored. Transcript text is stored only when
+  `user_preferences.store_transcripts = true`.
+
+## Enums
+
+| Enum                      | Values                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| `cefr_level`              | A1, A2, B1, B2, C1, C2                                                                     |
+| `teacher_mode`            | friendly, strict, examiner                                                                 |
+| `learning_objective`      | delf_exam, dalf_exam, travel, work, study_abroad, relocation, personal                     |
+| `learning_intensity`      | light, regular, intensive                                                                  |
+| `main_difficulty`         | speaking_fluency, grammar, vocabulary, pronunciation, listening, confidence                |
+| `conversation_style`      | casual, balanced, academic                                                                 |
+| `session_kind`            | lesson, practice, exam, placement                                                          |
+| `session_status`          | created, active, completed, abandoned, failed                                              |
+| `message_role`            | student, teacher, system                                                                   |
+| `language_issue_category` | grammar, conjugation, agreement, syntax, vocabulary, register, pronunciation               |
+| `material_kind`           | speaking_topic, grammar_lesson, vocabulary_set, listening, reading, writing, exam_scenario |
+| `vocabulary_status`       | new, learning, review, mastered                                                            |
+| `exam_attempt_status`     | in_progress, completed, abandoned                                                          |
+
+## Tables
+
+### `profiles` (1:1 with `auth.users`)
+
+| Column                     | Type                        | Notes                                              |
+| -------------------------- | --------------------------- | -------------------------------------------------- |
+| `id`                       | uuid PK                     | `references auth.users(id) on delete cascade`      |
+| `display_name`             | text                        | 1–80 chars                                         |
+| `current_level`            | cefr_level null             | set by onboarding / placement                      |
+| `target_level`             | cefr_level null             | check: ≥ current_level (enforced in app + trigger) |
+| `timezone`                 | text not null default 'UTC' | streak computation                                 |
+| `onboarding_completed_at`  | timestamptz null            | gates the app                                      |
+| `created_at`, `updated_at` | timestamptz                 |                                                    |
+
+Created automatically by the `handle_new_user()` trigger (security definer) on
+`auth.users` insert, together with `user_preferences`.
+
+### `user_preferences` (1:1)
+
+| Column                    | Type                       | Default                   |
+| ------------------------- | -------------------------- | ------------------------- |
+| `user_id`                 | uuid PK → auth.users       |                           |
+| `teacher_mode`            | teacher_mode               | friendly                  |
+| `conversation_style`      | conversation_style         | balanced                  |
+| `support_language`        | text check in ('en','fr')  | en                        |
+| `speech_speed`            | numeric(3,2) check 0.5–1.5 | 1.00                      |
+| `subtitles_enabled`       | boolean                    | true                      |
+| `store_transcripts`       | boolean                    | true                      |
+| `camera_analysis_enabled` | boolean                    | false                     |
+| `pause_nudge_seconds`     | smallint check 3–60        | 8                         |
+| `pause_help_seconds`      | smallint check 5–120       | 20                        |
+| `data_retention_days`     | integer null check ≥ 7     | null = keep until deleted |
+
+### `learning_goals`
+
+`id`, `user_id`, `objective learning_objective`, `intensity learning_intensity`,
+`main_difficulty main_difficulty`, `target_level cefr_level`, `target_exam_date date null`,
+`weekly_minutes_goal smallint`, `is_active boolean default true`, timestamps.
+Partial unique index: one active goal per user (`where is_active`).
+
+### `learning_materials` (catalogue)
+
+`id`, `slug text unique`, `kind material_kind`, `level cefr_level`, `title`, `summary`,
+`content jsonb` (validated by Zod per kind), `tags text[]`, `estimated_minutes smallint`,
+`is_published boolean`, `version integer`, timestamps.
+RLS: `select` for `authenticated` where `is_published`; writes via migrations/seed only.
+
+### `learning_sessions`
+
+| Column                                                      | Type                             | Notes                            |
+| ----------------------------------------------------------- | -------------------------------- | -------------------------------- |
+| `id`                                                        | uuid PK                          |                                  |
+| `user_id`                                                   | uuid → auth.users                |                                  |
+| `kind`                                                      | session_kind                     |                                  |
+| `mode`                                                      | teacher_mode                     |                                  |
+| `level`                                                     | cefr_level                       | level the teacher adapted to     |
+| `material_id`                                               | uuid null → learning_materials   | topic / lesson                   |
+| `topic`                                                     | text null                        | free-text topic when no material |
+| `status`                                                    | session_status default 'created' |                                  |
+| `started_at`, `ended_at`                                    | timestamptz null                 |                                  |
+| `duration_seconds`                                          | integer null                     |                                  |
+| `realtime_model`, `avatar_provider`                         | text null                        | provenance for reports           |
+| timestamps                                                  |                                  |                                  |
+| Indexes: `(user_id, created_at desc)`, `(user_id, status)`. |
+
+### `conversations`
+
+One realtime connection / transcript thread. A session can have several (reconnects,
+exam stages). `id`, `session_id → learning_sessions on delete cascade`, `user_id`,
+`stage_key text null` (exam task), `provider_session_id text null`,
+`started_at`, `ended_at`, timestamps. Index `(session_id)`.
+
+### `conversation_messages`
+
+| Column                                                                     | Type                         | Notes                                                   |
+| -------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
+| `id`                                                                       | uuid PK                      |                                                         |
+| `conversation_id`                                                          | uuid → conversations cascade |                                                         |
+| `user_id`                                                                  | uuid                         |                                                         |
+| `role`                                                                     | message_role                 |                                                         |
+| `content`                                                                  | text                         | final transcript text                                   |
+| `provider_item_id`                                                         | text                         | OpenAI conversation item id                             |
+| `sequence`                                                                 | integer                      | ordering within conversation                            |
+| `offset_ms`, `duration_ms`                                                 | integer null                 | timing relative to conversation start                   |
+| `transcription_confidence`                                                 | real null                    | 0–1, derived from logprobs when available               |
+| `low_confidence_spans`                                                     | jsonb null                   | spans the ASR was unsure about — never scored as errors |
+| `created_at`                                                               | timestamptz                  |                                                         |
+| Unique `(conversation_id, provider_item_id)` → idempotent batched inserts. |
+| Index `(conversation_id, sequence)`.                                       |
+
+### `speech_analytics` (1:1 with session)
+
+`id`, `session_id unique`, `user_id`, `student_speaking_ms`, `teacher_speaking_ms`,
+`student_turns`, `words_spoken`, `words_per_minute real`, `long_pause_count`,
+`longest_pause_ms`, `avg_response_latency_ms`, `nudges_given`,
+`vision_observations jsonb null` (aggregated neutral counts, consent only), timestamps.
+
+### `grammar_errors` (all language issues)
+
+| Column                                         | Type                                                 | Notes                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `id`                                           | uuid PK                                              |                                                                               |
+| `user_id`, `session_id`                        | uuid                                                 |                                                                               |
+| `message_id`                                   | uuid null → conversation_messages on delete set null |                                                                               |
+| `category`                                     | language_issue_category                              |                                                                               |
+| `rule_key`                                     | text                                                 | stable key, e.g. `passe_compose.auxiliary_etre` — drives the weakness tracker |
+| `original_text`, `corrected_text`              | text                                                 |                                                                               |
+| `explanation`                                  | text                                                 | in the support language                                                       |
+| `severity`                                     | smallint 1–3                                         |                                                                               |
+| `confidence`                                   | real 0–1                                             | analysis confidence; low-ASR-confidence spans are excluded upstream           |
+| `created_at`                                   | timestamptz                                          |                                                                               |
+| Indexes `(user_id, rule_key)`, `(session_id)`. |
+
+### `session_reports` (learning feedback; 1:1 with session)
+
+`id`, `session_id unique`, `user_id`, `summary text`, `metrics jsonb` (fluency, grammar,
+vocabulary, pronunciation, coherence, interaction → `{ rating, rationale, evidence[] }`
+or `{ insufficient_evidence: true }`), `strengths text[]`, `improvements text[]`,
+`recommended_next jsonb`, `analysis_model text`, `engine_version text`, `created_at`.
+
+### `vocabulary_items`
+
+Catalogue + user-added items. `id`, `lemma`, `part_of_speech`, `level cefr_level null`,
+`gender text null`, `translation_en`, `example_fr`, `example_en`, `tags text[]`,
+`created_by uuid null → auth.users cascade` (null = catalogue), timestamps.
+Unique `(lemma, part_of_speech) where created_by is null`.
+RLS: read catalogue + own; insert/update/delete own only.
+
+### `vocabulary_progress` (spaced repetition, SM-2 style)
+
+`id`, `user_id`, `item_id → vocabulary_items cascade`, `status vocabulary_status`,
+`ease_factor real default 2.5`, `interval_days integer default 0`, `repetitions integer`,
+`due_at timestamptz`, `last_reviewed_at`, `times_correct`, `times_incorrect`,
+`source_session_id uuid null`, timestamps. Unique `(user_id, item_id)`; index `(user_id, due_at)`.
+
+### `exam_attempts`
+
+`id`, `user_id`, `session_id → learning_sessions`, `exam_code text` (e.g. `delf_b1`),
+`level cefr_level`, `definition_version text`, `scenario_key text`,
+`status exam_attempt_status`, `current_stage_key text null`, `stage_timings jsonb`,
+`started_at`, `completed_at`, timestamps. Index `(user_id, created_at desc)`.
+
+### `exam_evaluations` (1:1 with attempt)
+
+`id`, `attempt_id unique`, `user_id`, `rubric_version text`, `total_score numeric(5,2) null`,
+`max_score numeric(5,2)`, `criteria jsonb` (`[{ key, label, score | null, max, level_label,
+justification, evidence[] }]`), `strengths text[]`, `weaknesses text[]`,
+`recommendations text[]`, `analysis_model text`, `created_at`.
+`total_score` is null when any criterion lacks evidence.
+
+### `rate_limits` (infrastructure)
+
+`key text`, `window_start timestamptz`, `count integer`; PK `(key, window_start)`.
+Only reachable through `consume_rate_limit(p_bucket text, p_limit int, p_window_seconds int)`
+(security definer, keys derived from `auth.uid()` inside the function so callers
+cannot spend another user's budget). Rows expire via periodic cleanup.
+
+## Functions
+
+| Function                                    | Purpose                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`                          | trigger for `updated_at`                                                                          |
+| `handle_new_user()`                         | create `profiles` + `user_preferences` on sign-up                                                 |
+| `consume_rate_limit(bucket, limit, window)` | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                           |
+| `get_dashboard_stats()`                     | security invoker: streak (user timezone), total speaking seconds, completed lessons               |
+| `purge_expired_user_data()`                 | retention: deletes transcripts older than `data_retention_days` (scheduled via pg_cron on Day 20) |
+
+## Relationships
+
+```
+auth.users 1─1 profiles
+auth.users 1─1 user_preferences
+auth.users 1─* learning_goals
+auth.users 1─* learning_sessions *─1 learning_materials
+learning_sessions 1─* conversations 1─* conversation_messages
+learning_sessions 1─1 speech_analytics
+learning_sessions 1─1 session_reports
+learning_sessions 1─* grammar_errors *─1 conversation_messages (optional)
+learning_sessions 1─0..1 exam_attempts 1─1 exam_evaluations
+vocabulary_items 1─* vocabulary_progress *─1 auth.users
+```
+
+## Policy test matrix (Day 3)
+
+For every user-owned table, with two users A and B:
+A can `select/insert/update/delete` own rows · A cannot `select` B's rows (0 rows) ·
+A cannot `insert` a row with `user_id = B` (violates policy) · A cannot `update` a row to
+`user_id = B` · anon sees nothing · catalogue tables are read-only to A.

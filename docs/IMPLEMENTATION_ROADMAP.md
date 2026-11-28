@@ -1,0 +1,231 @@
+# Implementation Roadmap — 20 segments ("days")
+
+The MVP is built in **20 sequential segments**. Each segment is a self-contained
+milestone that ends with green checks (`npm run check` + `npm run build`), updated
+docs and an honest status note. A segment is only marked ✅ when its acceptance
+checks pass; partial work stays 🟡 with the remaining items listed.
+
+Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked (reason given)
+
+> **Vertical slice target:** by the end of **Day 9** a user can register → enter the
+> classroom → speak to the AI → hear a reply → finish → read a learning report.
+
+---
+
+## Progress checklist
+
+| Day | Segment                                           | Phase              | Status |
+| --: | ------------------------------------------------- | ------------------ | :----: |
+|   1 | Architecture, tooling & design system foundation  | 1 · Foundation     |   ✅   |
+|   2 | Marketing landing page                            | 1 · Foundation     |   ⬜   |
+|   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ⬜   |
+|   4 | Authentication & protected app shell              | 1 · Foundation     |   ⬜   |
+|   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ⬜   |
+|   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ⬜   |
+|   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ⬜   |
+|   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ⬜   |
+|   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ⬜   |
+|  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ⬜   |
+|  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ⬜   |
+|  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   ⬜   |
+|  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ⬜   |
+|  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ⬜   |
+|  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ⬜   |
+|  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ⬜   |
+|  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ⬜   |
+|  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ⬜   |
+|  19 | Learning Center modules                           | 6 · Learn & launch |   ⬜   |
+|  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   ⬜   |
+
+---
+
+## Phase 1 — Foundation
+
+### Day 1 — Architecture, tooling & design system ✅
+
+- Repository analysis (empty repo: README only) and stack decision.
+- Next.js 16.4 App Router + TypeScript strict + Tailwind 4 + Cache Components.
+- Tooling: ESLint (flat config), Prettier (+ Tailwind plugin), Vitest 5 + Testing Library.
+- Typed environment layer (`src/lib/env`) with honest integration status; `.env.example`.
+- Design system: OKLCH tokens (light + dark), Fraunces/Geist/Geist Mono type scale,
+  elevation, motion; shadcn-format primitives (Button, Card, Input, Textarea, Label,
+  Badge, Alert, Dialog, Tooltip, Toaster, Progress, Separator, Skeleton, Spinner);
+  Empty/Error/Loading states; brand mark.
+- Internal `/design-system` showcase (development only).
+- Documentation set in `docs/` and root `CLAUDE.md`.
+- **Acceptance:** typecheck, lint, unit tests and production build pass. ✅
+
+### Day 2 — Marketing landing page
+
+- Sections: hero, product introduction, how it works, AI teacher demonstration area,
+  learning features, DELF/DALF preparation, progress tracking, pricing, FAQ, footer.
+- Marketing header (sticky, mobile menu) and footer; privacy & terms pages with real,
+  plain-language content (needed for consent flows later).
+- Demonstration area uses a scripted, **clearly labelled demo** — never presented as live.
+- Subtle Motion animations respecting `prefers-reduced-motion`.
+- **Acceptance:** Lighthouse-style checks (no horizontal scroll at 360px, headings
+  hierarchy, alt text), screenshot review desktop + mobile, all CTAs route somewhere real.
+
+### Day 3 — Database schema, RLS, migrations & seed
+
+- Supabase CLI project (`supabase/`), migrations for every table in
+  [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md): enums, FKs, indexes, `updated_at` triggers,
+  `handle_new_user` trigger, RLS policies, rate-limit function, dashboard stats function.
+- Seed data: learning materials (speaking topics per level, grammar lessons),
+  vocabulary catalogue.
+- Generated TypeScript types (`src/lib/supabase/database.types.ts`).
+- Policy tests (SQL) proving cross-user access is denied.
+- **Acceptance:** migrations apply cleanly on a fresh Postgres; policy tests pass.
+
+### Day 4 — Authentication & protected app shell
+
+- `@supabase/ssr` browser/server clients; `proxy.ts` session refresh + optimistic redirects.
+- Sign up, sign in, sign out, password reset (request + update), email confirmation
+  callback route; Zod-validated server actions; safe error messages.
+- Data Access Layer (`src/server/auth`) that re-verifies the user on every request.
+- Authenticated app shell (sidebar/top bar, mobile nav) with Suspense-streamed user UI.
+- **Acceptance:** auth unit tests; protected routes redirect when signed out.
+
+### Day 5 — Onboarding, settings/privacy & dashboard v1
+
+- Onboarding wizard: current level, target level, objective, intensity, main difficulty,
+  conversation style; optional placement conversation (wired on Day 9).
+- Settings: teacher mode default, support language, subtitles, transcript storage,
+  camera analysis opt-in, data retention, **delete my data / delete account**.
+- Dashboard v1 from real data: level, target, streak, speaking time, lessons, recent
+  sessions, weaknesses, recommended next lesson, quick actions — with empty states.
+- **Acceptance:** onboarding persists and gates the app; dashboard queries covered by tests.
+
+## Phase 2 — Realtime AI & vertical slice
+
+### Day 6 — Conversation engine core + session API
+
+- Pure TypeScript engine (`src/ai`): context builder, CEFR adaptation profiles,
+  teacher personas, mode policies, instruction composer, lesson topics.
+- Session lifecycle API: create, heartbeat, complete, abandon (Zod, typed errors).
+- Postgres-backed rate limiting for expensive endpoints.
+- **Acceptance:** engine unit tests (snapshot instructions per level × mode); API tests.
+
+### Day 7 — Realtime transport
+
+- Re-verify the live OpenAI Realtime docs (see "External blockers").
+- `POST /api/realtime/client-secret`: authenticated, rate-limited, builds the session
+  config server-side and mints a short-lived client secret.
+- Browser WebRTC client: state machine (idle → requesting-mic → connecting → live →
+  reconnecting → ended/failed), `oai-events` data channel, Zod-parsed server events.
+- Microphone permission UX (prompt, denied, no device, in use).
+- **Acceptance:** adapter tests with recorded event fixtures; failure-path tests.
+
+### Day 8 — Classroom vertical slice
+
+- Minimal classroom page: connect, speak, hear the teacher, live transcript
+  (student + teacher, partial → final), end session.
+- Idempotent message persistence (batched, keyed by provider item id), respecting the
+  user's transcript-storage preference.
+- **Acceptance:** E2E with fake media devices up to "connected" (real AI requires a key).
+
+### Day 9 — Pause detection, controls & learning report v1 🎯 vertical slice
+
+- Pause monitor (configurable thresholds) → gentle, level-adapted nudges; never during
+  natural mid-sentence pauses.
+- Barge-in/interruption handling (`response.cancel` + `output_audio_buffer.clear`).
+- Controls: repeat question, slow down, request explanation, subtitles toggle.
+- Evaluation engine v1 (learning feedback with evidence quotes) + report page.
+- **Acceptance:** full journey works with real credentials; report stored and listed.
+
+## Phase 3 — Virtual classroom
+
+### Day 10 — Premium classroom UI, camera & mobile
+
+- Final layout: teacher stage (left), transcript + assistant panel (right), control bar.
+- Assistant panel: detected mistakes, vocabulary suggestions, speaking analytics.
+- Camera: permission flow, self-view, privacy indicator, instant disable, voice continues.
+- Mobile layout (stage on top, swipeable panels), keyboard shortcuts, a11y review.
+
+### Day 11 — Avatar abstraction, fallback teacher & Simli
+
+- `AvatarProvider` interface decoupled from the conversation engine.
+- Illustrated fallback teacher animated from the teacher audio level — labelled
+  "Illustrated teacher" (never presented as a realistic avatar).
+- Simli adapter (lip-sync from the OpenAI remote audio track); Tavus echo-mode adapter
+  evaluated behind the same interface. Provider tokens minted server-side.
+
+## Phase 4 — DELF/DALF engine
+
+### Day 12 — Exam content architecture & Exam Center
+
+- Re-verify official FEI structures & grids (see "External blockers").
+- Versioned exam definitions (`src/exams/definitions/*.json`) validated by Zod:
+  stages, timings, preparation, examiner script policy, rubric.
+- Original practice scenarios (no copyrighted commercial material).
+- Exam Center UI: level cards, format explainer, history.
+
+### Day 13 — Exam runner (DELF B1 end-to-end)
+
+- Exam state machine: briefing → preparation → task 1 → task 2 → task 3 → done.
+- Timers (preparation, remaining, current task, progress), examiner behaviour per stage
+  (neutral, no hints, no corrections), stage-specific realtime instructions.
+
+### Day 14 — Exam evaluation & report
+
+- Rubric-based scoring against the stored official grid, criterion-level justification
+  with transcript evidence, "insufficient evidence" instead of invented scores.
+- Exam report page with disclaimer; persisted in `exam_attempts` / `exam_evaluations`.
+
+### Day 15 — Remaining levels
+
+- A1, A2, B2, C1, C2 runners, including B2/C1 long preparation with trigger documents
+  and the C2 audio-based combined test.
+
+## Phase 5 — Intelligence
+
+### Day 16 — Language analysis & weakness tracker
+
+- Post-turn grammar/vocabulary analysis with transcription-uncertainty guard.
+- `grammar_errors` persistence, rule-level aggregation, weakness tracker,
+  "Review mistakes" page, targeted practice recommendations.
+
+### Day 17 — Speech analytics, pronunciation & progress charts
+
+- WPM, pause metrics, response latency, speaking share.
+- Audio-aware pronunciation feedback (provider decision recorded in AI_SYSTEM.md).
+- Progress page charts from stored data only.
+
+### Day 18 — Computer vision
+
+- MediaPipe Face Landmarker in a Web Worker; face presence, position, head pose,
+  approximate gaze, mouth movement — neutral observations only, local processing,
+  opt-in, aggregated metrics only.
+
+## Phase 6 — Learning Center & launch
+
+### Day 19 — Learning Center
+
+- Speaking topics, grammar lessons + exercises, vocabulary flashcards (spaced repetition),
+  small genuine listening/reading sets, writing exercises with AI feedback.
+
+### Day 20 — QA, security audit & launch readiness
+
+- Playwright E2E for the 12 required scenarios, cross-browser + mobile emulation.
+- Security audit: RLS review, headers/CSP, rate limits, secrets scan, dependency audit.
+- Performance (bundle, LCP), accessibility, deployment guide, final feature/status table.
+
+---
+
+## External blockers & verification debt
+
+These are tracked so nothing is reported as done while unverified.
+
+| Item                                                                                                | Needed by          | Status            | Resolution                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------- | ------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI docs (`platform.openai.com`, `developers.openai.com`) unreachable from the build environment | Day 7              | ⛔ network policy | Facts were cross-checked against the official `openai@7.65.0` SDK types (see AI_SYSTEM.md). Allow those hosts or verify manually before Day 7 ships. |
+| `api.openai.com` unreachable from the build environment                                             | Day 7–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key.                                                                        |
+| FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                             |
+| `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                            |
+| Supabase project credentials                                                                        | Day 3–5            | pending user      | Create a Supabase project and fill `.env.local` (see README).                                                                                        |
+
+## Session log
+
+| Day | Date       | Notes                                                                                                               |
+| --: | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers. |

@@ -1,0 +1,210 @@
+# Technical Architecture
+
+## 1. Stack (pinned on Day 1, 2026-11-28)
+
+| Concern        | Choice                                                                                | Version      | Notes                                                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework      | Next.js App Router, Turbopack                                                         | 16.4.6       | **Cache Components + Partial Prefetching enabled** (`next.config.ts`). Read `node_modules/next/dist/docs/` before using a Next API — it differs from older versions (e.g. `middleware.ts` is now `proxy.ts`). |
+| UI runtime     | React                                                                                 | 19.3         | Server Components by default; `"use client"` only for interactivity.                                                                                                                                          |
+| Language       | TypeScript (strict, `noUncheckedIndexedAccess`)                                       | 5.x          |                                                                                                                                                                                                               |
+| Styling        | Tailwind CSS v4 (CSS-first `@theme`)                                                  | 4.3          | Tokens in `src/app/globals.css`.                                                                                                                                                                              |
+| Components     | shadcn/ui format on Radix primitives (`radix-ui`)                                     | 1.8          | Registry blocked in the build env → hand-written, `components.json` kept for the CLI.                                                                                                                         |
+| Icons / motion | lucide-react / Motion (`motion/react`, formerly Framer Motion)                        | 1.83 / 14.14 |                                                                                                                                                                                                               |
+| Validation     | Zod                                                                                   | 4.6          | All API input, env vars, provider events, AI structured output.                                                                                                                                               |
+| Auth + DB      | Supabase (Postgres, Auth, Storage, RLS) via `@supabase/ssr`                           | 2.119 / 0.12 |                                                                                                                                                                                                               |
+| Realtime AI    | OpenAI Realtime API over WebRTC, server-minted client secrets                         | —            | See [AI_SYSTEM.md](./AI_SYSTEM.md).                                                                                                                                                                           |
+| Avatar         | Provider interface; built-in illustrated fallback; Simli (preferred) / Tavus adapters | —            | Day 11.                                                                                                                                                                                                       |
+| Vision         | `@mediapipe/tasks-vision` Face Landmarker (browser, Web Worker)                       | 1.2.3        | Day 18.                                                                                                                                                                                                       |
+| Tests          | Vitest + Testing Library + jsdom; Playwright (E2E)                                    | 5.1 / 1.6x   |                                                                                                                                                                                                               |
+| Hosting        | Vercel (Node.js runtime) + Supabase                                                   |              | Cache Components requires the Node.js runtime — never set `runtime = 'edge'`.                                                                                                                                 |
+
+## 2. System overview
+
+```
+┌──────────────────────────── Browser ─────────────────────────────┐
+│  Next.js client components                                       │
+│  ┌───────────────┐  ┌──────────────────┐  ┌───────────────────┐  │
+│  │ Classroom UI  │◄─┤ Realtime client  │  │ Vision worker     │  │
+│  │ (stage, panel,│  │ (RTCPeerConn +   │  │ (MediaPipe, local │  │
+│  │  controls)    │  │  "oai-events" DC)│  │  only, opt-in)    │  │
+│  └──────┬────────┘  └───────┬──────────┘  └─────────┬─────────┘  │
+│         │ avatar API        │ audio + events        │ aggregates │
+│  ┌──────▼────────┐          │                       │            │
+│  │ AvatarProvider│          │                       │            │
+│  └───────────────┘          │                       │            │
+└──────────┬──────────────────┼───────────────────────┼────────────┘
+           │ HTTPS (cookies)  │ WebRTC (ephemeral key)│
+┌──────────▼──────────────┐   │              ┌────────▼──────────┐
+│ Next.js server (Vercel) │   └─────────────►│ OpenAI Realtime   │
+│  proxy.ts (session      │                  │ /v1/realtime/calls│
+│   refresh, redirects)   │ mint secret ────►│ /client_secrets   │
+│  Route handlers / server│                  └───────────────────┘
+│   actions (Zod, DAL,    │ evaluation ─────► OpenAI Responses API
+│   rate limit)           │
+│  AI engine (pure TS)    │ ◄──────────────► Supabase Postgres (RLS)
+└─────────────────────────┘                  Supabase Auth
+```
+
+**Key properties**
+
+- The permanent OpenAI key lives only on the server. The browser receives a
+  short-lived client secret (`ek_…`, default 10 min) and talks to OpenAI directly over
+  WebRTC — lowest possible voice latency, no audio relayed through our servers.
+- The server composes the teacher instructions from database context (level, goals,
+  recurring mistakes, mode) **before** minting the secret, so prompts are not
+  client-controlled.
+- Transcripts, analytics and evaluations are written through authenticated
+  endpoints; RLS guarantees per-user isolation even if an endpoint has a bug.
+
+## 3. Source layout
+
+```
+src/
+  app/                      Routes only (thin): pages, layouts, route handlers
+    (marketing)/            Landing, pricing, privacy, terms          [Day 2]
+    (auth)/                 sign-in, sign-up, reset password          [Day 4]
+    (app)/                  Authenticated area: dashboard, classroom,
+                            exams, learn, progress, settings           [Day 4+]
+    api/                    Route handlers (realtime secret, sessions…)
+    design-system/          Internal showcase (dev only)
+  components/
+    ui/                     Design-system primitives (shadcn format)
+    feedback/               Empty / error / loading states
+    brand/                  Logo
+    layout/                 Shells, headers, navigation
+  features/<feature>/       Feature UI modules (classroom, exam, onboarding…)
+  ai/                       Conversation & evaluation engine — pure TS, no I/O
+  exams/                    Versioned exam definitions + schema       [Day 12]
+  server/                   server-only services & Data Access Layer
+  lib/
+    env/                    Typed env (public / server / integration status)
+    supabase/               Clients (browser, server, proxy, admin)   [Day 4]
+    realtime/               WebRTC transport + event schemas          [Day 7]
+    avatar/                 Avatar provider interface + adapters      [Day 11]
+    vision/                 MediaPipe worker + metrics                [Day 18]
+    utils/                  Small pure helpers
+  domain/                   Shared vocabulary (CEFR levels, modes…)
+  config/                   Site configuration
+supabase/
+  migrations/               SQL migrations (source of truth for schema)
+  seed.sql                  Seed data
+  tests/                    SQL policy tests
+tests/
+  unit/ e2e/ setup.ts       Cross-cutting tests, fixtures, stubs
+docs/                       Product & engineering documentation
+```
+
+**Dependency rule:** `app → features → (server | lib | ai | domain)`.
+`ai/` and `domain/` never import from `app/`, `features/` or I/O modules, so the
+conversation engine is unit-testable and provider-independent.
+
+## 4. Rendering & caching (Next.js 16 Cache Components)
+
+- Data access is **dynamic by default**. Reading cookies/headers (the session) must
+  happen inside a `<Suspense>` boundary, otherwise the build fails.
+- Marketing pages are static and prerender into the static shell.
+- Authenticated pages: static chrome + streamed user content. Session reads go through
+  the DAL (`getCurrentUser()`), cached per request with `use cache: private` where useful.
+- **Never** cache user data in a shared `use cache` scope unless the function is
+  unexported and keyed by the verified user id (see Next docs
+  `authentication-with-cache-components.md`). Never put secrets or emails in cache keys.
+- Route state is preserved by React `<Activity>` on navigation; realtime/media effects
+  must clean up on hide (effects re-run on show) — the classroom must disconnect on
+  unmount/hide and never keep the microphone open in a hidden route.
+
+## 5. Authentication & authorization
+
+- Supabase Auth with `@supabase/ssr` cookie sessions.
+- `src/proxy.ts` refreshes the session cookie and performs **optimistic** redirects
+  (signed-out → `/sign-in`, not onboarded → `/onboarding`).
+- Authoritative checks happen in the DAL on every server action / route handler using
+  verified claims (`supabase.auth.getClaims()` / `getUser()`), never trusting client
+  input for identity.
+- RLS on every table (`auth.uid() = user_id`); catalogue tables are read-only to users.
+- The Supabase secret key is used only in `src/lib/supabase/admin.ts` (server-only) for
+  account deletion.
+
+## 6. API design
+
+- Mutations from forms → **Server Actions**; programmatic/streaming calls (realtime
+  secret, transcript batches, evaluation) → **Route Handlers** under `src/app/api`.
+- Every input is parsed with Zod; failures return `400` with field errors.
+- Uniform error envelope: `{ "error": { "code": "RATE_LIMITED", "message": "…" } }`.
+  Messages are user-safe; internal details go to server logs only.
+- Expensive endpoints (client secret, evaluation, analysis) are rate-limited per user
+  with a Postgres fixed-window counter (`consume_rate_limit()` RPC) — no extra vendor.
+
+| Endpoint (planned)                 | Day   | Purpose                                                          |
+| ---------------------------------- | ----- | ---------------------------------------------------------------- |
+| `POST /api/sessions`               | 6     | Create a learning session (lesson / practice / exam / placement) |
+| `POST /api/sessions/:id/complete`  | 6     | Close a session, store analytics, trigger evaluation             |
+| `POST /api/realtime/client-secret` | 7     | Mint an OpenAI client secret for a session                       |
+| `POST /api/sessions/:id/messages`  | 8     | Idempotent batched transcript persistence                        |
+| `POST /api/sessions/:id/evaluate`  | 9     | Generate the learning report                                     |
+| `POST /api/avatar/session`         | 11    | Mint avatar provider session token                               |
+| `POST /api/exams/attempts` …       | 13–14 | Exam lifecycle and evaluation                                    |
+
+## 7. Realtime classroom data flow
+
+1. Client calls `POST /api/sessions` → `learning_session_id`.
+2. Client calls `POST /api/realtime/client-secret { sessionId }`. Server verifies
+   ownership, rate-limits, loads learner context, builds instructions with `src/ai`,
+   calls `POST https://api.openai.com/v1/realtime/client_secrets`, returns
+   `{ value, expiresAt }` (never logged).
+3. Browser: `getUserMedia({ audio })` → `RTCPeerConnection` → data channel
+   `oai-events` → SDP offer → `POST https://api.openai.com/v1/realtime/calls`
+   (`Content-Type: application/sdp`, `Authorization: Bearer <ek_…>`) → SDP answer.
+4. Remote audio track → `<audio>` element **and** the avatar provider (lip-sync).
+5. Server events are Zod-parsed into a typed reducer: transcript items, speaking
+   states, VAD timestamps, errors.
+6. Finalised transcript items are batched to `POST /api/sessions/:id/messages`
+   (only when transcript storage is enabled).
+7. End → `POST /api/sessions/:id/complete` → analytics stored → evaluation → report.
+
+Failure handling: mic denied / no device / device busy, secret mint failure (missing
+key → explicit "not configured" state, never a fake teacher), ICE/peer failure →
+bounded reconnect with a new secret, data-channel `error` events surfaced in the UI.
+
+## 8. Avatar abstraction
+
+```ts
+interface AvatarProvider {
+  readonly id: "fallback" | "simli" | "tavus";
+  readonly realism: "illustrated" | "realistic"; // UI labels fallbacks explicitly
+  connect(options: { container: HTMLElement; teacherAudio: MediaStreamTrack }): Promise<void>;
+  setState(state: "idle" | "listening" | "thinking" | "speaking"): void;
+  interrupt(): void; // clear buffered lip-sync audio on barge-in
+  disconnect(): Promise<void>;
+}
+```
+
+The conversation engine knows nothing about avatars; the classroom wires the remote
+audio track to whichever provider is configured. Simli accepts a `MediaStreamTrack`
+directly (`listenToMediastreamTrack`), which keeps OpenAI as the single voice source.
+
+## 9. Security & privacy
+
+- Secrets only in server env; `server-only` import guard on every secret-reading module.
+- RLS everywhere; no service-role usage in request paths except account deletion.
+- No raw audio/video persisted by default; transcripts optional; camera metrics are
+  aggregated neutral counts and stored only with consent.
+- Security headers + CSP (Day 20): `connect-src` limited to self, Supabase, OpenAI,
+  configured avatar provider; `media-src` blob/mediastream; `frame-ancestors 'none'`.
+- Data deletion: all user rows cascade from `auth.users`; account deletion endpoint.
+
+## 10. Environments & configuration
+
+See `.env.example`. `src/lib/env/integrations.ts` reports which providers are
+configured; the UI uses it to show honest "not configured" states.
+
+## 11. Architectural decisions log
+
+| #   | Decision                                       | Rationale                                                                                                                                             |
+| --- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Keep Next.js 16 **Cache Components** on        | Default in 16.4 and the documented future default; static shells make marketing and app chrome instant. Cost: session reads need Suspense boundaries. |
+| 2   | Browser ↔ OpenAI WebRTC with ephemeral secrets | Lowest latency; documented flow; server never relays audio.                                                                                           |
+| 3   | Postgres-based rate limiting                   | Avoids another vendor; atomic `INSERT … ON CONFLICT` counter.                                                                                         |
+| 4   | Hand-written shadcn-format components          | Registry blocked in build env; output is identical in structure.                                                                                      |
+| 5   | Simli as first realistic avatar                | Accepts the OpenAI audio track directly → single voice source, real lip-sync; Tavus echo mode kept as alternative.                                    |
+| 6   | Exam definitions as versioned JSON + Zod       | New scenarios without code changes; each evaluation stores the definition version.                                                                    |
+| 7   | Separate learning feedback vs exam scoring     | Different rubrics, different policies (exam: no hints/corrections).                                                                                   |

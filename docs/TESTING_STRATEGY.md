@@ -1,0 +1,66 @@
+# Testing Strategy
+
+## Commands
+
+| Command                 | What it runs                                                          |
+| ----------------------- | --------------------------------------------------------------------- |
+| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                              |
+| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings |
+| `npm run test`          | Vitest unit & component tests (jsdom)                                 |
+| `npm run test:coverage` | Same with V8 coverage                                                 |
+| `npm run check`         | typecheck → lint → test                                               |
+| `npm run build`         | Production build (must pass before a segment is marked done)          |
+| `npm run test:e2e`      | Playwright end-to-end (added Day 4)                                   |
+| `npm run test:db`       | SQL policy tests against a local Postgres (added Day 3)               |
+
+## Test layers
+
+| Layer                      | Tool                                                 | Scope                                                                                                                         | Location                                                        |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Unit                       | Vitest                                               | Pure logic: domain, AI engine (instruction composition, level profiles, pause monitor, scoring math), validators, env parsing | `src/**/*.test.ts` next to the code                             |
+| Component                  | Vitest + Testing Library                             | UI states (empty / error / loading), forms, permission prompts, classroom controls                                            | `src/**/*.test.tsx`                                             |
+| Route / action integration | Vitest                                               | Route handlers & server actions with a mocked Supabase client and mocked `fetch` to OpenAI                                    | `tests/unit/api/**`                                             |
+| Provider adapters          | Vitest                                               | Realtime event parsing/reducer against **recorded event fixtures**; avatar adapters against fakes                             | `src/lib/realtime/*.test.ts`, `tests/fixtures/realtime/*.jsonl` |
+| Database policies          | SQL tests (pgTAP-style assertions) on local Postgres | RLS isolation, triggers, functions                                                                                            | `supabase/tests/*.sql`                                          |
+| End-to-end                 | Playwright (Chromium, WebKit, mobile emulation)      | User journeys with fake media devices                                                                                         | `tests/e2e/**`                                                  |
+
+## Principles
+
+- Test behaviour, not implementation details; prefer accessible queries (`getByRole`).
+- Provider calls are never made from unit tests. Live-provider checks are a separate,
+  manually-triggered smoke suite that requires real keys (never in CI by default).
+- No test is skipped or weakened to get green; a failing test blocks the segment.
+- Every bug fix comes with a regression test.
+- Fixtures for realtime events are recorded from real sessions (with consent, no PII)
+  and stored as JSONL; when the provider schema changes the fixtures are re-recorded.
+
+## Media in E2E
+
+Chromium is launched with `--use-fake-ui-for-media-stream` and
+`--use-fake-device-for-media-stream` (synthetic microphone/camera). Permission-denied
+scenarios use a context without the `microphone`/`camera` permissions granted, or a
+stubbed `navigator.mediaDevices.getUserMedia` that rejects with `NotAllowedError`.
+The realtime endpoint is intercepted with `page.route()` to simulate connection
+failures without contacting OpenAI.
+
+## Required scenario matrix
+
+| #   | Scenario                            | Layer                                                  | Planned day |
+| --- | ----------------------------------- | ------------------------------------------------------ | ----------- |
+| 1   | New user registration               | E2E + action integration                               | 4           |
+| 2   | Existing user login                 | E2E + action integration                               | 4           |
+| 3   | Onboarding completion               | E2E + component                                        | 5           |
+| 4   | AI session creation                 | route integration                                      | 6           |
+| 5   | Microphone permission denied        | component + E2E                                        | 7           |
+| 6   | Camera permission denied            | component + E2E                                        | 10          |
+| 7   | Realtime connection failure         | adapter + E2E (`page.route`)                           | 7           |
+| 8   | AI response interruption (barge-in) | adapter (fixtures)                                     | 9           |
+| 9   | Session completion                  | route integration + E2E                                | 8           |
+| 10  | Evaluation generation               | unit (schema, evidence validation) + route integration | 9 / 14      |
+| 11  | Saving session history              | route integration + DB                                 | 8           |
+| 12  | Accessing another user's data       | DB policy tests + route integration                    | 3 / 6       |
+
+## Definition of green (per segment)
+
+`npm run check` and `npm run build` pass with zero warnings; new code has tests at the
+right layer; docs updated; the roadmap status reflects reality.

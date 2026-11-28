@@ -1,0 +1,107 @@
+import "server-only";
+
+import { z } from "zod";
+
+/**
+ * Server-only environment variables. Importing this module from a Client
+ * Component fails the build (`server-only`), which keeps provider secrets
+ * out of the browser bundle.
+ *
+ * Every provider is optional at boot so the app can run (and clearly label
+ * what is missing) before all credentials exist. Code that needs a provider
+ * must call the matching `require*` helper, which throws a typed
+ * `MissingConfigurationError` instead of silently falling back.
+ */
+const optionalString = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value.trim() === "" ? undefined : value.trim()));
+
+const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  // Supabase (server-side secret key; bypasses RLS — only for admin tasks
+  // such as account deletion. Never import into client code.)
+  SUPABASE_SECRET_KEY: optionalString,
+
+  // OpenAI
+  OPENAI_API_KEY: optionalString,
+  OPENAI_REALTIME_MODEL: optionalString,
+  OPENAI_REALTIME_VOICE: optionalString,
+  OPENAI_TRANSCRIPTION_MODEL: optionalString,
+  OPENAI_ANALYSIS_MODEL: optionalString,
+
+  // Avatar provider ("none" uses the clearly-labelled built-in fallback teacher)
+  AVATAR_PROVIDER: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.enum(["none", "simli", "tavus"]).default("none"),
+  ),
+  SIMLI_API_KEY: optionalString,
+  SIMLI_FACE_ID: optionalString,
+  TAVUS_API_KEY: optionalString,
+  TAVUS_REPLICA_ID: optionalString,
+  TAVUS_PERSONA_ID: optionalString,
+
+  // Internal tools
+  ENABLE_DESIGN_SYSTEM: optionalString,
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+let cached: ServerEnv | undefined;
+
+export function getServerEnv(): ServerEnv {
+  if (!cached) {
+    cached = serverEnvSchema.parse(process.env);
+  }
+  return cached;
+}
+
+/** For tests only: re-read `process.env` on the next access. */
+export function resetServerEnvCache(): void {
+  cached = undefined;
+}
+
+export class MissingConfigurationError extends Error {
+  readonly missing: readonly string[];
+
+  constructor(feature: string, missing: readonly string[]) {
+    super(`${feature} is not configured. Missing: ${missing.join(", ")}`);
+    this.name = "MissingConfigurationError";
+    this.missing = missing;
+  }
+}
+
+export function requireOpenAI(env: ServerEnv = getServerEnv()) {
+  if (!env.OPENAI_API_KEY) {
+    throw new MissingConfigurationError("OpenAI", ["OPENAI_API_KEY"]);
+  }
+  return { apiKey: env.OPENAI_API_KEY };
+}
+
+export function requireSupabaseAdmin(env: ServerEnv = getServerEnv()) {
+  if (!env.SUPABASE_SECRET_KEY) {
+    throw new MissingConfigurationError("Supabase admin", ["SUPABASE_SECRET_KEY"]);
+  }
+  return { secretKey: env.SUPABASE_SECRET_KEY };
+}
+
+export function requireSimli(env: ServerEnv = getServerEnv()) {
+  const missing = (["SIMLI_API_KEY", "SIMLI_FACE_ID"] as const).filter((key) => !env[key]);
+  if (missing.length > 0) {
+    throw new MissingConfigurationError("Simli avatar", missing);
+  }
+  return { apiKey: env.SIMLI_API_KEY as string, faceId: env.SIMLI_FACE_ID as string };
+}
+
+export function requireTavus(env: ServerEnv = getServerEnv()) {
+  const missing = (["TAVUS_API_KEY", "TAVUS_REPLICA_ID"] as const).filter((key) => !env[key]);
+  if (missing.length > 0) {
+    throw new MissingConfigurationError("Tavus avatar", missing);
+  }
+  return {
+    apiKey: env.TAVUS_API_KEY as string,
+    replicaId: env.TAVUS_REPLICA_ID as string,
+    personaId: env.TAVUS_PERSONA_ID,
+  };
+}
