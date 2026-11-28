@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "node tests/e2e/mock-supabase.mjs",
+      command: "npx tsx tests/e2e/mock-supabase.mjs",
       url: `http://127.0.0.1:${MOCK_SUPABASE_PORT}/health`,
       reuseExistingServer: false,
       env: { MOCK_SUPABASE_PORT: String(MOCK_SUPABASE_PORT) },
@@ -42,6 +42,10 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_e2e_mock",
         // Test-only value understood by the mock (enables account deletion).
         SUPABASE_SECRET_KEY: "sb_secret_e2e_mock",
+        // Test-only OpenAI stand-in (tests/e2e/mock-supabase.mjs): client secrets are
+        // minted locally; no request ever reaches api.openai.com.
+        OPENAI_API_KEY: "sk-e2e-mock",
+        OPENAI_BASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}/openai/v1`,
         NEXT_TELEMETRY_DISABLED: "1",
       },
     },

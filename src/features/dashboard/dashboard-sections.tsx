@@ -1,10 +1,8 @@
 import {
-  ArrowRight,
   BookOpenCheck,
   ClipboardCheck,
   Gauge,
   MessagesSquare,
-  Mic,
   Repeat2,
   Sparkles,
   Target,
@@ -14,13 +12,13 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { isLanguageRuleKey, LANGUAGE_RULES } from "@/domain/language-rules";
 import { TEACHER_MODE_INFO } from "@/domain/learning";
 import type { Recommendation, Weakness } from "@/domain/recommendations";
 import { formatDuration, formatSessionDate, frenchTypography } from "@/lib/utils/format";
+import { StartSessionButton } from "@/features/classroom/start-session-button";
 import type { RecentSession } from "@/server/dashboard";
 
 export function WeeklyGoalCard({
@@ -55,7 +53,13 @@ export function WeeklyGoalCard({
   );
 }
 
-export function RecommendationCard({ recommendation }: { recommendation: Recommendation | null }) {
+export function RecommendationCard({
+  recommendation,
+  classroomAvailable,
+}: {
+  recommendation: Recommendation | null;
+  classroomAvailable: boolean;
+}) {
   if (!recommendation) {
     return (
       <EmptyState
@@ -86,30 +90,22 @@ export function RecommendationCard({ recommendation }: { recommendation: Recomme
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">{reason}</p>
-        <div className="space-y-1.5">
-          <Button disabled className="w-full sm:w-auto">
-            Start lesson <ArrowRight />
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            The AI classroom opens in an upcoming update — your recommendation is ready for it.
-          </p>
-        </div>
+        <StartSessionButton
+          input={{ kind: "lesson", materialId: item.id }}
+          label="Start lesson"
+          available={classroomAvailable}
+          className="w-full sm:w-auto"
+        />
       </CardContent>
     </Card>
   );
 }
 
-const QUICK_ACTIONS = [
-  { icon: Mic, title: "Start AI lesson", description: "A guided conversation on your next topic." },
+const UPCOMING_ACTIONS = [
   {
     icon: ClipboardCheck,
     title: "Start exam simulation",
     description: "Timed DELF/DALF speaking test.",
-  },
-  {
-    icon: MessagesSquare,
-    title: "Practice speaking",
-    description: "Free conversation at your level.",
   },
   {
     icon: Repeat2,
@@ -118,15 +114,34 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
-/** Shown honestly as upcoming until each area ships; none of these are links yet. */
-export function QuickActions() {
+/** Free practice is live; areas that haven't shipped are labelled as upcoming. */
+export function QuickActions({ classroomAvailable }: { classroomAvailable: boolean }) {
   return (
     <section aria-labelledby="quick-actions-title" className="space-y-3">
       <h2 id="quick-actions-title" className="text-sm font-semibold">
         Quick actions
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {QUICK_ACTIONS.map((action) => (
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <li className="flex items-start gap-3 rounded-2xl border bg-card p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
+            <MessagesSquare className="size-4 text-brand" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 space-y-2">
+            <span className="block space-y-1">
+              <span className="block text-sm font-medium">Practice speaking</span>
+              <span className="block text-xs text-muted-foreground">
+                Free conversation with your AI teacher, at your level.
+              </span>
+            </span>
+            <StartSessionButton
+              input={{ kind: "practice" }}
+              label="Start"
+              available={classroomAvailable}
+              variant="outline"
+            />
+          </span>
+        </li>
+        {UPCOMING_ACTIONS.map((action) => (
           <li
             key={action.title}
             className="flex items-start gap-3 rounded-2xl border border-dashed bg-card/60 p-4"
@@ -192,9 +207,19 @@ export function RecentSessions({ sessions }: { sessions: RecentSession[] }) {
                     {session.durationSeconds ? ` · ${formatDuration(session.durationSeconds)}` : ""}
                   </p>
                 </div>
-                <Badge variant={STATUS_LABEL[session.status].variant}>
-                  {STATUS_LABEL[session.status].label}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge variant={STATUS_LABEL[session.status].variant}>
+                    {STATUS_LABEL[session.status].label}
+                  </Badge>
+                  {session.status === "active" || session.status === "created" ? (
+                    <Link
+                      href={`/classroom/${session.id}`}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      Resume<span className="sr-only"> {session.title}</span>
+                    </Link>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

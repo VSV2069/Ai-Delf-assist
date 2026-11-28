@@ -17,6 +17,7 @@ import {
   WeeklyGoalCard,
 } from "@/features/dashboard/dashboard-sections";
 import { StatTile } from "@/features/dashboard/stat-tile";
+import { getServerEnv } from "@/lib/env/server";
 import { daysUntil, formatDuration } from "@/lib/utils/format";
 import { getDashboardData } from "@/server/dashboard";
 import { getActiveGoal, requireOnboardedLearner } from "@/server/learner";
@@ -42,6 +43,8 @@ async function DashboardContent() {
   }
 
   const { stats } = data;
+  // No sessions are created that could never connect (see StartSessionButton).
+  const classroomAvailable = Boolean(getServerEnv().OPENAI_API_KEY);
   const examDays =
     goal?.target_exam_date && isExamObjective(goal.objective)
       ? daysUntil(goal.target_exam_date)
@@ -99,14 +102,17 @@ async function DashboardContent() {
       </dl>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <RecommendationCard recommendation={data.recommendation} />
+        <RecommendationCard
+          recommendation={data.recommendation}
+          classroomAvailable={classroomAvailable}
+        />
         <WeeklyGoalCard
           weekSeconds={stats.week_session_seconds}
           goalMinutes={goal?.weekly_minutes_goal ?? 120}
         />
       </div>
 
-      <QuickActions />
+      <QuickActions classroomAvailable={classroomAvailable} />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <RecentSessions sessions={data.recentSessions} />

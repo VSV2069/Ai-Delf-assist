@@ -97,7 +97,10 @@ test("an admin manages registrations end to end", async ({ page, context, browse
   await dialog.getByRole("button", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   // Previously visited routes stay mounted (hidden) by React <Activity>; assert visibility.
-  await expect(page.getByRole("main").getByText(learnerEmail)).toBeHidden();
+  // Several hidden copies can exist (e.g. the earlier filtered list), so count visible ones.
+  await expect(
+    page.getByRole("main").getByText(learnerEmail).filter({ visible: true }),
+  ).toHaveCount(0);
   await expect(page.getByText("1–1 of 1")).toBeVisible();
 
   // Audit trail.

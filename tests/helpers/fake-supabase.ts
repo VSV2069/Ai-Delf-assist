@@ -1,12 +1,13 @@
 import { vi } from "vitest";
 
-type Op = "select" | "insert" | "update" | "delete";
+type Op = "select" | "insert" | "update" | "upsert" | "delete";
 type Result = { data: unknown; error: unknown };
 
 export interface RecordedCall {
   table: string;
   op: Op;
   payload?: unknown;
+  options?: unknown;
   filters: [string, string, unknown][];
 }
 
@@ -31,6 +32,12 @@ export function createFakeSupabase() {
       select: () => builder,
       insert: (payload: unknown) => ((call.op = "insert"), (call.payload = payload), builder),
       update: (payload: unknown) => ((call.op = "update"), (call.payload = payload), builder),
+      upsert: (payload: unknown, options?: unknown) => (
+        (call.op = "upsert"),
+        (call.payload = payload),
+        (call.options = options),
+        builder
+      ),
       delete: () => ((call.op = "delete"), builder),
       eq: (column: string, value: unknown) => (call.filters.push(["eq", column, value]), builder),
       gte: (column: string, value: unknown) => (call.filters.push(["gte", column, value]), builder),
@@ -49,7 +56,12 @@ export function createFakeSupabase() {
     return builder;
   }
 
-  const rpc = vi.fn(async (fn: string) => rpcResults.get(fn) ?? { data: null, error: null });
+  const rpc = vi.fn(
+    async (fn: string, args?: unknown) => (
+      void args,
+      rpcResults.get(fn) ?? { data: null, error: null }
+    ),
+  );
 
   return {
     client: { from, rpc },

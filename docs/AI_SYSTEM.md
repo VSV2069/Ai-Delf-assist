@@ -130,6 +130,7 @@ plain `response.create`, so the teacher's level and mode rules always stay in fo
 | `src/lib/realtime/logprobs.ts`           | token logprobs → word confidence (min token p) and low-confidence character spans (threshold 0.5, to calibrate on Day 14); decodes split UTF-8 (é, ç)                  |
 | `src/lib/realtime/connection.ts`         | one WebRTC connection: credentials → peer + `oai-events` → SDP exchange → open (15 s timeout); typed failures `credentials` / `sdp_exchange` / `network` / `transport` |
 | `src/lib/realtime/session-controller.ts` | classroom state machine `idle → requesting_microphone → connecting → live ⇄ reconnecting → ended / failed`; `useSyncExternalStore`-ready                               |
+| `src/lib/realtime/transcript-sync.ts`    | finished turns → `POST /api/sessions/:id/messages` (Day 8): debounced, serial, idempotent, bounded retries; inert when transcripts are off                             |
 | `src/lib/realtime/microphone.ts`         | `getUserMedia` (echo cancellation, audio only) with DOMException mapping, permission query, `stopMediaStream`                                                          |
 
 Provider failures map to user-safe errors: SDK 429 → `RATE_LIMITED` (Retry-After 30 s),

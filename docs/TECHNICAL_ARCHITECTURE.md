@@ -64,8 +64,9 @@ src/
     (marketing)/            Landing, privacy, terms (+ header/footer)  [Day 2]
     setup/                  Internal integration status (dev only)
     (auth)/                 sign-in, sign-up, reset password          [Day 4]
-    (app)/                  Authenticated area: dashboard, classroom,
-                            exams, learn, progress, settings           [Day 4+]
+    (app)/                  Authenticated area: dashboard, exams, learn,
+                            progress, settings                         [Day 4+]
+    classroom/[sessionId]/  Focused classroom shell (no sidebar)       [Day 8]
     api/                    Route handlers (realtime secret, sessions…)
     design-system/          Internal showcase (dev only)
   components/
@@ -161,7 +162,9 @@ conversation engine is unit-testable and provider-independent.
 5. Server events are Zod-parsed into a typed reducer: transcript items, speaking
    states, VAD timestamps, errors.
 6. Finalised transcript items are batched to `POST /api/sessions/:id/messages`
-   (only when transcript storage is enabled).
+   (only when transcript storage is enabled; `TranscriptSync`, debounced 1.5 s, upsert
+   keyed by provider item id; an interrupted teacher turn keeps its generated text,
+   which may include words that were never played, and is labelled "interrupted" in the UI).
 7. End → `POST /api/sessions/:id/complete` → analytics stored → evaluation → report.
 
 Failure handling: mic denied / no device / device busy, secret mint failure (missing
@@ -247,3 +250,10 @@ configured; the UI uses it to show honest "not configured" states.
 | 38  | Framework-agnostic `RealtimeSessionController` exposing `subscribe`/`getSnapshot`                               | Testable without React; plugs into `useSyncExternalStore`; one place guarantees the microphone is released.                                           |
 | 39  | Reconnect replays the last 8 final turns as text items                                                          | A new provider session is empty; text history restores context without re-sending audio.                                                              |
 | 40  | ASR confidence = lowest token probability per word; no logprobs ⇒ "unknown"                                     | Conservative: one uncertain token makes the word uncertain; absence of data is never read as high confidence.                                         |
+| 41  | Classroom outside the `(app)` sidebar layout                                                                    | A focused, full-width stage on phones; Day 10 builds the premium classroom on it.                                                                     |
+| 42  | Lessons start with a Server Action that refuses to create a session when `OPENAI_API_KEY` is missing            | No dead sessions; the dashboard disables the button and says why.                                                                                     |
+| 43  | Transcript sync only after the session is confirmed `active`; debounced, serial, idempotent, bounded retries    | The messages API accepts active/completed sessions only; failures never interrupt the lesson.                                                         |
+| 44  | Transcripts off ⇒ the client sends nothing (and the server and RLS would refuse)                                | Privacy holds at three layers; transcript text only leaves the browser towards the AI provider.                                                       |
+| 45  | Ended sessions render inside the same `<Classroom>` client component                                            | `refresh()` after finishing re-renders the page without unmounting the lesson summary.                                                                |
+| 46  | `ensure_conversation()` + unique `(session_id, stage_key) nulls not distinct`                                   | Exactly one conversation per session/stage, even with concurrent batches.                                                                             |
+| 47  | E2E OpenAI stand-in via `OPENAI_BASE_URL`; the SDP POST is intercepted and answered by an in-page loopback peer | The whole classroom runs in a real browser and WebRTC stack with no provider calls; synthetic events are SDK-typed.                                   |

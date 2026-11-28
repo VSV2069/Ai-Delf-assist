@@ -11,6 +11,8 @@ export const RATE_LIMITS = {
   createSession: { bucket: "sessions:create", limit: 30, windowSeconds: 3600 },
   realtimeSecret: { bucket: "realtime:client_secret", limit: 20, windowSeconds: 3600 },
   evaluation: { bucket: "evaluation", limit: 20, windowSeconds: 3600 },
+  // Batched every few seconds while live; generous for long lessons, bounded for abuse.
+  transcriptSync: { bucket: "sessions:messages", limit: 900, windowSeconds: 3600 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

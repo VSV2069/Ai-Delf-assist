@@ -244,6 +244,44 @@ describe("RealtimeSessionController", () => {
     expect(classroom.getSnapshot().phase).toBe("ended");
   });
 
+  it("end() before starting is a no-op (React StrictMode double effects)", () => {
+    const classroom = controller();
+    classroom.end();
+    expect(classroom.getSnapshot().phase).toBe("idle");
+  });
+
+  it("can rejoin after end() and replays the conversation", async () => {
+    const classroom = controller();
+    await classroom.start();
+    for (const event of [...greetingEvents, ...learnerTurnEvents]) connections[0]?.emit(event);
+    classroom.end();
+    await classroom.start();
+    expect(classroom.getSnapshot().phase).toBe("live");
+    expect(requestMicrophone).toHaveBeenCalledTimes(2);
+    const sent = connections[1]?.sent ?? [];
+    expect(sent.filter((event) => event.type === "conversation.item.create")).toHaveLength(3);
+    expect(sent.at(-1)).toEqual({ type: "response.create" });
+  });
+
+  it("accepts a lazily resolved audio element", async () => {
+    const element = {} as HTMLAudioElement;
+    const getter = vi.fn(() => element);
+    const classroom = new RealtimeSessionController({
+      sessionId: "s-1",
+      audioElement: getter,
+      requestMicrophone,
+      fetchCredentials,
+      createConnection: (options) => {
+        const connection = new FakeConnection(options, async () => {});
+        connections.push(connection);
+        return connection;
+      },
+    });
+    expect(getter).not.toHaveBeenCalled();
+    await classroom.start();
+    expect(connections[0]?.options.audioElement).toBe(element);
+  });
+
   it("mutes by disabling the track (no renegotiation)", async () => {
     const classroom = controller();
     await classroom.start();

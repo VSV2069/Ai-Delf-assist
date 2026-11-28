@@ -82,10 +82,12 @@ test.describe("without microphone permission", () => {
   });
 });
 
-test("realtime credentials report missing OpenAI configuration honestly", async ({
+test("a rejected OpenAI key is reported as a configuration problem, never faked", async ({
   page,
+  request,
   baseURL,
 }) => {
+  await request.post(`${MOCK}/__openai-mode`, { data: { mode: "unauthorized" } });
   await signUpOnboarded(page, "Paul");
   await page.goto("/dashboard");
 
@@ -107,10 +109,15 @@ test("realtime credentials report missing OpenAI configuration honestly", async 
   expect(await secret.json()).toEqual({
     error: {
       code: "NOT_CONFIGURED",
-      message: "This feature is not configured on this deployment yet.",
-      details: { missing: ["OPENAI_API_KEY"] },
+      message: "The voice service is not configured correctly.",
     },
   });
+
+  // The classroom shows the same honest state instead of a simulated teacher.
+  await page.goto(`/classroom/${session.id}`);
+  await page.getByRole("button", { name: "Join the lesson" }).click();
+  await expect(page.getByText("The AI teacher isn’t available on this deployment")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 
   // Cross-site requests are refused before anything else happens.
   const foreign = await page.request.post("/api/realtime/client-secret", {

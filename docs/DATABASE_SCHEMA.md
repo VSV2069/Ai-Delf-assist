@@ -122,28 +122,31 @@ RLS: `select` for `authenticated` where `is_published`; writes via migrations/se
 
 ### `conversations`
 
-One realtime connection / transcript thread. A session can have several (reconnects,
-exam stages). `id`, `session_id → learning_sessions on delete cascade`, `user_id`,
-`stage_key text null` (exam task), `provider_session_id text null`,
-`started_at`, `ended_at`, timestamps. Index `(session_id)`.
+One transcript thread per session **and exam stage**: lessons and practice use
+`stage_key = null`; exams get one per task. Reconnects reuse the same conversation (the
+provider items keep their ids). `id`, `session_id → learning_sessions on delete cascade`,
+`user_id`, `stage_key text null` (exam task), `provider_session_id text null`,
+`started_at`, `ended_at`, timestamps. Indexes `(session_id, user_id)` and
+**unique `(session_id, stage_key) nulls not distinct`** (Day 8). Created only through
+`ensure_conversation()`, which is safe under concurrent calls.
 
 ### `conversation_messages`
 
-| Column                                                                     | Type                         | Notes                                                   |
-| -------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
-| `id`                                                                       | uuid PK                      |                                                         |
-| `conversation_id`                                                          | uuid → conversations cascade |                                                         |
-| `user_id`                                                                  | uuid                         |                                                         |
-| `role`                                                                     | message_role                 |                                                         |
-| `content`                                                                  | text                         | final transcript text                                   |
-| `provider_item_id`                                                         | text                         | OpenAI conversation item id                             |
-| `sequence`                                                                 | integer                      | ordering within conversation                            |
-| `offset_ms`, `duration_ms`                                                 | integer null                 | timing relative to conversation start                   |
-| `transcription_confidence`                                                 | real null                    | 0–1, derived from logprobs when available               |
-| `low_confidence_spans`                                                     | jsonb null                   | spans the ASR was unsure about — never scored as errors |
-| `created_at`                                                               | timestamptz                  |                                                         |
-| Unique `(conversation_id, provider_item_id)` → idempotent batched inserts. |
-| Index `(conversation_id, sequence)`.                                       |
+| Column                                                                                                         | Type                         | Notes                                                   |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
+| `id`                                                                                                           | uuid PK                      |                                                         |
+| `conversation_id`                                                                                              | uuid → conversations cascade |                                                         |
+| `user_id`                                                                                                      | uuid                         |                                                         |
+| `role`                                                                                                         | message_role                 |                                                         |
+| `content`                                                                                                      | text                         | final transcript text                                   |
+| `provider_item_id`                                                                                             | text                         | OpenAI conversation item id                             |
+| `sequence`                                                                                                     | integer                      | ordering within conversation                            |
+| `offset_ms`, `duration_ms`                                                                                     | integer null                 | timing relative to conversation start                   |
+| `transcription_confidence`                                                                                     | real null                    | 0–1, derived from logprobs when available               |
+| `low_confidence_spans`                                                                                         | jsonb null                   | spans the ASR was unsure about — never scored as errors |
+| `created_at`                                                                                                   | timestamptz                  |                                                         |
+| Unique `(conversation_id, provider_item_id)` → idempotent batched upserts (`POST /api/sessions/:id/messages`). |
+| Index `(conversation_id, sequence)`.                                                                           |
 
 ### `speech_analytics` (1:1 with session)
 
@@ -234,6 +237,7 @@ the audited functions.
 | `is_valid_timezone(tz)`                                                                                                                                                                                                   | validates `profiles.timezone`                                                                                                                                                    |
 | `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)`                                                                                                                        | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                             |
 | `delete_my_learning_data()`                                                                                                                                                                                               | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                             |
+| `ensure_conversation(session_id, stage_key?)`                                                                                                                                                                             | security invoker (Day 8): returns the caller's conversation for a session/stage, creating it once (`on conflict do nothing`); `P0002` for sessions that are not the caller's     |
 | `is_admin()`                                                                                                                                                                                                              | security definer: `auth.users.raw_app_meta_data ->> 'role' = 'admin'` for the caller, read fresh on every call                                                                   |
 | `admin_overview()`, `admin_list_users(search, filter, limit, offset)`, `admin_get_user(id)`, `admin_list_materials()`, `admin_set_material_published(id, published)`, `admin_list_audit(limit)`, `admin_record_action(…)` | security definer, refuse non-admins (42501); metadata and aggregates only; views and changes are written to `admin_audit_log`                                                    |
 

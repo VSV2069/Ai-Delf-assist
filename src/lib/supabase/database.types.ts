@@ -979,6 +979,10 @@ export type Database = {
         Args: never;
         Returns: number;
       };
+      ensure_conversation: {
+        Args: { p_session_id: string; p_stage_key?: string };
+        Returns: string;
+      };
       get_dashboard_stats: {
         Args: never;
         Returns: {

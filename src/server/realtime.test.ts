@@ -93,7 +93,7 @@ describe("mintRealtimeCredentials", () => {
       clientSecrets: openai.factory,
     });
 
-    expect(openai.factory).toHaveBeenCalledWith("sk-test-permanent");
+    expect(openai.factory).toHaveBeenCalledWith("sk-test-permanent", undefined);
     const request = openai.create.mock.calls[0]?.[0] as unknown as {
       session: { model: string; instructions: string; audio: { output: { voice: string } } };
     };
@@ -113,6 +113,15 @@ describe("mintRealtimeCredentials", () => {
       plan: { speechSpeed: expect.any(Number), pauses: { nudgeSeconds: 8, helpSeconds: 20 } },
     });
     expect(JSON.stringify(credentials)).not.toContain("sk-test-permanent");
+    const metadata = fake.calls.find((call) => call.op === "update");
+    expect(metadata).toMatchObject({
+      table: "learning_sessions",
+      payload: { realtime_model: "gpt-realtime-2.1" },
+      filters: [
+        ["eq", "id", SESSION_ID],
+        ["eq", "user_id", "user-1"],
+      ],
+    });
     expect(credentials).not.toHaveProperty("instructions");
   });
 

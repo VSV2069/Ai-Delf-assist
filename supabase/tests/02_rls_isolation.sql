@@ -98,8 +98,10 @@ select lives_ok(
   $$insert into public.learning_sessions (user_id, kind, mode, level) values (auth.uid(), 'practice', 'strict', 'B1')$$,
   'A can create their own session'
 );
+-- A distinct stage key avoids the (session, stage) unique index, so the composite
+-- same-owner foreign key is what refuses the row.
 select throws_ok(
-  format('insert into public.conversations (session_id, user_id) values (%L, %L)', :session_b, :user_a),
+  format('insert into public.conversations (session_id, user_id, stage_key) values (%L, %L, %L)', :session_b, :user_a, 'intrusion'),
   '23503', null,
   'A cannot attach a conversation to B''s session'
 );

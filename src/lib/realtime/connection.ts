@@ -123,7 +123,12 @@ export class RealtimeConnection {
     this.peer = peer;
     peer.ontrack = (event) => {
       const [remote] = event.streams;
-      if (remote) this.options.audioElement.srcObject = remote;
+      if (!remote) return;
+      const audio = this.options.audioElement;
+      audio.srcObject = remote;
+      // Detached elements need an explicit play(); rejection (autoplay policy) is non-fatal.
+      const playing: unknown = audio.play?.();
+      if (playing instanceof Promise) playing.catch(() => {});
     };
     for (const track of this.options.stream.getAudioTracks()) {
       peer.addTrack(track, this.options.stream);

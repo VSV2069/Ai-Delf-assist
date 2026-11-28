@@ -61,7 +61,11 @@ const PERMANENT_CREDENTIAL_CODES = new Set([
 
 export interface SessionControllerOptions {
   sessionId: string;
-  audioElement: HTMLAudioElement;
+  /**
+   * Plays the teacher's voice. Defaults to a detached `Audio` element created
+   * on first connect (playback is allowed because the learner clicked "Join").
+   */
+  audioElement?: HTMLAudioElement | (() => HTMLAudioElement);
   requestMicrophone?: () => Promise<MediaStream>;
   fetchCredentials?: (
     sessionId: string,
@@ -114,10 +118,14 @@ export class RealtimeSessionController {
 
   getSnapshot = (): ClassroomSnapshot => this.snapshot;
 
-  /** Starts (or retries after a failure). */
+  /**
+   * Starts, retries after a failure, or rejoins after `end()` (e.g. the route
+   * was hidden). When a transcript exists, it is replayed to the new
+   * provider session so the teacher keeps the context.
+   */
   async start(): Promise<void> {
     const { phase } = this.snapshot;
-    if (phase !== "idle" && phase !== "failed") return;
+    if (phase !== "idle" && phase !== "failed" && phase !== "ended") return;
     this.update({ phase: "requesting_microphone", failure: null, reconnectAttempts: 0 });
     const generation = ++this.generation;
 
@@ -136,7 +144,7 @@ export class RealtimeSessionController {
       return;
     }
     this.applyMute();
-    await this.connect(generation, false);
+    await this.connect(generation, this.snapshot.transcript.turns.length > 0 ? "rejoin" : "first");
   }
 
   /** Sends a client event if live. */
@@ -162,20 +170,31 @@ export class RealtimeSessionController {
     this.applyMute();
   }
 
-  /** Ends the session: closes the connection and releases the microphone. */
+  /**
+   * Closes the connection and releases the microphone. Safe to call at any
+   * time; a no-op before anything was started (React StrictMode double
+   * effects) and after it already ended.
+   */
   end(): void {
+    if (this.snapshot.phase === "idle" || this.snapshot.phase === "ended") return;
     this.generation++;
     this.clearReconnectTimer();
     this.connection?.close();
     this.connection = null;
     this.releaseMicrophone();
-    if (this.snapshot.phase !== "ended") this.update({ phase: "ended" });
+    this.update({ phase: "ended" });
   }
 
-  private async connect(generation: number, isReconnect: boolean): Promise<void> {
+  /**
+   * - first: brand-new conversation; the teacher greets.
+   * - rejoin: the learner came back after leaving; history is replayed.
+   * - reconnect: automatic recovery after a drop; history is replayed.
+   */
+  private async connect(generation: number, mode: "first" | "rejoin" | "reconnect"): Promise<void> {
     const microphone = this.microphone;
     if (!microphone) return;
-    if (!isReconnect) this.update({ phase: "connecting" });
+    if (mode !== "reconnect") this.update({ phase: "connecting" });
+    const isReconnect = mode === "reconnect";
 
     const fetchCredentials =
       this.options.fetchCredentials ??
@@ -185,7 +204,7 @@ export class RealtimeSessionController {
 
     const connection = createConnection({
       stream: microphone,
-      audioElement: this.options.audioElement,
+      audioElement: this.resolveAudioElement(),
       getClientSecret: async (signal) => {
         const credentials = await fetchCredentials(this.options.sessionId, signal);
         if (generation === this.generation) this.update({ plan: credentials.plan });
@@ -220,7 +239,7 @@ export class RealtimeSessionController {
     if (generation !== this.generation) return;
 
     this.update({ phase: "live" });
-    if (isReconnect) {
+    if (mode !== "first") {
       const history = this.snapshot.transcript.turns.filter(
         (turn) => turn.status === "final" && turn.text,
       );
@@ -255,7 +274,7 @@ export class RealtimeSessionController {
     this.reconnectTimer = setTimeout(
       () => {
         this.reconnectTimer = null;
-        void this.connect(generation, true);
+        void this.connect(generation, "reconnect");
       },
       this.options.reconnectDelayMs ?? 1000 * (attempts + 1),
     );
@@ -268,6 +287,19 @@ export class RealtimeSessionController {
     }
     const transcript = transcriptReducer(this.snapshot.transcript, event);
     if (transcript !== this.snapshot.transcript) this.update({ transcript });
+  }
+
+  private audio: HTMLAudioElement | null = null;
+
+  private resolveAudioElement(): HTMLAudioElement {
+    const { audioElement } = this.options;
+    if (typeof audioElement === "function") return audioElement();
+    if (audioElement) return audioElement;
+    if (!this.audio) {
+      this.audio = new Audio();
+      this.audio.autoplay = true;
+    }
+    return this.audio;
   }
 
   private applyMute(): void {

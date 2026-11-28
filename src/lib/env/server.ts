@@ -30,6 +30,9 @@ const serverEnvSchema = z.object({
   OPENAI_REALTIME_VOICE: optionalString,
   OPENAI_TRANSCRIPTION_MODEL: optionalString,
   OPENAI_ANALYSIS_MODEL: optionalString,
+  // Testing / proxies only: points the server SDK at another OpenAI-compatible
+  // base URL (the E2E suite uses a local stand-in). Unset in production.
+  OPENAI_BASE_URL: optionalString.pipe(z.url().optional()),
 
   // Avatar provider ("none" uses the clearly-labelled built-in fallback teacher)
   AVATAR_PROVIDER: z.preprocess(
@@ -92,6 +95,7 @@ export function requireOpenAI(env: ServerEnv = getServerEnv()) {
     realtimeModel: env.OPENAI_REALTIME_MODEL ?? REALTIME_DEFAULTS.model,
     voice: env.OPENAI_REALTIME_VOICE ?? REALTIME_DEFAULTS.voice,
     transcriptionModel: env.OPENAI_TRANSCRIPTION_MODEL ?? REALTIME_DEFAULTS.transcriptionModel,
+    baseURL: env.OPENAI_BASE_URL,
   };
 }
 

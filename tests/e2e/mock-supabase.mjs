@@ -12,6 +12,14 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
+// Run with tsx (see playwright.config.ts) so the catalogue uses the real seed content.
+import { GRAMMAR_LESSONS } from "../../src/content/grammar-lessons.ts";
+import { SPEAKING_TOPICS } from "../../src/content/speaking-topics.ts";
+
+const SEED_CONTENT = new Map(
+  [...SPEAKING_TOPICS, ...GRAMMAR_LESSONS].map((material) => [material.slug, material.content]),
+);
+
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 54399);
 const SECRET = "e2e-only-secret";
 
@@ -27,6 +35,25 @@ let learnerState = new Map();
 let auditLog = [];
 /** @type {Map<string, boolean>} material id → published */
 let publishedState = new Map();
+// OpenAI stand-in (client secrets only). The browser's WebRTC SDP exchange is
+// intercepted by Playwright and answered by an in-page loopback peer.
+let openaiMode = "ok";
+let openaiRequests = [];
+
+/** Applies PostgREST `col=eq.value` and `col=not.is.null` filters. */
+function applyFilters(rows, searchParams) {
+  return rows.filter((row) =>
+    [...searchParams.entries()].every(([column, expression]) => {
+      if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(column)) {
+        return true;
+      }
+      if (!(column in row)) return true;
+      if (expression.startsWith("eq.")) return String(row[column]) === expression.slice(3);
+      if (expression === "not.is.null") return row[column] !== null && row[column] !== undefined;
+      return true;
+    }),
+  );
+}
 
 const CATALOGUE = [
   {
@@ -37,7 +64,7 @@ const CATALOGUE = [
     title: "Raconter son week-end",
     summary: "Tell what you did last weekend using the passé composé.",
     estimated_minutes: 10,
-    content: { type: "speaking_topic", grammarFocus: ["passe_compose.auxiliary_etre"] },
+    content: SEED_CONTENT.get("a2-mon-week-end"),
   },
   {
     id: "00000000-0000-4000-8000-0000000000b1",
@@ -47,7 +74,7 @@ const CATALOGUE = [
     title: "Souvenirs d’enfance",
     summary: "Describe your childhood and tell a memorable story.",
     estimated_minutes: 12,
-    content: { type: "speaking_topic", grammarFocus: ["imparfait_vs_passe_compose"] },
+    content: SEED_CONTENT.get("b1-souvenirs-d-enfance"),
   },
   {
     id: "00000000-0000-4000-8000-0000000000b2",
@@ -57,7 +84,7 @@ const CATALOGUE = [
     title: "Imparfait ou passé composé ?",
     summary: "Separate background description from completed events.",
     estimated_minutes: 15,
-    content: { type: "grammar_lesson", ruleKey: "imparfait_vs_passe_compose" },
+    content: SEED_CONTENT.get("b1-imparfait-ou-passe-compose"),
   },
 ];
 
@@ -91,6 +118,8 @@ function stateFor(user) {
       preferences: defaultPreferences(user.id),
       goals: [],
       sessions: [],
+      conversations: new Map(),
+      messages: new Map(),
     });
   }
   return learnerState.get(user.id);
@@ -247,7 +276,68 @@ const server = createServer(async (req, res) => {
         learnerState = new Map();
         auditLog = [];
         publishedState = new Map();
+        openaiMode = "ok";
+        openaiRequests = [];
         return send(res, 200, { ok: true });
+
+      case "POST /__openai-mode": {
+        openaiMode = (await readJson(req)).mode ?? "ok";
+        return send(res, 200, { ok: true });
+      }
+
+      case "GET /__openai-requests":
+        return send(res, 200, openaiRequests);
+
+      case "POST /openai/v1/realtime/client_secrets": {
+        // Mirrors the response shape of the official SDK's ClientSecretCreateResponse.
+        if (openaiMode === "unauthorized" || req.headers.authorization !== "Bearer sk-e2e-mock") {
+          return send(res, 401, {
+            error: {
+              message: "Incorrect API key provided.",
+              type: "invalid_request_error",
+              code: "invalid_api_key",
+            },
+          });
+        }
+        const body = await readJson(req);
+        openaiRequests.push(body);
+        return send(res, 200, {
+          value: `ek_e2e_${randomBytes(8).toString("hex")}`,
+          expires_at: Math.floor(Date.now() / 1000) + (body.expires_after?.seconds ?? 600),
+          session: { ...body.session, id: `sess_${randomBytes(6).toString("hex")}` },
+        });
+      }
+
+      case "POST /rest/v1/rpc/ensure_conversation": {
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const { p_session_id: sessionId } = await readJson(req);
+        const state = stateFor(user);
+        if (!state.sessions.some((row) => row.id === sessionId)) {
+          return send(res, 400, { code: "P0002", message: "session not found" });
+        }
+        if (!state.conversations.has(sessionId)) state.conversations.set(sessionId, randomUUID());
+        return send(res, 200, state.conversations.get(sessionId));
+      }
+
+      case "POST /rest/v1/conversation_messages": {
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const state = stateFor(user);
+        if (!state.preferences.store_transcripts) {
+          return send(res, 403, {
+            code: "42501",
+            message: 'new row violates row-level security policy for table "conversation_messages"',
+          });
+        }
+        const rows = await readJson(req);
+        for (const row of Array.isArray(rows) ? rows : [rows]) {
+          if (row.user_id !== user.id) return send(res, 403, { code: "42501", message: "rls" });
+          state.messages.set(`${row.conversation_id}:${row.provider_item_id}`, row);
+        }
+        res.writeHead(201);
+        return res.end();
+      }
 
       case "GET /__reset-requests":
         return send(res, 200, resetRequests);
@@ -335,7 +425,14 @@ const server = createServer(async (req, res) => {
 
       case "GET /__state": {
         const user = usersByEmail.get(String(url.searchParams.get("email") ?? "").toLowerCase());
-        return send(res, 200, user ? { exists: true, ...stateFor(user) } : { exists: false });
+        if (!user) return send(res, 200, { exists: false });
+        const state = stateFor(user);
+        return send(res, 200, {
+          exists: true,
+          ...state,
+          conversations: Object.fromEntries(state.conversations),
+          messages: [...state.messages.values()].sort((a, b) => a.sequence - b.sequence),
+        });
       }
 
       case "POST /__make-admin": {
@@ -568,7 +665,12 @@ const server = createServer(async (req, res) => {
           started_at: null,
           ended_at: null,
           duration_seconds: null,
+          realtime_model: null,
           user_id: user.id,
+          created_at: new Date().toISOString(),
+          learning_materials: CATALOGUE.find((m) => m.id === input.material_id)
+            ? { title: CATALOGUE.find((m) => m.id === input.material_id).title }
+            : null,
         };
         stateFor(user).sessions.push(row);
         const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
@@ -593,10 +695,12 @@ const server = createServer(async (req, res) => {
             if (state && table === "learning_goals")
               rows = state.goals.filter((goal) => goal.is_active);
             if (table === "learning_materials")
-              rows = CATALOGUE.filter((m) => publishedState.get(m.id) ?? true);
+              rows = applyFilters(
+                CATALOGUE.filter((m) => publishedState.get(m.id) ?? true),
+                url.searchParams,
+              );
             if (state && table === "learning_sessions") {
-              const id = url.searchParams.get("id")?.replace(/^eq\./, "");
-              rows = state.sessions.filter((row) => !id || row.id === id);
+              rows = applyFilters(state.sessions, url.searchParams);
             }
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
@@ -613,6 +717,13 @@ const server = createServer(async (req, res) => {
             const patch = await readJson(req);
             if (table === "user_preferences") Object.assign(state.preferences, patch);
             if (table === "profiles") Object.assign(state.profile, patch);
+            if (table === "learning_sessions") {
+              const matched = applyFilters(state.sessions, url.searchParams);
+              for (const row of matched) Object.assign(row, patch);
+              if ((req.headers.prefer ?? "").includes("return=representation")) {
+                return send(res, 200, matched);
+              }
+            }
             res.writeHead(204);
             return res.end();
           }

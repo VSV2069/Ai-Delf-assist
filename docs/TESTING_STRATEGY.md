@@ -54,6 +54,21 @@ stubbed `navigator.mediaDevices.getUserMedia` that rejects with `NotAllowedError
 The realtime endpoint is intercepted with `page.route()` to simulate connection
 failures without contacting OpenAI.
 
+### Classroom E2E with a provider stand-in
+
+`tests/e2e/classroom.spec.ts` runs the whole lesson in Chromium (desktop + Pixel 7):
+the dev server mints client secrets against the local OpenAI stand-in in
+`tests/e2e/mock-supabase.mjs` (`OPENAI_API_KEY=sk-e2e-mock`,
+`OPENAI_BASE_URL=http://127.0.0.1:54399/openai/v1`, set only in `playwright.config.ts`),
+and `page.route()` intercepts the browser's SDP POST to `api.openai.com` and answers it
+with an in-page loopback peer that streams the synthetic fixtures. Every other request
+to `api.openai.com` is aborted. Covered: start from the dashboard → join → live
+transcript (partial → final, uncertain word marked) → transcript saved → end → session
+completed with stored rows; transcripts off (no request, no rows); connection drop →
+reconnect with a fresh secret and replayed history; leaving mid-lesson releases the
+microphone and offers to rejoin. The mock runs under `tsx` so its catalogue uses the
+real seed content.
+
 ### WebRTC loopback
 
 `tests/e2e/realtime-webrtc.spec.ts` bundles the real `RealtimeConnection` with esbuild
@@ -65,20 +80,20 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 
 ## Required scenario matrix
 
-| #   | Scenario                            | Layer                                                                                             | Planned day |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------- | ----------- |
-| 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅                                                         | 4           |
-| 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅                                                         | 4           |
-| 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                    | 5           |
-| 4   | AI session creation                 | route integration ✅ + service unit tests ✅                                                      | 6           |
-| 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                         | 7           |
-| 6   | Camera permission denied            | component + E2E                                                                                   | 10          |
-| 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                  | 7           |
-| 8   | AI response interruption (barge-in) | transcript reducer ✅ (fixtures, Day 7) + classroom E2E                                           | 7 / 9       |
-| 9   | Session completion                  | route integration + E2E                                                                           | 8           |
-| 10  | Evaluation generation               | unit (schema, evidence validation) + route integration                                            | 9 / 14      |
-| 11  | Saving session history              | route integration + DB                                                                            | 8           |
-| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route/service tests ✅ (sessions scoped by `user_id`, 404 otherwise) | 3 / 6       |
+| #   | Scenario                            | Layer                                                                                                                                                    | Planned day |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅                                                                                                                | 4           |
+| 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅                                                                                                                | 4           |
+| 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                                                                           | 5           |
+| 4   | AI session creation                 | route integration ✅ + service unit tests ✅                                                                                                             | 6           |
+| 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                                                                                | 7           |
+| 6   | Camera permission denied            | component + E2E                                                                                                                                          | 10          |
+| 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                                                                         | 7           |
+| 8   | AI response interruption (barge-in) | transcript reducer ✅ (fixtures) + classroom "Interrupt" control; live barge-in E2E with the provider                                                    | 7 / 9       |
+| 9   | Session completion                  | E2E ✅ (start → talk → end → completed, summary kept after refresh) + action unit tests ✅                                                               | 8           |
+| 10  | Evaluation generation               | unit (schema, evidence validation) + route integration                                                                                                   | 9 / 14      |
+| 11  | Saving session history              | pgTAP ✅ (`06_classroom.sql`: one conversation, idempotent upsert, storage-off refused) + route/service ✅ + E2E ✅ (stored rows; nothing sent when off) | 8           |
+| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route/service tests ✅ (sessions scoped by `user_id`, 404 otherwise)                                                        | 3 / 6       |
 
 ## Definition of green (per segment)
 

@@ -1,0 +1,72 @@
+import "server-only";
+
+import { z } from "zod";
+
+import type { SessionDto } from "@/domain/sessions";
+import { getServerEnv } from "@/lib/env/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import type { SessionUser } from "./auth/session";
+import { ApiError } from "./http";
+import { getPreferences } from "./learner";
+import { getOwnSession, toSessionDto } from "./sessions";
+
+export interface ClassroomData {
+  session: SessionDto;
+  title: string;
+  /** What the lesson is about, for the header. */
+  subtitle: string;
+  storeTranscripts: boolean;
+  subtitlesEnabled: boolean;
+  /** False when OPENAI_API_KEY is missing: the page shows an explicit state. */
+  teacherAvailable: boolean;
+}
+
+const KIND_LABELS: Record<SessionDto["kind"], string> = {
+  lesson: "Lesson",
+  practice: "Speaking practice",
+  placement: "Placement conversation",
+  exam: "Exam simulation",
+};
+
+/** Returns null when the id is malformed or the session is not the learner's. */
+export async function loadClassroom(
+  user: SessionUser,
+  sessionId: string,
+): Promise<ClassroomData | null> {
+  if (!z.uuid().safeParse(sessionId).success) return null;
+  let session: SessionDto;
+  try {
+    session = toSessionDto(await getOwnSession(user, sessionId));
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
+    throw error;
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const [preferences, material] = await Promise.all([
+    getPreferences(user),
+    session.materialId
+      ? supabase
+          .from("learning_materials")
+          .select("title, summary")
+          .eq("id", session.materialId)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (error) throw error;
+            return data;
+          })
+      : Promise.resolve(null),
+  ]);
+
+  const title = material?.title ?? (session.topic ? session.topic : KIND_LABELS[session.kind]);
+  const subtitle = material?.summary ?? (session.topic ? KIND_LABELS[session.kind] : "");
+  return {
+    session,
+    title,
+    subtitle,
+    storeTranscripts: preferences?.store_transcripts ?? true,
+    subtitlesEnabled: preferences?.subtitles_enabled ?? true,
+    teacherAvailable: Boolean(getServerEnv().OPENAI_API_KEY),
+  };
+}

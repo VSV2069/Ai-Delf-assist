@@ -120,6 +120,12 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   stops the microphone. `RealtimeConnection` never stops tracks it did not create.
 - Low-confidence ASR spans (`overlapsLowConfidence`) and turns without logprobs are
   never reported as learner mistakes. Fixtures are synthetic and labelled as such.
+- The classroom (`src/features/classroom`) starts transcript sync only after the session
+  is confirmed `active`; with `store_transcripts` off it sends nothing. Ended sessions
+  render inside the same `<Classroom>` component so `refresh()` keeps client state.
+- E2E never calls OpenAI: `playwright.config.ts` points `OPENAI_BASE_URL` at the local
+  stand-in and specs intercept `api.openai.com` (see `tests/e2e/classroom.spec.ts`).
+  Never set `OPENAI_BASE_URL` in production.
 
 ## Admin rules
 

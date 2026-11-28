@@ -29,11 +29,11 @@ type ClientSecrets = Pick<OpenAI["realtime"]["clientSecrets"], "create">;
 
 export interface MintDependencies {
   /** Injected in tests; defaults to the official SDK client. */
-  clientSecrets?: (apiKey: string) => ClientSecrets;
+  clientSecrets?: (apiKey: string, baseURL?: string) => ClientSecrets;
 }
 
-function sdkClientSecrets(apiKey: string): ClientSecrets {
-  return new OpenAI({ apiKey, maxRetries: 1, timeout: 15_000 }).realtime.clientSecrets;
+function sdkClientSecrets(apiKey: string, baseURL?: string): ClientSecrets {
+  return new OpenAI({ apiKey, baseURL, maxRetries: 1, timeout: 15_000 }).realtime.clientSecrets;
 }
 
 /**
@@ -70,7 +70,7 @@ export async function mintRealtimeCredentials(
   const createClientSecrets = dependencies.clientSecrets ?? sdkClientSecrets;
   let response: Awaited<ReturnType<ClientSecrets["create"]>>;
   try {
-    response = await createClientSecrets(openai.apiKey).create(request);
+    response = await createClientSecrets(openai.apiKey, openai.baseURL).create(request);
   } catch (error) {
     throw toProviderError(error);
   }
@@ -78,6 +78,16 @@ export async function mintRealtimeCredentials(
   if (typeof response.value !== "string" || response.value.length === 0) {
     throw new ApiError("PROVIDER_ERROR", "The voice service returned an unexpected response.");
   }
+
+  // Session metadata (shown to the learner and in admin aggregates). Best effort:
+  // the credential is already minted, so a failure here must not block the lesson.
+  const { error: metadataError } = await supabase
+    .from("learning_sessions")
+    .update({ realtime_model: openai.realtimeModel })
+    .eq("id", session.id)
+    .eq("user_id", user.id);
+  if (metadataError)
+    console.error(`[realtime] could not record model (code=${metadataError.code})`);
 
   return {
     clientSecret: response.value,

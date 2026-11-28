@@ -24,7 +24,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  5b | Admin console (super admin)                       | 1 · Foundation     |   ✅   |
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ✅   |
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ✅   |
-|   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ⬜   |
+|   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ✅   |
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ⬜   |
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ⬜   |
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ⬜   |
@@ -208,13 +208,38 @@ the app.
 - **Not verified here:** a live OpenAI call (no key, host blocked) — first live run is
   the Day 8 acceptance on a machine with network access.
 
-### Day 8 — Classroom vertical slice
+### Day 8 — Classroom vertical slice ✅
 
-- Minimal classroom page: connect, speak, hear the teacher, live transcript
-  (student + teacher, partial → final), end session.
-- Idempotent message persistence (batched, keyed by provider item id), respecting the
-  user's transcript-storage preference.
-- **Acceptance:** E2E with fake media devices up to "connected" (real AI requires a key).
+- Start from the dashboard: "Start lesson" (recommended material) and "Practice speaking"
+  (free practice) create the session with a Server Action, which refuses when
+  `OPENAI_API_KEY` is missing (the button is disabled and says why). Active sessions get
+  a "Resume" link in Recent sessions.
+- `/classroom/[sessionId]` (focused shell, no sidebar): ownership check, explicit
+  not-configured state, pre-join (privacy and transcript notes, microphone test link),
+  connecting states, live stage (illustrated teacher labelled as such, speaking/listening
+  status, mute, interrupt, transcript toggle, end), reconnecting banner, failure cards by
+  cause, "You left the lesson → Rejoin / Finish", lesson summary.
+- Live transcript: finished turns in a polite `log` region, streaming turns shown
+  outside it, interrupted teacher turns labelled, failed transcriptions stated, words
+  the ASR was unsure about underlined with "(not heard clearly)" for screen readers.
+- Persistence: migration `20261128100500_classroom.sql` (unique conversation per
+  session/stage, `ensure_conversation()`), `POST /api/sessions/:id/messages`
+  (same-origin, Zod, 50 per batch, active/completed sessions only, rate-limited,
+  idempotent upsert keyed by provider item id) and a client `TranscriptSync` (debounced,
+  serial, bounded retries, flush on end/leave). Transcripts off ⇒ nothing is sent.
+- Media safety: leaving the route (hidden by `<Activity>`), closing the tab or ending the
+  lesson always stops the microphone and the connection.
+- Verified: **147 pgTAP assertions** (+12: one conversation per session, idempotent
+  upsert, other learners refused, storage-off inserts and updates refused); **328 unit
+  tests** (+46); **48 Playwright E2E** (desktop + mobile) incl. the full lesson in real
+  Chromium WebRTC against a local provider stand-in (dashboard → join → transcript →
+  saved → end → completed with stored rows), transcripts off, drop → reconnect with
+  replayed history, leave → microphone released → rejoin.
+- Found and fixed while testing: `refresh()` after finishing re-rendered the page into a
+  different component and lost the summary (ended sessions now render inside the same
+  client component); an admin E2E assertion that hidden `<Activity>` copies could break.
+- **Not verified here:** a real conversation with OpenAI (no key, host blocked). That is
+  the first thing to run with a key: `npm run dev`, start a lesson, speak.
 
 ### Day 9 — Pause detection, controls & learning report v1 🎯 vertical slice
 
@@ -321,6 +346,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                 |
 |   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.          |
 |   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                   |
 |  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                |
