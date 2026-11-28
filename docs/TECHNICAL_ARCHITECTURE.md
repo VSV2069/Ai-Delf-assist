@@ -61,7 +61,8 @@
 ```
 src/
   app/                      Routes only (thin): pages, layouts, route handlers
-    (marketing)/            Landing, pricing, privacy, terms          [Day 2]
+    (marketing)/            Landing, privacy, terms (+ header/footer)  [Day 2]
+    setup/                  Internal integration status (dev only)
     (auth)/                 sign-in, sign-up, reset password          [Day 4]
     (app)/                  Authenticated area: dashboard, classroom,
                             exams, learn, progress, settings           [Day 4+]

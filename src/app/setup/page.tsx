@@ -1,5 +1,7 @@
 import { CircleCheck, CircleDashed, Palette } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
@@ -9,44 +11,48 @@ import { siteConfig } from "@/config/site";
 import { getIntegrationStatuses } from "@/lib/env/integrations";
 import { getServerEnv } from "@/lib/env/server";
 
+export const metadata: Metadata = {
+  title: "Setup status",
+  robots: { index: false, follow: false },
+};
+
 /**
- * Interim home page (Day 1 of the roadmap). The full marketing landing page
- * replaces this on Day 2; the setup panel moves to a dedicated status view.
+ * Internal setup page: which external providers this deployment can use.
+ * Shows variable names only, never values. Development/preview only.
  */
-export default function HomePage() {
+export default function SetupPage() {
+  if (process.env.NODE_ENV === "production" && getServerEnv().ENABLE_INTERNAL_TOOLS !== "true") {
+    notFound();
+  }
   const integrations = getIntegrationStatuses();
-  const showDesignSystem =
-    process.env.NODE_ENV !== "production" || getServerEnv().ENABLE_DESIGN_SYSTEM === "true";
 
   return (
     <main className="container-page flex flex-1 flex-col py-8 sm:py-10">
       <header className="flex items-center justify-between">
-        <Logo />
-        <Badge variant="outline">Foundation build</Badge>
+        <Link href="/" className="rounded-md">
+          <Logo />
+        </Link>
+        <Badge variant="outline">Internal · Setup</Badge>
       </header>
 
       <section className="grid flex-1 items-center gap-12 py-16 lg:grid-cols-[1.15fr_1fr] lg:py-24">
         <div className="space-y-7">
-          <Badge variant="brand">AI French teacher · DELF &amp; DALF</Badge>
-          <h1 className="font-display text-display-2xl text-balance">
-            Meet Your Personal AI French&nbsp;Teacher.
-          </h1>
+          <h1 className="font-display text-display-xl text-balance">Environment setup</h1>
           <p className="max-w-xl text-lg text-pretty text-muted-foreground">
-            {siteConfig.description}
+            Fill the missing variables in <span className="font-mono text-base">.env.local</span>{" "}
+            (see <span className="font-mono text-base">.env.example</span>) to unlock each part of{" "}
+            {siteConfig.name}. Values are never displayed here.
           </p>
-          <p className="font-display text-xl text-foreground/80 italic">{siteConfig.tagline}</p>
-          {showDesignSystem ? (
-            <Button asChild size="lg" variant="outline">
-              <Link href="/design-system">
-                <Palette /> View the design system
-              </Link>
-            </Button>
-          ) : null}
+          <Button asChild size="lg" variant="outline">
+            <Link href="/design-system">
+              <Palette /> View the design system
+            </Link>
+          </Button>
         </div>
 
         <Card className="shadow-elevated">
           <CardHeader>
-            <CardTitle>Setup status</CardTitle>
+            <CardTitle>Integrations</CardTitle>
             <CardDescription>
               External providers this environment can reach. Missing providers are reported
               honestly, never simulated.

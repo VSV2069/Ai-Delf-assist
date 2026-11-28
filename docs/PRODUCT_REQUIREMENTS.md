@@ -117,6 +117,27 @@ practice recommendations. Charts render stored data only.
 Defaults (teacher mode, support language, subtitles, speech speed), transcript storage
 toggle, camera analysis opt-in, data retention period, export/delete data, delete account.
 
+### 4.11 Pricing hypothesis (landing page)
+
+| Plan       | Price       | Includes                                                                                                 |
+| ---------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| Découverte | €0          | 3 conversations/week (≤ 15 min), friendly mode, A1–B1, transcript + summary                              |
+| Pro        | €19 / month | ≤ 10 h conversation/month, A1–C2, friendly + strict, detailed reports, weakness tracker, Learning Center |
+| Exam Pass  | €39 / month | Pro + unlimited exam simulations, official-criteria practice reports                                     |
+
+Billing is **not implemented** in the MVP; the page states that paid plans are not
+on sale and every early-access account is free. Limits will be enforced only once
+billing exists. Prices are a hypothesis to validate (realtime voice cost ≈ the main
+variable cost).
+
+### 4.12 Legal pages
+
+`/privacy` and `/terms` describe the system as designed. Every claim there is a
+product requirement (no raw audio storage, local-only video, transcript toggle,
+retention control, deletion, RLS). Before public launch: legal review, a named legal
+entity and a contact address must be added; update `/privacy` if any feature starts
+sending audio to another provider (e.g. pronunciation scoring, Day 17).
+
 ## 5. AI teacher behaviour (summary)
 
 Speaks French by default; adapts vocabulary and grammar to the learner's CEFR level;

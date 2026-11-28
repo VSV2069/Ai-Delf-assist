@@ -45,7 +45,7 @@ export function Logo({ className, compact = false }: LogoProps) {
       {compact ? (
         <span className="sr-only">DELF AI Examiner</span>
       ) : (
-        <span className="text-[0.95rem] leading-none tracking-tight">
+        <span className="text-[0.95rem] leading-none tracking-tight whitespace-nowrap">
           <span className="font-display font-semibold">DELF</span>
           <span className="ml-1 font-medium text-muted-foreground">AI Examiner</span>
         </span>

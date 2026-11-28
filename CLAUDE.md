@@ -61,6 +61,10 @@ npm run format         # Prettier (with Tailwind class sorting)
   `bg-primary` = navy actions; `bg-brand` = violet, reserved for key moments.
   Display headings use `font-display` + `text-display-*`.
 - Every data view has loading, empty and error states (`src/components/feedback`).
+- Never branch render output on browser-only values (matchMedia, window size, storage)
+  during hydration — use `useSyncExternalStore` with a server snapshot
+  (see `src/lib/hooks/use-prefers-reduced-motion.ts`). Scroll reveals use the CSS
+  `.reveal` class (scroll-driven animation), not JS.
 - Accessibility: semantic HTML, labelled controls, focus-visible styles, respect
   `prefers-reduced-motion`, 16px mobile gutter (`container-page`), no horizontal scroll.
 - Tests live next to code (`*.test.ts(x)`); `server-only` is stubbed in Vitest.

@@ -264,7 +264,7 @@ function Showcase() {
 
 export default function DesignSystemPage() {
   // Internal tool: available in development and preview builds only.
-  if (process.env.NODE_ENV === "production" && getServerEnv().ENABLE_DESIGN_SYSTEM !== "true") {
+  if (process.env.NODE_ENV === "production" && getServerEnv().ENABLE_INTERNAL_TOOLS !== "true") {
     notFound();
   }
 

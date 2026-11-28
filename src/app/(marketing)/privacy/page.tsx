@@ -1,0 +1,155 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { LegalDocument } from "@/features/marketing/legal-document";
+
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "How DELF AI Examiner handles your voice, transcripts and learning data.",
+};
+
+export default function PrivacyPage() {
+  return (
+    <LegalDocument
+      title="Privacy"
+      updated="28 November 2026"
+      intro={
+        <p>
+          You practise speaking with us, so we handle personal data that deserves care: your voice
+          and what you say. This page explains, in plain language, what we collect, why, and the
+          controls you have.
+        </p>
+      }
+    >
+      <section>
+        <h2>The short version</h2>
+        <ul>
+          <li>We do not store recordings of your voice. Audio is streamed, not saved.</li>
+          <li>Your camera is optional. Video is processed on your device and never uploaded.</li>
+          <li>You choose whether transcripts are kept. You can delete everything at any time.</li>
+          <li>We never infer emotions, personality or other sensitive traits from your face.</li>
+          <li>We do not sell your data and we do not use advertising trackers.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>What we collect</h2>
+        <ul>
+          <li>
+            <strong>Account details</strong> — your email address, display name and a securely
+            hashed password, used to sign you in.
+          </li>
+          <li>
+            <strong>Learning profile</strong> — your current and target level, goals, difficulties
+            and preferences, used to adapt your teacher.
+          </li>
+          <li>
+            <strong>Session data</strong> — when a session started and ended, the mode and topic,
+            speaking statistics (such as speaking time and pauses), detected language mistakes and
+            your reports.
+          </li>
+          <li>
+            <strong>Transcripts</strong> — the text of your conversations, only if transcript
+            storage is switched on in your settings (on by default so your reports can quote what
+            you said).
+          </li>
+          <li>
+            <strong>Essential cookies</strong> — to keep you signed in. We do not use advertising or
+            cross-site tracking cookies.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How a conversation works</h2>
+        <p>
+          When you speak in the classroom, your browser streams audio directly to our AI provider,
+          OpenAI, over an encrypted connection. OpenAI generates your teacher’s spoken replies and a
+          text transcript, under its API data-usage terms. Our servers never receive or store the
+          raw audio. The short-lived credential your browser uses for this connection is created by
+          our server and expires after a few minutes; our permanent API keys never leave our
+          servers.
+        </p>
+      </section>
+
+      <section>
+        <h2>Your camera</h2>
+        <p>
+          The camera is never required. If you switch it on, the video stays in your browser: it
+          shows your own preview and, only if you opt in, powers simple on-device measurements such
+          as whether your face stayed in frame. Only aggregated, neutral counts (for example “face
+          out of frame for 40 seconds”) can be saved to your report. Camera measurements are never
+          used to score exams.
+        </p>
+      </section>
+
+      <section>
+        <h2>Who processes data for us</h2>
+        <ul>
+          <li>
+            <strong>Supabase</strong> — database, authentication and file storage.
+          </li>
+          <li>
+            <strong>OpenAI</strong> — real-time speech, transcription and language analysis.
+          </li>
+          <li>
+            <strong>Vercel</strong> — hosting of the web application.
+          </li>
+          <li>
+            <strong>Avatar provider</strong> — when a realistic video teacher is enabled, the
+            provider receives your teacher’s generated audio to animate the face. It does not
+            receive your voice or your camera.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Your controls</h2>
+        <ul>
+          <li>Turn transcript storage on or off at any time.</li>
+          <li>Opt in or out of camera measurements.</li>
+          <li>Choose how long session data is kept.</li>
+          <li>Delete individual sessions, all your learning data, or your whole account.</li>
+        </ul>
+        <p>
+          These controls live in your account settings. Deleting your account permanently removes
+          your profile, sessions, transcripts, reports and vocabulary progress.
+        </p>
+      </section>
+
+      <section>
+        <h2>How long we keep data</h2>
+        <p>
+          Your data is kept until you delete it or your account, or until the retention period you
+          choose in your settings expires. Backups held by our database provider are rotated on its
+          standard schedule.
+        </p>
+      </section>
+
+      <section>
+        <h2>Security</h2>
+        <p>
+          All traffic is encrypted in transit. Every database table is protected by row-level
+          security so that each account can only ever read its own records, and provider secrets are
+          kept on our servers only.
+        </p>
+      </section>
+
+      <section>
+        <h2>Age</h2>
+        <p>
+          DELF AI Examiner is intended for learners aged 16 and over. Younger learners should use it
+          only with a parent or guardian’s permission and supervision.
+        </p>
+      </section>
+
+      <section>
+        <h2>Changes</h2>
+        <p>
+          If we change how we handle your data, we will update this page and tell you in the app
+          before the change applies. See also our <Link href="/terms">terms of use</Link>.
+        </p>
+      </section>
+    </LegalDocument>
+  );
+}

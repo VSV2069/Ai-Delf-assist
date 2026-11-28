@@ -17,7 +17,7 @@ const baseEnv: ServerEnv = {
   TAVUS_API_KEY: undefined,
   TAVUS_REPLICA_ID: undefined,
   TAVUS_PERSONA_ID: undefined,
-  ENABLE_DESIGN_SYSTEM: undefined,
+  ENABLE_INTERNAL_TOOLS: undefined,
 };
 
 function byId(env: ServerEnv, id: string) {

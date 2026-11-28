@@ -55,16 +55,25 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 - Documentation set in `docs/` and root `CLAUDE.md`.
 - **Acceptance:** typecheck, lint, unit tests and production build pass. ✅
 
-### Day 2 — Marketing landing page
+### Day 2 — Marketing landing page ✅
 
-- Sections: hero, product introduction, how it works, AI teacher demonstration area,
-  learning features, DELF/DALF preparation, progress tracking, pricing, FAQ, footer.
-- Marketing header (sticky, mobile menu) and footer; privacy & terms pages with real,
-  plain-language content (needed for consent flows later).
-- Demonstration area uses a scripted, **clearly labelled demo** — never presented as live.
-- Subtle Motion animations respecting `prefers-reduced-motion`.
-- **Acceptance:** Lighthouse-style checks (no horizontal scroll at 360px, headings
-  hierarchy, alt text), screenshot review desktop + mobile, all CTAs route somewhere real.
+- Route group `(marketing)` with sticky header (desktop nav ≥ 1024px, accessible
+  disclosure menu below), footer with non-affiliation notice, skip link.
+- Sections: hero (headline, CTAs, captioned product preview), introduction, how it
+  works, **scripted classroom demo** (labelled "Scripted demo — not a live AI session";
+  play/pause/restart/subtitles; reduced-motion shows the full conversation), learning
+  features + teacher modes, DELF/DALF preparation (six levels, timer preview,
+  disclaimer), progress tracking (labelled "Example data"), pricing (early-access
+  note: paid plans not on sale), FAQ (accordion), final CTA.
+- `/privacy` and `/terms` in plain language, consistent with the architecture.
+- Branded 404; internal `/setup` (integration status) and `/design-system` hidden in
+  production unless `ENABLE_INTERNAL_TOOLS=true` at build time.
+- Scroll reveals use CSS scroll-driven animations (no JS, no hydration mismatch);
+  reduced-motion preference read with a hydration-safe `useSyncExternalStore` hook.
+- Verified: 34 unit/component tests; screenshots at 1440 / 768 / 390 px with no
+  horizontal scroll and no console errors; production build serves all pages static.
+- Known interim state: `/sign-up` and `/sign-in` CTAs resolve to the branded 404
+  until Day 4 implements authentication.
 
 ### Day 3 — Database schema, RLS, migrations & seed
 
@@ -226,6 +235,7 @@ These are tracked so nothing is reported as done while unverified.
 
 ## Session log
 
-| Day | Date       | Notes                                                                                                               |
-| --: | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers. |
+| Day | Date       | Notes                                                                                                                                                                                                      |
+| --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                        |
+|   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch. |

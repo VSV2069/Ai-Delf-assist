@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 1 of 20 complete** (foundation). See
+> Status: **Day 2 of 20 complete** (foundation + landing page). See
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
@@ -22,9 +22,10 @@ cp .env.example .env.local   # fill in what you have; missing providers are repo
 npm run dev                  # http://localhost:3000
 ```
 
-The home page shows a **setup status** panel listing which providers are configured
-and exactly which variables are missing. `/design-system` (development only) shows
-the design tokens and components.
+`/setup` (development only) lists which providers are configured and exactly which
+variables are missing. `/design-system` (development only) shows the design tokens
+and components. Set `ENABLE_INTERNAL_TOOLS=true` at build time to expose both in a
+production build.
 
 ## Scripts
 

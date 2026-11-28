@@ -43,7 +43,7 @@ const serverEnvSchema = z.object({
   TAVUS_PERSONA_ID: optionalString,
 
   // Internal tools
-  ENABLE_DESIGN_SYSTEM: optionalString,
+  ENABLE_INTERNAL_TOOLS: optionalString,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
