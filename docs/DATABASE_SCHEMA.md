@@ -1,21 +1,39 @@
 # Database Schema (Supabase Postgres)
 
-Status: **designed (Day 1)** · migrations land on **Day 3** in `supabase/migrations/`.
-The migrations are the source of truth once they exist; keep this document in sync.
+Status: **implemented (Day 3)** — `supabase/migrations/` is the source of truth;
+keep this document in sync. Verified by 91 pgTAP assertions in `supabase/tests/`.
+
+| Migration                           | Contents                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `20261128100000_initial_schema.sql` | enums, tables, constraints, indexes, `updated_at` triggers                                |
+| `20261128100100_rls_policies.sql`   | RLS enablement, explicit grants, policies                                                 |
+| `20261128100200_functions.sql`      | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data` |
+| `supabase/seed.sql` (generated)     | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items        |
 
 ## Conventions
 
 - `uuid` primary keys (`gen_random_uuid()`), except 1:1 extension tables keyed by `user_id`.
 - Every table has `created_at timestamptz not null default now()`; mutable tables also
   have `updated_at` maintained by a shared `set_updated_at()` trigger.
-- Every user-owned row carries `user_id uuid not null references auth.users(id) on delete cascade`
+- `profiles.id` references `auth.users(id) on delete cascade`; every other user-owned
+  row carries `user_id uuid not null references public.profiles(id) on delete cascade`
   (directly, not only through a parent) so RLS policies stay simple and fast, and
   deleting the auth user deletes everything.
+- **Same-owner integrity:** child rows reference their parent with a composite key
+  `(parent_id, user_id) → parent(id, user_id)`, so a row can never be attached to
+  another learner's session/conversation/attempt — enforced even for the service role.
+- **AI-generated results** (`session_reports`, `grammar_errors`, `exam_evaluations`)
+  are `select`/`delete` only for learners; the server writes them with the secret key
+  so results cannot be forged from the client.
+- Privileges are explicit: Supabase's default table grants are revoked and every table
+  grants exactly what it needs. `anon` has no access to any table.
 - RLS enabled on **every** table. Policies use `(select auth.uid())` (evaluated once per
   statement, per Supabase guidance). No policy grants access to another user's rows.
 - snake_case names; enums mirror `src/domain/*.ts` exactly.
 - Raw audio/video is never stored. Transcript text is stored only when
-  `user_preferences.store_transcripts = true`.
+  `user_preferences.store_transcripts = true` — **enforced by RLS**, not just the app.
+  Camera observations (`speech_analytics.vision_observations`) are likewise rejected
+  unless `camera_analysis_enabled = true`.
 
 ## Enums
 
@@ -187,20 +205,22 @@ justification, evidence[] }]`), `strengths text[]`, `weaknesses text[]`,
 
 ### `rate_limits` (infrastructure)
 
-`key text`, `window_start timestamptz`, `count integer`; PK `(key, window_start)`.
+`bucket text`, `subject uuid`, `window_start timestamptz`, `count integer`;
+PK `(bucket, subject, window_start)`. RLS on, no policies, no grants.
 Only reachable through `consume_rate_limit(p_bucket text, p_limit int, p_window_seconds int)`
 (security definer, keys derived from `auth.uid()` inside the function so callers
 cannot spend another user's budget). Rows expire via periodic cleanup.
 
 ## Functions
 
-| Function                                    | Purpose                                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `set_updated_at()`                          | trigger for `updated_at`                                                                          |
-| `handle_new_user()`                         | create `profiles` + `user_preferences` on sign-up                                                 |
-| `consume_rate_limit(bucket, limit, window)` | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                           |
-| `get_dashboard_stats()`                     | security invoker: streak (user timezone), total speaking seconds, completed lessons               |
-| `purge_expired_user_data()`                 | retention: deletes transcripts older than `data_retention_days` (scheduled via pg_cron on Day 20) |
+| Function                                    | Purpose                                                                                                                                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`                          | trigger for `updated_at`                                                                                                                                                         |
+| `handle_new_user()`                         | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
+| `consume_rate_limit(bucket, limit, window)` | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
+| `get_dashboard_stats()`                     | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
+| `purge_expired_user_data()`                 | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
+| `is_valid_timezone(tz)`                     | validates `profiles.timezone`                                                                                                                                                    |
 
 ## Relationships
 
@@ -217,7 +237,25 @@ learning_sessions 1─0..1 exam_attempts 1─1 exam_evaluations
 vocabulary_items 1─* vocabulary_progress *─1 auth.users
 ```
 
-## Policy test matrix (Day 3)
+## Running the database locally
+
+| With Docker (official)                                                           | Without Docker (sandbox / CI)                             |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `npx supabase start`                                                             | `npm run db:start` (throwaway PostgreSQL 16 in `.local/`) |
+| `npx supabase db reset`                                                          | `npm run db:reset` (shim + migrations + seed)             |
+| `npx supabase test db`                                                           | `npm run test:db` (pgTAP via `pg_prove`)                  |
+| `npx supabase gen types typescript --local > src/lib/supabase/database.types.ts` | `npm run db:types`                                        |
+
+The no-Docker path applies `scripts/db/supabase-shim.sql` first: a minimal stand-in for
+Supabase's `auth` schema, `auth.uid()` and API roles. It is never applied to a real
+project. Hosted Supabase runs PostgreSQL 17 (`supabase/config.jsonc`); the SQL uses
+nothing version-specific.
+
+Seed content is authored as typed TypeScript in `src/content/` (validated by Zod in
+`src/domain/materials.ts`) and compiled to `supabase/seed.sql` with
+`npm run db:seed:generate`; a unit test fails if the two drift apart.
+
+## Policy test matrix (Day 3) — implemented in `supabase/tests/02_rls_isolation.sql`
 
 For every user-owned table, with two users A and B:
 A can `select/insert/update/delete` own rows · A cannot `select` B's rows (0 rows) ·

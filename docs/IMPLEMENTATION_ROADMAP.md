@@ -18,7 +18,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 | --: | ------------------------------------------------- | ------------------ | :----: |
 |   1 | Architecture, tooling & design system foundation  | 1 · Foundation     |   ✅   |
 |   2 | Marketing landing page                            | 1 · Foundation     |   ⬜   |
-|   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ⬜   |
+|   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ✅   |
 |   4 | Authentication & protected app shell              | 1 · Foundation     |   ⬜   |
 |   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ⬜   |
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ⬜   |
@@ -75,16 +75,20 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 - Known interim state: `/sign-up` and `/sign-in` CTAs resolve to the branded 404
   until Day 4 implements authentication.
 
-### Day 3 — Database schema, RLS, migrations & seed
+### Day 3 — Database schema, RLS, migrations & seed ✅
 
-- Supabase CLI project (`supabase/`), migrations for every table in
-  [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md): enums, FKs, indexes, `updated_at` triggers,
-  `handle_new_user` trigger, RLS policies, rate-limit function, dashboard stats function.
-- Seed data: learning materials (speaking topics per level, grammar lessons),
-  vocabulary catalogue.
-- Generated TypeScript types (`src/lib/supabase/database.types.ts`).
-- Policy tests (SQL) proving cross-user access is denied.
-- **Acceptance:** migrations apply cleanly on a fresh Postgres; policy tests pass.
+- `supabase/config.jsonc` (CLI 3.4 `supabase init`): site URL, auth callback redirect
+  URLs, 8-character passwords with letters + digits, email confirmation on.
+- Three migrations: 13 enums, 15 tables, composite same-owner foreign keys, indexes on
+  every foreign key, `updated_at` triggers; RLS on every table with explicit grants;
+  sign-up provisioning, rate limiting, dashboard statistics (streak in the learner's
+  time zone) and retention purge functions.
+- Seed: 18 speaking topics (3 per level), 6 grammar lessons with exercises, 48
+  vocabulary items — typed in `src/content`, validated by Zod, compiled to SQL.
+- `src/lib/supabase/database.types.ts` generated from the migrated schema.
+- Verified: **91 pgTAP assertions** (schema guarantees, cross-user isolation incl.
+  forged writes, consent enforcement, cascade deletion, functions) and 52 unit tests
+  (seed validity + sync, enum sync with `src/domain`, type-level client contract).
 
 ### Day 4 — Authentication & protected app shell
 
@@ -231,11 +235,13 @@ These are tracked so nothing is reported as done while unverified.
 | `api.openai.com` unreachable from the build environment                                             | Day 7–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key.                                                                        |
 | FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                             |
 | `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                            |
-| Supabase project credentials                                                                        | Day 3–5            | pending user      | Create a Supabase project and fill `.env.local` (see README).                                                                                        |
+| Supabase project credentials                                                                        | Day 4–5            | pending user      | Create a Supabase project, `npx supabase link`, `npx supabase db push`, then fill `.env.local` (see README).                                         |
+| Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                 |
 
 ## Session log
 
 | Day | Date       | Notes                                                                                                                                                                                                      |
 | --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                        |
+|   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                 |
 |   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch. |

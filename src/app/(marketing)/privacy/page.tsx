@@ -108,7 +108,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Turn transcript storage on or off at any time.</li>
           <li>Opt in or out of camera measurements.</li>
-          <li>Choose how long session data is kept.</li>
+          <li>Choose how long conversation transcripts are kept.</li>
           <li>Delete individual sessions, all your learning data, or your whole account.</li>
         </ul>
         <p>
@@ -120,9 +120,9 @@ export default function PrivacyPage() {
       <section>
         <h2>How long we keep data</h2>
         <p>
-          Your data is kept until you delete it or your account, or until the retention period you
-          choose in your settings expires. Backups held by our database provider are rotated on its
-          standard schedule.
+          Your data is kept until you delete it or your account. Conversation transcripts are also
+          deleted automatically once the retention period you choose in your settings expires.
+          Backups held by our database provider are rotated on its standard schedule.
         </p>
       </section>
 

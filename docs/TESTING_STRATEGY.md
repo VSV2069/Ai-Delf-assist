@@ -2,16 +2,16 @@
 
 ## Commands
 
-| Command                 | What it runs                                                          |
-| ----------------------- | --------------------------------------------------------------------- |
-| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                              |
-| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings |
-| `npm run test`          | Vitest unit & component tests (jsdom)                                 |
-| `npm run test:coverage` | Same with V8 coverage                                                 |
-| `npm run check`         | typecheck → lint → test                                               |
-| `npm run build`         | Production build (must pass before a segment is marked done)          |
-| `npm run test:e2e`      | Playwright end-to-end (added Day 4)                                   |
-| `npm run test:db`       | SQL policy tests against a local Postgres (added Day 3)               |
+| Command                 | What it runs                                                            |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                                |
+| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings   |
+| `npm run test`          | Vitest unit & component tests (jsdom)                                   |
+| `npm run test:coverage` | Same with V8 coverage                                                   |
+| `npm run check`         | typecheck → lint → test                                                 |
+| `npm run build`         | Production build (must pass before a segment is marked done)            |
+| `npm run test:e2e`      | Playwright end-to-end (added Day 4)                                     |
+| `npm run test:db`       | pgTAP schema/RLS/function tests on a throwaway Postgres (91 assertions) |
 
 ## Test layers
 

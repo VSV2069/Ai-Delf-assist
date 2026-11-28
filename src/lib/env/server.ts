@@ -20,8 +20,8 @@ const optionalString = z
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
-  // Supabase (server-side secret key; bypasses RLS — only for admin tasks
-  // such as account deletion. Never import into client code.)
+  // Supabase server-side secret key. Bypasses RLS: used only to write
+  // AI-generated results and to delete accounts. Never import into client code.
   SUPABASE_SECRET_KEY: optionalString,
 
   // OpenAI

@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 2 of 20 complete** (foundation + landing page). See
+> Status: **Day 3 of 20 complete** (foundation, landing page, database). See
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
@@ -27,15 +27,42 @@ variables are missing. `/design-system` (development only) shows the design toke
 and components. Set `ENABLE_INTERNAL_TOOLS=true` at build time to expose both in a
 production build.
 
+## Database (Supabase)
+
+1. Create a project at supabase.com and copy its URL, publishable key and secret key
+   into `.env.local`.
+2. Link and push the schema (requires the Supabase CLI, run through `npx`):
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase db push            # applies supabase/migrations
+   ```
+3. Load the catalogue (speaking topics, grammar lessons, vocabulary) by running
+   `supabase/seed.sql` in the Supabase SQL editor, or `npx supabase db reset --linked`
+   on a fresh project (this wipes data).
+4. In Authentication → URL configuration, set the site URL and add
+   `<site>/auth/callback` to the redirect URLs.
+
+Local development and tests:
+
+| Docker available                              | No Docker                                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `npx supabase start && npx supabase db reset` | `npm run db:reset` (throwaway PostgreSQL + compatibility shim)                      |
+| `npx supabase test db`                        | `npm run test:db` (pgTAP; needs `pg_prove`, e.g. `apt install postgresql-16-pgtap`) |
+
+Seed content lives in `src/content/*.ts`; regenerate `supabase/seed.sql` with
+`npm run db:seed:generate`. Regenerate DB types with `npm run db:types`.
+
 ## Scripts
 
-| Script                                          | Purpose                       |
-| ----------------------------------------------- | ----------------------------- |
-| `npm run dev`                                   | Development server            |
-| `npm run build` / `npm start`                   | Production build / serve      |
-| `npm run check`                                 | Typecheck + lint + unit tests |
-| `npm run test` / `test:watch` / `test:coverage` | Vitest                        |
-| `npm run format`                                | Prettier                      |
+| Script                                          | Purpose                        |
+| ----------------------------------------------- | ------------------------------ |
+| `npm run dev`                                   | Development server             |
+| `npm run build` / `npm start`                   | Production build / serve       |
+| `npm run check`                                 | Typecheck + lint + unit tests  |
+| `npm run test` / `test:watch` / `test:coverage` | Vitest                         |
+| `npm run format`                                | Prettier                       |
+| `npm run test:db` / `db:reset` / `db:types`     | Database tests / reset / types |
 
 ## Environment variables
 

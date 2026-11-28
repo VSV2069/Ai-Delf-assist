@@ -50,7 +50,7 @@ export function getIntegrationStatuses(env: ServerEnv = getServerEnv()): Integra
       label: "Supabase admin key",
       state: env.SUPABASE_SECRET_KEY ? "configured" : "missing",
       missing: env.SUPABASE_SECRET_KEY ? [] : ["SUPABASE_SECRET_KEY"],
-      fallback: "Self-service account deletion is unavailable.",
+      fallback: "Saving AI reports and self-service account deletion are unavailable.",
     },
     {
       id: "openai",

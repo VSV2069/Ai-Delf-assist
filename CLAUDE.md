@@ -18,6 +18,10 @@ npm run check          # typecheck + lint + unit tests — run before declaring 
 npm run build          # production build — must pass at the end of every segment
 npm run test:watch     # Vitest watch mode
 npm run format         # Prettier (with Tailwind class sorting)
+npm run test:db        # pgTAP database tests (throwaway Postgres, no Docker needed)
+npm run db:reset       # recreate local test DB: shim + migrations + seed
+npm run db:types       # regenerate src/lib/supabase/database.types.ts
+npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 ```
 
 ## Working rules
@@ -71,13 +75,29 @@ npm run format         # Prettier (with Tailwind class sorting)
 - Shared vocabulary (CEFR levels, modes, objectives) comes from `src/domain/*` and must
   stay in sync with the database enums.
 
+## Database rules
+
+- Schema changes = a new file in `supabase/migrations/` (never edit an applied one).
+  Every new table: enable RLS, `revoke all … from anon, authenticated`, grant exactly
+  what is needed, add policies using `(select auth.uid())`, index every foreign key,
+  add the `set_updated_at` trigger if it has `updated_at`. `supabase/tests/01_schema.sql`
+  fails if RLS or policies are missing.
+- Owned child tables use composite `(parent_id, user_id)` foreign keys.
+- AI-generated results (reports, detected mistakes, exam scores) are written only by
+  the server with the secret-key client; learners get select/delete only.
+- After a schema change: `npm run test:db`, `npm run db:types`, update
+  `docs/DATABASE_SCHEMA.md`. Seed content is edited in `src/content/*.ts`, then
+  `npm run db:seed:generate`.
+- `scripts/db/supabase-shim.sql` is for the local test cluster only.
+
 ## Privacy & safety invariants
 
 - No raw audio/video persisted by default; transcripts only if `store_transcripts`.
 - Camera analysis: local, opt-in, neutral observations only; never emotion/personality
   inference; never used for exam scoring.
 - Low-confidence ASR spans are never reported as learner mistakes.
-- RLS on every table; the Supabase secret key is used only for account deletion.
+- RLS on every table; the Supabase secret key is used only server-side to write
+  AI-generated results and to delete accounts.
 
 ## Environment notes (cloud build sandbox)
 

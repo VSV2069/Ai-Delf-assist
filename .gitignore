@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local throwaway Postgres used by scripts/db (tests)
+/.local/
