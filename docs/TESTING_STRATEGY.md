@@ -31,8 +31,10 @@
   manually-triggered smoke suite that requires real keys (never in CI by default).
 - No test is skipped or weakened to get green; a failing test blocks the segment.
 - Every bug fix comes with a regression test.
-- Fixtures for realtime events are recorded from real sessions (with consent, no PII)
-  and stored as JSONL; when the provider schema changes the fixtures are re-recorded.
+- Realtime event fixtures (`tests/fixtures/realtime/conversation.ts`) are currently
+  **synthetic** and typed `satisfies RealtimeServerEvent[]` against the official SDK, so a
+  provider schema change fails the typecheck. Once a key is available, recorded sessions
+  (with consent, no PII) will be added alongside them; synthetic fixtures stay labelled.
 
 ## Media in E2E
 
@@ -52,6 +54,15 @@ stubbed `navigator.mediaDevices.getUserMedia` that rejects with `NotAllowedError
 The realtime endpoint is intercepted with `page.route()` to simulate connection
 failures without contacting OpenAI.
 
+### WebRTC loopback
+
+`tests/e2e/realtime-webrtc.spec.ts` bundles the real `RealtimeConnection` with esbuild
+and runs it in Chromium against a **local loopback peer** that plays the provider: it
+answers the SDP offer, receives the `oai-events` channel, sends SDK-typed synthetic
+events and an audio track. This verifies the browser transport (SDP exchange request,
+data channel, event parsing, remote audio, teardown) end to end. It does not contact
+OpenAI; live calls need a real key (see the roadmap's external blockers).
+
 ## Required scenario matrix
 
 | #   | Scenario                            | Layer                                                                                             | Planned day |
@@ -60,10 +71,10 @@ failures without contacting OpenAI.
 | 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅                                                         | 4           |
 | 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                    | 5           |
 | 4   | AI session creation                 | route integration ✅ + service unit tests ✅                                                      | 6           |
-| 5   | Microphone permission denied        | component + E2E                                                                                   | 7           |
+| 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                         | 7           |
 | 6   | Camera permission denied            | component + E2E                                                                                   | 10          |
-| 7   | Realtime connection failure         | adapter + E2E (`page.route`)                                                                      | 7           |
-| 8   | AI response interruption (barge-in) | adapter (fixtures)                                                                                | 9           |
+| 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                  | 7           |
+| 8   | AI response interruption (barge-in) | transcript reducer ✅ (fixtures, Day 7) + classroom E2E                                           | 7 / 9       |
 | 9   | Session completion                  | route integration + E2E                                                                           | 8           |
 | 10  | Evaluation generation               | unit (schema, evidence validation) + route integration                                            | 9 / 14      |
 | 11  | Saving session history              | route integration + DB                                                                            | 8           |

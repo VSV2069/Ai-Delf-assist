@@ -72,11 +72,27 @@ export class MissingConfigurationError extends Error {
   }
 }
 
+/**
+ * Realtime defaults, verified against the official `openai@7.65.0` SDK types
+ * (see docs/AI_SYSTEM.md §1). `gpt-realtime` and `gpt-4o-transcribe` are
+ * deprecated and must not be used.
+ */
+export const REALTIME_DEFAULTS = {
+  model: "gpt-realtime-2.1",
+  voice: "marin",
+  transcriptionModel: "gpt-transcribe",
+} as const;
+
 export function requireOpenAI(env: ServerEnv = getServerEnv()) {
   if (!env.OPENAI_API_KEY) {
     throw new MissingConfigurationError("OpenAI", ["OPENAI_API_KEY"]);
   }
-  return { apiKey: env.OPENAI_API_KEY };
+  return {
+    apiKey: env.OPENAI_API_KEY,
+    realtimeModel: env.OPENAI_REALTIME_MODEL ?? REALTIME_DEFAULTS.model,
+    voice: env.OPENAI_REALTIME_VOICE ?? REALTIME_DEFAULTS.voice,
+    transcriptionModel: env.OPENAI_TRANSCRIPTION_MODEL ?? REALTIME_DEFAULTS.transcriptionModel,
+  };
 }
 
 export function requireSupabaseAdmin(env: ServerEnv = getServerEnv()) {

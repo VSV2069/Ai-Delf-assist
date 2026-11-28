@@ -22,7 +22,15 @@ provider clients; everything else is deterministic and unit-tested.
 > `api.openai.com`. On 2026-11-28 the facts below were verified against the official
 > SDK packages `openai@7.65.0` (types generated from the OpenAPI spec) and
 > `@openai/agents-realtime@0.22.0`, plus search excerpts of the official docs.
-> **Re-check the live docs on Day 7 before shipping.**
+> **Day 7 re-verification (2026-11-28):** the docs hosts are still blocked, so every
+> fact used by the transport was re-checked in the SDK _source and types_ (not
+> memory): `resources/realtime/client-secrets.d.ts`, `calls.{d.ts,js}`,
+> `realtime.d.ts`, `core/error.d.ts`, `internal/multipart-encoding.js`. Field names are
+> enforced at compile time (`src/lib/realtime/openai-session.ts` is typed with
+> `ClientSecretCreateParams`; `events.test.ts` asserts the SDK event types are
+> assignable to our Zod schemas; fixtures use `satisfies RealtimeServerEvent[]`).
+> **Still open:** a live call with a real key (blocked here), and logprob support for
+> `gpt-transcribe` (handled either way: no logprobs ⇒ confidence "unknown", never "high").
 
 ### Ephemeral client secret (server)
 
@@ -31,7 +39,7 @@ provider clients; everything else is deterministic and unit-tested.
 
 ```jsonc
 {
-  "expires_after": { "anchor": "created_at", "seconds": 600 }, // 10–7200
+  "expires_after": { "anchor": "created_at", "seconds": 120 }, // SDK: 10–7200, default 600
   "session": {
     "type": "realtime",
     "model": "gpt-realtime-2.1",
@@ -56,14 +64,22 @@ provider clients; everything else is deterministic and unit-tested.
 
 Response: `{ value: "ek_…", expires_at: <epoch s>, session: {…} }`. A started session
 keeps running after the secret expires. The voice cannot change after the first
-audio response.
+audio response. Per the SDK docs a secret "can be used to create multiple sessions
+until it expires", so we mint it with a **120 s** TTL, use it once immediately, and mint
+a new one for every reconnect.
 
 ### WebRTC (browser)
 
 `RTCPeerConnection` + data channel **`oai-events`** + mic track → SDP offer →
 `POST https://api.openai.com/v1/realtime/calls` (`Content-Type: application/sdp`,
 `Authorization: Bearer ek_…`) → SDP answer (`Location` header carries the call id).
-Events are JSON over the data channel. Treat the connection as ready after `session.updated`.
+Events are JSON over the data channel. This is exactly what the SDK's
+`client.realtime.calls.create({ sdp })` sends: with only `sdp` in the body,
+`encodedMultipartFormRequestOptions(…, "sdp")` posts the raw offer as
+`application/sdp` with `Accept: application/sdp` (verified in `calls.js` /
+`multipart-encoding.js`). We call `fetch` directly instead of bundling the SDK in the
+browser. The session is fully configured by the client secret, so the client sends no
+`session.update`; it is ready once the data channel opens (events are ordered).
 
 ### Models
 
@@ -93,6 +109,42 @@ Client events: `session.update`, `conversation.item.create`, `response.create`
 **Interruption:** on learner barge-in send `response.cancel` → `output_audio_buffer.clear`,
 then `conversation.item.truncate` to the audio actually played so the model's context
 matches what the learner heard. With `interrupt_response: true` the server also cancels.
+Whether the server emits `conversation.item.truncated` after a _manual_
+cancel + clear over WebRTC is **UNVERIFIED** — check in the first live test (Day 9); if
+not, send `conversation.item.truncate` with the played duration.
+
+**`response.instructions` replaces the session instructions** for that response
+(SDK: "the default system instructions … prepended to model calls"). Steering notes are
+therefore sent as a `system` message item (`conversation.item.create`) followed by a
+plain `response.create`, so the teacher's level and mode rules always stay in force.
+
+### Realtime transport implementation (Day 7)
+
+| Module                                   | Responsibility                                                                                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/realtime/openai-session.ts`     | `SessionPlan` → SDK-typed `ClientSecretCreateParams` (logprobs, near-field noise reduction, French transcription + keywords, semantic VAD, voice, speed)               |
+| `src/server/realtime.ts`                 | `mintRealtimeCredentials`: own session in `created`/`active` → `requireOpenAI()` (503 naming `OPENAI_API_KEY`) → rate limit → context → plan → SDK call → safe DTO     |
+| `POST /api/realtime/client-secret`       | same-origin + auth + Zod body; returns `{ clientSecret, expiresAt, model, engineVersion, plan: { speechSpeed, pauses } }` — never the API key or instructions          |
+| `src/lib/realtime/events.ts`             | Zod schemas for the 17 consumed server events; unknown types are "ignored", malformed ones "invalid" (counted, never thrown)                                           |
+| `src/lib/realtime/transcript.ts`         | pure reducer: learner/teacher turns, partial → final, interrupted teacher turns, failed transcriptions, ASR confidence                                                 |
+| `src/lib/realtime/logprobs.ts`           | token logprobs → word confidence (min token p) and low-confidence character spans (threshold 0.5, to calibrate on Day 14); decodes split UTF-8 (é, ç)                  |
+| `src/lib/realtime/connection.ts`         | one WebRTC connection: credentials → peer + `oai-events` → SDP exchange → open (15 s timeout); typed failures `credentials` / `sdp_exchange` / `network` / `transport` |
+| `src/lib/realtime/session-controller.ts` | classroom state machine `idle → requesting_microphone → connecting → live ⇄ reconnecting → ended / failed`; `useSyncExternalStore`-ready                               |
+| `src/lib/realtime/microphone.ts`         | `getUserMedia` (echo cancellation, audio only) with DOMException mapping, permission query, `stopMediaStream`                                                          |
+
+Provider failures map to user-safe errors: SDK 429 → `RATE_LIMITED` (Retry-After 30 s),
+401/403 → `NOT_CONFIGURED`, connection errors and others → `PROVIDER_ERROR`; only the
+HTTP status and error code are logged, never bodies.
+
+**Reconnection:** after a drop while live, up to 2 attempts (1 s, 2 s backoff) with a
+fresh secret. The new provider session is empty, so the last 8 final turns are replayed
+as text items (`user` → `input_text`, `assistant` → `output_text`) plus a system note
+asking the teacher to welcome the learner back. Permanent failures (`NOT_CONFIGURED`,
+`RATE_LIMITED`, ended session, signed out) are not retried.
+
+**Microphone ownership:** the connection never stops the microphone; the controller's
+`end()` always does (also on unmount / hidden `<Activity>` route), so the browser's
+recording indicator turns off.
 
 ---
 
@@ -188,12 +240,12 @@ the **Slow down** control lowers it for the rest of the session via `session.upd
 
 ### 2.5 In-session controls
 
-| Control             | Mechanism                                                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Repeat question     | `response.create` with instructions "repeat your last question more simply" (mode-aware: examiner repeats verbatim)                    |
-| Slow down           | `session.update` → lower `audio.output.speed`; persisted for the session                                                               |
-| Request explanation | out-of-band `response.create` — explain the last correction in the support language, then resume in French (disabled in examiner mode) |
-| Subtitles           | UI only (transcript overlay on the stage)                                                                                              |
+| Control             | Mechanism                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Repeat question     | system note from `controlInstruction("repeat_question")` + `response.create` (mode-aware: examiner repeats verbatim)                |
+| Slow down           | `session.update` → lower `audio.output.speed`; persisted for the session                                                            |
+| Request explanation | system note from `controlInstruction("explain")` + `response.create` — support language, then back to French (not in examiner mode) |
+| Subtitles           | UI only (transcript overlay on the stage)                                                                                           |
 
 ---
 

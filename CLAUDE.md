@@ -107,6 +107,20 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Prompt changes: update `ENGINE_VERSION` when behaviour changes and review the
   snapshot diff in `src/ai/conversation/__snapshots__/`.
 
+## Realtime rules
+
+- The browser gets only a short-lived client secret from `POST /api/realtime/client-secret`;
+  instructions are composed and locked on the server. Never send the API key or the
+  composed instructions to the client.
+- OpenAI request/event shapes are typed by the SDK (`openai/resources/realtime/*`);
+  keep `events.test.ts`'s compatibility assertion and the `satisfies` fixtures compiling.
+- Steer the teacher with `steeringNote()` + `createResponse()`; never use
+  `response.instructions` (it replaces the session instructions).
+- Media is owned by `RealtimeSessionController`: every exit path calls `end()`, which
+  stops the microphone. `RealtimeConnection` never stops tracks it did not create.
+- Low-confidence ASR spans (`overlapsLowConfidence`) and turns without logprobs are
+  never reported as learner mistakes. Fixtures are synthetic and labelled as such.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

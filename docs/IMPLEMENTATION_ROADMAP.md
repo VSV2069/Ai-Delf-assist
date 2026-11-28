@@ -17,13 +17,13 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 | Day | Segment                                           | Phase              | Status |
 | --: | ------------------------------------------------- | ------------------ | :----: |
 |   1 | Architecture, tooling & design system foundation  | 1 · Foundation     |   ✅   |
-|   2 | Marketing landing page                            | 1 · Foundation     |   ⬜   |
+|   2 | Marketing landing page                            | 1 · Foundation     |   ✅   |
 |   3 | Database schema, RLS, migrations & seed           | 1 · Foundation     |   ✅   |
 |   4 | Authentication & protected app shell              | 1 · Foundation     |   ✅   |
 |   5 | Onboarding, settings/privacy & dashboard v1       | 1 · Foundation     |   ✅   |
-|  5b | Admin console (super admin)                       | 1 · Foundation     |   ⬜   |
+|  5b | Admin console (super admin)                       | 1 · Foundation     |   ✅   |
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ✅   |
-|   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ⬜   |
+|   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ✅   |
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ⬜   |
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ⬜   |
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ⬜   |
@@ -178,15 +178,35 @@ the app.
   reviewed snapshot; service tests with a fake client; route tests for 201/400/401/
   403/404/409/429/500/503).
 
-### Day 7 — Realtime transport
+### Day 7 — Realtime transport ✅
 
-- Re-verify the live OpenAI Realtime docs (see "External blockers").
-- `POST /api/realtime/client-secret`: authenticated, rate-limited, builds the session
-  config server-side and mints a short-lived client secret.
-- Browser WebRTC client: state machine (idle → requesting-mic → connecting → live →
-  reconnecting → ended/failed), `oai-events` data channel, Zod-parsed server events.
-- Microphone permission UX (prompt, denied, no device, in use).
-- **Acceptance:** adapter tests with recorded event fixtures; failure-path tests.
+- Re-verified every provider fact used by the transport in the official SDK source and
+  types (`openai@7.65.0`; docs hosts still blocked) — see AI_SYSTEM.md §1. Field names
+  are enforced at compile time (SDK-typed request mapping, SDK ↔ Zod event
+  compatibility assertion, `satisfies RealtimeServerEvent[]` fixtures).
+- `POST /api/realtime/client-secret`: same-origin, authenticated, own session in
+  `created`/`active` only, `requireOpenAI()` before the rate limit (503 naming
+  `OPENAI_API_KEY`), 20/hour limit, instructions composed and locked server-side,
+  120 s TTL secret; SDK errors mapped to 429/503/502 without leaking provider bodies.
+- Browser transport (`src/lib/realtime`): Zod-parsed server events, pure transcript
+  reducer (partial → final, interrupted teacher turns, failed transcriptions), ASR
+  confidence from logprobs (low-confidence spans, split UTF-8 safe), WebRTC
+  `RealtimeConnection` (SDP exchange identical to the SDK's `calls.create`,
+  `oai-events`, timeout, typed failures), and `RealtimeSessionController`
+  (`idle → requesting_microphone → connecting → live ⇄ reconnecting → ended / failed`,
+  bounded reconnect with history replay, mute, interrupt, steering notes, microphone
+  always released by `end()`).
+- Microphone permission UX: Settings → "Microphone check" (permission state, local
+  level meter, blocked / no device / busy / insecure / unsupported guidance, nothing
+  recorded).
+- Verified: 282 unit tests (+86: mapping, service, route, parser, reducer, logprobs,
+  microphone, credentials, connection, controller, component); **40 Playwright E2E**
+  (desktop + mobile) incl. the fake-microphone check with track release, a stubbed
+  `NotAllowedError`, the honest 503 from the real route, and the real
+  `RealtimeConnection` running in Chromium's WebRTC stack against a local loopback
+  peer (SDP request shape, data channel, events, remote audio, teardown, SDP 401).
+- **Not verified here:** a live OpenAI call (no key, host blocked) — first live run is
+  the Day 8 acceptance on a machine with network access.
 
 ### Day 8 — Classroom vertical slice
 
@@ -288,23 +308,24 @@ the app.
 
 These are tracked so nothing is reported as done while unverified.
 
-| Item                                                                                                | Needed by          | Status            | Resolution                                                                                                                                           |
-| --------------------------------------------------------------------------------------------------- | ------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI docs (`platform.openai.com`, `developers.openai.com`) unreachable from the build environment | Day 7              | ⛔ network policy | Facts were cross-checked against the official `openai@7.65.0` SDK types (see AI_SYSTEM.md). Allow those hosts or verify manually before Day 7 ships. |
-| `api.openai.com` unreachable from the build environment                                             | Day 7–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key.                                                                        |
-| FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                             |
-| `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                            |
-| Supabase project credentials                                                                        | Day 4–5            | pending user      | Create a Supabase project, `npx supabase link`, `npx supabase db push`, then fill `.env.local` (see README).                                         |
-| Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                 |
+| Item                                                                                                | Needed by          | Status            | Resolution                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------- | ------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI docs (`platform.openai.com`, `developers.openai.com`) unreachable from the build environment | Day 7              | worked around     | Day 7 facts verified in the `openai@7.65.0` SDK source/types and enforced at compile time (AI_SYSTEM.md §1). Re-read the live docs when reachable.    |
+| `api.openai.com` unreachable from the build environment                                             | Day 8–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key. Open questions: `gpt-transcribe` logprobs, manual-interrupt truncation. |
+| FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                              |
+| `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                             |
+| Supabase project credentials                                                                        | Day 4–5            | pending user      | Create a Supabase project, `npx supabase link`, `npx supabase db push`, then fill `.env.local` (see README).                                          |
+| Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                  |
 
 ## Session log
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |
+|   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.          |
 |   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                   |
 |  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                |
 |   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP. |
 |   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                            |
 |   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                                                                  |
 |   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch.                                                  |
+|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |

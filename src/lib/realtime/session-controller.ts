@@ -1,0 +1,311 @@
+import {
+  createResponse,
+  interruptTeacher,
+  RECONNECTED_NOTE,
+  restoreHistory,
+  steeringNote,
+  type RealtimeClientEvent,
+} from "./client-events";
+import {
+  RealtimeConnection,
+  RealtimeConnectionError,
+  type ConnectionErrorCode,
+  type RealtimeConnectionOptions,
+} from "./connection";
+import {
+  CredentialsError,
+  fetchRealtimeCredentials,
+  type BrowserRealtimeCredentials,
+} from "./credentials";
+import type { RealtimeEvent } from "./events";
+import {
+  MicrophoneError,
+  requestMicrophone,
+  stopMediaStream,
+  toMicrophoneError,
+  type MicrophoneErrorCode,
+} from "./microphone";
+import { initialTranscriptState, transcriptReducer, type TranscriptState } from "./transcript";
+
+export type ClassroomPhase =
+  "idle" | "requesting_microphone" | "connecting" | "live" | "reconnecting" | "ended" | "failed";
+
+export type ClassroomFailure =
+  | { kind: "microphone"; code: MicrophoneErrorCode }
+  /** Our API refused (code from the error envelope, user-safe message). */
+  | { kind: "credentials"; code: string; message: string; missing?: string[] }
+  | { kind: "connection"; code: ConnectionErrorCode };
+
+export interface ClassroomSnapshot {
+  phase: ClassroomPhase;
+  transcript: TranscriptState;
+  failure: ClassroomFailure | null;
+  muted: boolean;
+  /** Timing hints from the server-built plan (pause nudges, speed). */
+  plan: BrowserRealtimeCredentials["plan"] | null;
+  reconnectAttempts: number;
+  /** Provider `error` events received (non-fatal; details are not shown). */
+  providerErrors: number;
+}
+
+/** Credential failures a retry cannot fix. */
+const PERMANENT_CREDENTIAL_CODES = new Set([
+  "NOT_CONFIGURED",
+  "RATE_LIMITED",
+  "INVALID_STATE",
+  "UNAUTHENTICATED",
+  "ONBOARDING_REQUIRED",
+  "NOT_FOUND",
+  "FORBIDDEN",
+]);
+
+export interface SessionControllerOptions {
+  sessionId: string;
+  audioElement: HTMLAudioElement;
+  requestMicrophone?: () => Promise<MediaStream>;
+  fetchCredentials?: (
+    sessionId: string,
+    signal: AbortSignal,
+  ) => Promise<BrowserRealtimeCredentials>;
+  createConnection?: (
+    options: RealtimeConnectionOptions,
+  ) => Pick<RealtimeConnection, "connect" | "send" | "close">;
+  maxReconnectAttempts?: number;
+  reconnectDelayMs?: number;
+}
+
+type Listener = () => void;
+type Connection = ReturnType<NonNullable<SessionControllerOptions["createConnection"]>>;
+
+/**
+ * Framework-agnostic classroom session: microphone → credentials → WebRTC →
+ * live transcript, with bounded automatic reconnection. Exposes
+ * `subscribe`/`getSnapshot` for React's `useSyncExternalStore`.
+ *
+ * Privacy: `end()` always stops the microphone and the connection; nothing
+ * here records or stores audio.
+ */
+export class RealtimeSessionController {
+  private readonly options: SessionControllerOptions;
+  private readonly listeners = new Set<Listener>();
+  private snapshot: ClassroomSnapshot = {
+    phase: "idle",
+    transcript: initialTranscriptState,
+    failure: null,
+    muted: false,
+    plan: null,
+    reconnectAttempts: 0,
+    providerErrors: 0,
+  };
+  private microphone: MediaStream | null = null;
+  private connection: Connection | null = null;
+  /** Incremented on every (re)connect and on end(): stale callbacks are ignored. */
+  private generation = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(options: SessionControllerOptions) {
+    this.options = options;
+  }
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): ClassroomSnapshot => this.snapshot;
+
+  /** Starts (or retries after a failure). */
+  async start(): Promise<void> {
+    const { phase } = this.snapshot;
+    if (phase !== "idle" && phase !== "failed") return;
+    this.update({ phase: "requesting_microphone", failure: null, reconnectAttempts: 0 });
+    const generation = ++this.generation;
+
+    try {
+      this.microphone ??= await (this.options.requestMicrophone ?? (() => requestMicrophone()))();
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.update({
+        phase: "failed",
+        failure: { kind: "microphone", code: toMicrophoneError(error).code },
+      });
+      return;
+    }
+    if (generation !== this.generation) {
+      this.releaseMicrophone();
+      return;
+    }
+    this.applyMute();
+    await this.connect(generation, false);
+  }
+
+  /** Sends a client event if live. */
+  send(event: RealtimeClientEvent): boolean {
+    return this.snapshot.phase === "live" && (this.connection?.send(event) ?? false);
+  }
+
+  /** Steering note (repeat, slow down, explain…) followed by a teacher reply. */
+  steer(note: string): boolean {
+    // Only one response can be active: stop the current one first.
+    if (this.snapshot.transcript.activeResponseId) this.interrupt();
+    return this.send(steeringNote(note)) && this.send(createResponse());
+  }
+
+  /** Stops the teacher mid-sentence (manual interrupt). */
+  interrupt(): void {
+    const responseId = this.snapshot.transcript.activeResponseId ?? undefined;
+    for (const event of interruptTeacher(responseId)) this.send(event);
+  }
+
+  setMuted(muted: boolean): void {
+    this.update({ muted });
+    this.applyMute();
+  }
+
+  /** Ends the session: closes the connection and releases the microphone. */
+  end(): void {
+    this.generation++;
+    this.clearReconnectTimer();
+    this.connection?.close();
+    this.connection = null;
+    this.releaseMicrophone();
+    if (this.snapshot.phase !== "ended") this.update({ phase: "ended" });
+  }
+
+  private async connect(generation: number, isReconnect: boolean): Promise<void> {
+    const microphone = this.microphone;
+    if (!microphone) return;
+    if (!isReconnect) this.update({ phase: "connecting" });
+
+    const fetchCredentials =
+      this.options.fetchCredentials ??
+      ((sessionId: string, signal: AbortSignal) => fetchRealtimeCredentials(sessionId, { signal }));
+    const createConnection =
+      this.options.createConnection ?? ((options) => new RealtimeConnection(options));
+
+    const connection = createConnection({
+      stream: microphone,
+      audioElement: this.options.audioElement,
+      getClientSecret: async (signal) => {
+        const credentials = await fetchCredentials(this.options.sessionId, signal);
+        if (generation === this.generation) this.update({ plan: credentials.plan });
+        return credentials.clientSecret;
+      },
+      onEvent: (event) => {
+        if (generation === this.generation) this.handleEvent(event);
+      },
+      onStatusChange: (status) => {
+        if (generation !== this.generation) return;
+        if (status === "failed" && this.snapshot.phase === "live") this.scheduleReconnect();
+      },
+    });
+    this.connection = connection;
+
+    try {
+      await connection.connect();
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.connection = null;
+      const failure = toFailure(error);
+      const retryable =
+        failure.kind === "connection" || !PERMANENT_CREDENTIAL_CODES.has(failure.code);
+      if (isReconnect && retryable) {
+        this.scheduleReconnect();
+        return;
+      }
+      this.releaseMicrophone();
+      this.update({ phase: "failed", failure });
+      return;
+    }
+    if (generation !== this.generation) return;
+
+    this.update({ phase: "live" });
+    if (isReconnect) {
+      const history = this.snapshot.transcript.turns.filter(
+        (turn) => turn.status === "final" && turn.text,
+      );
+      for (const event of restoreHistory(history)) connection.send(event);
+      connection.send(steeringNote(RECONNECTED_NOTE));
+    }
+    // The teacher speaks first (greeting, or welcome back).
+    connection.send(createResponse());
+  }
+
+  private scheduleReconnect(): void {
+    const attempts = this.snapshot.reconnectAttempts;
+    this.connection?.close();
+    this.connection = null;
+    if (attempts >= (this.options.maxReconnectAttempts ?? 2)) {
+      this.releaseMicrophone();
+      this.update({ phase: "failed", failure: { kind: "connection", code: "transport" } });
+      return;
+    }
+    const generation = ++this.generation;
+    this.update({
+      phase: "reconnecting",
+      reconnectAttempts: attempts + 1,
+      transcript: {
+        ...this.snapshot.transcript,
+        teacherSpeaking: false,
+        learnerSpeaking: false,
+        activeResponseId: null,
+      },
+    });
+    this.clearReconnectTimer();
+    this.reconnectTimer = setTimeout(
+      () => {
+        this.reconnectTimer = null;
+        void this.connect(generation, true);
+      },
+      this.options.reconnectDelayMs ?? 1000 * (attempts + 1),
+    );
+  }
+
+  private handleEvent(event: RealtimeEvent): void {
+    if (event.type === "error") {
+      this.update({ providerErrors: this.snapshot.providerErrors + 1 });
+      return;
+    }
+    const transcript = transcriptReducer(this.snapshot.transcript, event);
+    if (transcript !== this.snapshot.transcript) this.update({ transcript });
+  }
+
+  private applyMute(): void {
+    for (const track of this.microphone?.getAudioTracks() ?? [])
+      track.enabled = !this.snapshot.muted;
+  }
+
+  private releaseMicrophone(): void {
+    stopMediaStream(this.microphone);
+    this.microphone = null;
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+  }
+
+  private update(patch: Partial<ClassroomSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function toFailure(error: unknown): ClassroomFailure {
+  const cause =
+    error instanceof RealtimeConnectionError && error.code === "credentials" ? error.cause : error;
+  if (cause instanceof CredentialsError) {
+    const missing = cause.details?.missing;
+    return {
+      kind: "credentials",
+      code: cause.code,
+      message: cause.message,
+      ...(Array.isArray(missing)
+        ? { missing: missing.filter((item) => typeof item === "string") }
+        : {}),
+    };
+  }
+  if (cause instanceof MicrophoneError) return { kind: "microphone", code: cause.code };
+  if (error instanceof RealtimeConnectionError) return { kind: "connection", code: error.code };
+  return { kind: "connection", code: "transport" };
+}

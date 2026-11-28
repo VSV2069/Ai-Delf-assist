@@ -1,0 +1,278 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
+import { greetingEvents, learnerTurnEvents } from "../../../tests/fixtures/realtime/conversation";
+
+import type { RealtimeClientEvent } from "./client-events";
+import { RealtimeConnectionError, type RealtimeConnectionOptions } from "./connection";
+import { CredentialsError, type BrowserRealtimeCredentials } from "./credentials";
+import { parseServerMessage } from "./events";
+import { MicrophoneError } from "./microphone";
+import { RealtimeSessionController, type ClassroomPhase } from "./session-controller";
+
+const credentials: BrowserRealtimeCredentials = {
+  clientSecret: "ek_1",
+  expiresAt: "2026-11-28T10:02:00.000Z",
+  model: "gpt-realtime-2.1",
+  engineVersion: "conv-test",
+  plan: { speechSpeed: 0.95, pauses: { nudgeSeconds: 8, helpSeconds: 20 } },
+};
+
+class FakeConnection {
+  sent: RealtimeClientEvent[] = [];
+  closed = false;
+  constructor(
+    readonly options: RealtimeConnectionOptions,
+    private readonly outcome: () => Promise<void>,
+  ) {}
+  async connect() {
+    try {
+      await this.options.getClientSecret(new AbortController().signal);
+    } catch (cause) {
+      // Same wrapping as the real RealtimeConnection.
+      throw new RealtimeConnectionError("credentials", { cause });
+    }
+    await this.outcome();
+  }
+  send(event: RealtimeClientEvent) {
+    this.sent.push(event);
+    return true;
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(raw: unknown) {
+    const parsed = parseServerMessage(JSON.stringify(raw));
+    if (parsed.kind === "event") this.options.onEvent(parsed.event);
+  }
+  drop() {
+    this.options.onStatusChange?.("failed", new RealtimeConnectionError("transport"));
+  }
+}
+
+let track: { enabled: boolean; stop: ReturnType<typeof vi.fn> };
+let microphone: MediaStream;
+let connections: FakeConnection[];
+let outcomes: (() => Promise<void>)[];
+let fetchCredentials: Mock<
+  (sessionId: string, signal: AbortSignal) => Promise<BrowserRealtimeCredentials>
+>;
+let requestMicrophone: Mock<() => Promise<MediaStream>>;
+let phases: ClassroomPhase[];
+
+function controller(overrides: { maxReconnectAttempts?: number } = {}) {
+  const instance = new RealtimeSessionController({
+    sessionId: "s-1",
+    audioElement: {} as HTMLAudioElement,
+    requestMicrophone,
+    fetchCredentials,
+    createConnection: (options) => {
+      const connection = new FakeConnection(options, outcomes.shift() ?? (async () => {}));
+      connections.push(connection);
+      return connection;
+    },
+    reconnectDelayMs: 10,
+    ...overrides,
+  });
+  instance.subscribe(() => {
+    const { phase } = instance.getSnapshot();
+    if (phases.at(-1) !== phase) phases.push(phase);
+  });
+  return instance;
+}
+
+beforeEach(() => {
+  track = { enabled: true, stop: vi.fn() };
+  microphone = {
+    getAudioTracks: () => [track],
+    getTracks: () => [track],
+  } as unknown as MediaStream;
+  connections = [];
+  outcomes = [];
+  fetchCredentials = vi.fn(async () => credentials);
+  requestMicrophone = vi.fn(async () => microphone);
+  phases = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("RealtimeSessionController", () => {
+  it("goes microphone → connecting → live and asks the teacher to greet", async () => {
+    const classroom = controller();
+    await classroom.start();
+    expect(phases).toEqual(["requesting_microphone", "connecting", "live"]);
+    expect(fetchCredentials).toHaveBeenCalledWith("s-1", expect.any(AbortSignal));
+    expect(classroom.getSnapshot().plan).toEqual(credentials.plan);
+    expect(connections[0]?.sent).toEqual([{ type: "response.create" }]);
+  });
+
+  it("builds the transcript from provider events and counts provider errors", async () => {
+    const classroom = controller();
+    await classroom.start();
+    for (const event of [...greetingEvents, ...learnerTurnEvents]) connections[0]?.emit(event);
+    connections[0]?.emit({ type: "error", event_id: "e", error: { type: "x", message: "y" } });
+    const snapshot = classroom.getSnapshot();
+    expect(snapshot.transcript.turns.map((turn) => turn.role)).toEqual(["teacher", "learner"]);
+    expect(snapshot.providerErrors).toBe(1);
+  });
+
+  it("reports microphone failures without contacting the server", async () => {
+    requestMicrophone.mockRejectedValue(new MicrophoneError("denied"));
+    const classroom = controller();
+    await classroom.start();
+    expect(classroom.getSnapshot()).toMatchObject({
+      phase: "failed",
+      failure: { kind: "microphone", code: "denied" },
+    });
+    expect(fetchCredentials).not.toHaveBeenCalled();
+  });
+
+  it("names missing configuration and releases the microphone", async () => {
+    fetchCredentials.mockRejectedValue(
+      new CredentialsError("NOT_CONFIGURED", "Not configured.", 503, {
+        missing: ["OPENAI_API_KEY"],
+      }),
+    );
+    const classroom = controller();
+    await classroom.start();
+    expect(classroom.getSnapshot()).toMatchObject({
+      phase: "failed",
+      failure: {
+        kind: "credentials",
+        code: "NOT_CONFIGURED",
+        message: "Not configured.",
+        missing: ["OPENAI_API_KEY"],
+      },
+    });
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("can retry after a failure", async () => {
+    outcomes.push(async () => {
+      throw new RealtimeConnectionError("sdp_exchange", { httpStatus: 500 });
+    });
+    const classroom = controller();
+    await classroom.start();
+    expect(classroom.getSnapshot().failure).toEqual({ kind: "connection", code: "sdp_exchange" });
+    await classroom.start();
+    expect(classroom.getSnapshot().phase).toBe("live");
+    expect(requestMicrophone).toHaveBeenCalledTimes(2);
+  });
+
+  it("reconnects after a drop and restores the conversation", async () => {
+    vi.useFakeTimers();
+    const classroom = controller();
+    await classroom.start();
+    for (const event of [...greetingEvents, ...learnerTurnEvents]) connections[0]?.emit(event);
+
+    connections[0]?.drop();
+    expect(classroom.getSnapshot()).toMatchObject({ phase: "reconnecting", reconnectAttempts: 1 });
+    expect(connections[0]?.closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(classroom.getSnapshot().phase).toBe("live");
+    expect(fetchCredentials).toHaveBeenCalledTimes(2);
+    const sent = connections[1]?.sent ?? [];
+    expect(sent.slice(0, 2)).toEqual([
+      {
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: "assistant",
+          content: [
+            { type: "output_text", text: "Bonjour Marie ! Qu’avez-vous fait ce week-end ?" },
+          ],
+        },
+      },
+      {
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: "user",
+          content: [{ type: "input_text", text: "Je suis allé au marché" }],
+        },
+      },
+    ]);
+    expect(sent.at(-2)).toMatchObject({ item: { role: "system" } });
+    expect(sent.at(-1)).toEqual({ type: "response.create" });
+    expect(classroom.getSnapshot().transcript.turns).toHaveLength(2);
+    expect(track.stop).not.toHaveBeenCalled();
+  });
+
+  it("gives up after the maximum number of reconnect attempts", async () => {
+    vi.useFakeTimers();
+    const classroom = controller({ maxReconnectAttempts: 1 });
+    outcomes.push(async () => {});
+    outcomes.push(async () => {
+      throw new RealtimeConnectionError("network");
+    });
+    await classroom.start();
+    connections[0]?.drop();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(classroom.getSnapshot()).toMatchObject({
+      phase: "failed",
+      failure: { kind: "connection", code: "transport" },
+    });
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("end() closes everything, stops the microphone and ignores late events", async () => {
+    const classroom = controller();
+    await classroom.start();
+    const connection = connections[0]!;
+    classroom.end();
+    expect(connection.closed).toBe(true);
+    expect(track.stop).toHaveBeenCalled();
+    expect(classroom.getSnapshot().phase).toBe("ended");
+
+    connection.emit(greetingEvents[3]);
+    expect(classroom.getSnapshot().transcript.turns).toEqual([]);
+    expect(classroom.send({ type: "response.create" })).toBe(false);
+  });
+
+  it("end() during microphone permission releases the stream when it arrives", async () => {
+    let grant: (stream: MediaStream) => void = () => {};
+    requestMicrophone.mockImplementation(() => new Promise((resolve) => (grant = resolve)));
+    const classroom = controller();
+    const pending = classroom.start();
+    classroom.end();
+    grant(microphone);
+    await pending;
+    expect(track.stop).toHaveBeenCalled();
+    expect(connections).toHaveLength(0);
+    expect(classroom.getSnapshot().phase).toBe("ended");
+  });
+
+  it("mutes by disabling the track (no renegotiation)", async () => {
+    const classroom = controller();
+    await classroom.start();
+    classroom.setMuted(true);
+    expect(track.enabled).toBe(false);
+    expect(classroom.getSnapshot().muted).toBe(true);
+    classroom.setMuted(false);
+    expect(track.enabled).toBe(true);
+  });
+
+  it("steer() interrupts an active reply, then sends the note and a response", async () => {
+    const classroom = controller();
+    await classroom.start();
+    connections[0]?.emit(greetingEvents[1]); // response.created resp_1
+    connections[0]!.sent = [];
+    expect(classroom.steer("Repeat the question more slowly.")).toBe(true);
+    expect(connections[0]?.sent.map((event) => event.type)).toEqual([
+      "response.cancel",
+      "output_audio_buffer.clear",
+      "conversation.item.create",
+      "response.create",
+    ]);
+  });
+
+  it("notifies subscribers with immutable snapshots", async () => {
+    const classroom = controller();
+    const seen = new Set<unknown>();
+    classroom.subscribe(() => seen.add(classroom.getSnapshot()));
+    await classroom.start();
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+  });
+});

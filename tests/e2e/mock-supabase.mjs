@@ -90,6 +90,7 @@ function stateFor(user) {
       },
       preferences: defaultPreferences(user.id),
       goals: [],
+      sessions: [],
     });
   }
   return learnerState.get(user.id);
@@ -540,6 +541,40 @@ const server = createServer(async (req, res) => {
         ]);
       }
 
+      case "POST /rest/v1/rpc/consume_rate_limit": {
+        // The E2E stand-in never exhausts budgets (limits are unit- and pgTAP-tested).
+        return send(res, 200, [
+          {
+            allowed: true,
+            remaining: 99,
+            reset_at: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        ]);
+      }
+
+      case "POST /rest/v1/learning_sessions": {
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const body = await readJson(req);
+        const input = Array.isArray(body) ? body[0] : body;
+        const row = {
+          id: randomUUID(),
+          kind: input.kind,
+          mode: input.mode,
+          level: input.level,
+          status: "created",
+          material_id: input.material_id ?? null,
+          topic: input.topic ?? null,
+          started_at: null,
+          ended_at: null,
+          duration_seconds: null,
+          user_id: user.id,
+        };
+        stateFor(user).sessions.push(row);
+        const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+        return send(res, 201, wantsObject ? row : [row]);
+      }
+
       case "POST /rest/v1/rpc/delete_my_learning_data": {
         return send(res, 200, 0);
       }
@@ -559,6 +594,10 @@ const server = createServer(async (req, res) => {
               rows = state.goals.filter((goal) => goal.is_active);
             if (table === "learning_materials")
               rows = CATALOGUE.filter((m) => publishedState.get(m.id) ?? true);
+            if (state && table === "learning_sessions") {
+              const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+              rows = state.sessions.filter((row) => !id || row.id === id);
+            }
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1

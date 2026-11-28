@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { suggestedTargetLevel } from "@/domain/onboarding";
+import { MicrophoneCheck } from "@/features/classroom/microphone-check";
 import { AccountSection } from "@/features/settings/account-section";
 import { LearningProfileForm } from "@/features/settings/learning-profile-form";
 import { PreferencesForm } from "@/features/settings/preferences-form";
@@ -50,6 +51,7 @@ async function SettingsContent() {
           dataRetentionDays: prefs?.data_retention_days ?? null,
         }}
       />
+      <MicrophoneCheck />
       <AccountSection
         displayName={profile?.display_name ?? ""}
         email={user.email}

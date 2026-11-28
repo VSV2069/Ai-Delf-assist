@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 5b complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard, admin console). Next: Day 6 — conversation engine.
+> Status: **Day 7 complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard, admin console, conversation engine, session API, realtime transport). Next: Day 8 — classroom vertical slice. Live voice needs `OPENAI_API_KEY`; without it the app shows an explicit "not configured" state.
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
