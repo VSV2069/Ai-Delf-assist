@@ -1,0 +1,72 @@
+{
+  "code": "delf_a2",
+  "scenarios": [
+    {
+      "key": "a2-lieu-piscine",
+      "title": "A favourite place and the swimming pool",
+      "theme": "Ma ville",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Pouvez-vous vous présenter ?",
+            "Comment est votre journée habituelle ?",
+            "Qu’est-ce que vous faites pendant votre temps libre ?",
+            "Vous aimez votre ville ? Pourquoi ?",
+            "Qu’est-ce que vous avez fait le week-end dernier ?"
+          ]
+        },
+        "monologue_suivi": {
+          "type": "topic",
+          "subjectFr": "Parlez d’un lieu que vous aimez beaucoup dans votre ville.",
+          "promptsFr": [
+            "Où se trouve ce lieu ?",
+            "Pourquoi vous l’aimez ?",
+            "Avec qui vous y allez, et quand ?"
+          ]
+        },
+        "exercice_interaction": {
+          "type": "role_play",
+          "situationFr": "Vous voulez vous inscrire à un cours de natation au centre sportif de votre quartier. Vous demandez les horaires, les prix et ce qu’il faut apporter.",
+          "situationEn": "You want to sign up for swimming lessons at your local sports centre. You ask about times, prices and what to bring.",
+          "examinerRoleEn": "The receptionist of the sports centre.",
+          "candidateGoalsEn": [
+            "Explain what you want",
+            "Ask about times and prices",
+            "Ask what you need to bring",
+            "Choose a lesson and sign up"
+          ]
+        }
+      }
+    },
+    {
+      "key": "a2-fete-cadeau",
+      "title": "A celebration and a farewell present",
+      "theme": "Fêtes",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Pouvez-vous vous présenter ?",
+            "Comment est votre journée habituelle ?",
+            "Qu’est-ce que vous faites pendant votre temps libre ?",
+            "Vous aimez votre ville ? Pourquoi ?",
+            "Qu’est-ce que vous avez fait le week-end dernier ?"
+          ]
+        },
+        "monologue_suivi": {
+          "type": "topic",
+          "subjectFr": "Racontez votre dernier anniversaire ou une fête de famille.",
+          "promptsFr": ["C’était quand et où ?", "Qui était là ?", "Qu’est-ce que vous avez fait ?"]
+        },
+        "exercice_interaction": {
+          "type": "role_play",
+          "situationFr": "Avec un ami, vous choisissez un cadeau pour une collègue qui part à la retraite. Vous discutez des idées et du budget, puis vous décidez ensemble.",
+          "situationEn": "With a friend, you choose a present for a colleague who is retiring. You discuss ideas and the budget, then decide together.",
+          "examinerRoleEn": "Your friend, who has different ideas.",
+          "candidateGoalsEn": ["Suggest ideas", "Talk about the budget", "Agree on one present"]
+        }
+      }
+    }
+  ]
+}

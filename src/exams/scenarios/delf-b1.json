@@ -1,0 +1,123 @@
+{
+  "code": "delf_b1",
+  "scenarios": [
+    {
+      "key": "b1-colocation-teletravail",
+      "title": "The flatmate's dog — remote work",
+      "theme": "Vie quotidienne et travail",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Pouvez-vous vous présenter en quelques mots ?",
+            "Pourquoi apprenez-vous le français ?",
+            "Parlez-moi d’un voyage qui vous a marqué.",
+            "Quels sont vos projets pour les prochaines années ?",
+            "Comment se passe une journée typique pour vous ?",
+            "Qu’est-ce que vous aimez dans votre travail ou vos études ?"
+          ]
+        },
+        "exercice_interaction": {
+          "type": "role_play",
+          "situationFr": "Vous partagez un appartement avec un colocataire. Il veut adopter un chien, mais vous n’êtes pas d’accord. Vous discutez pour trouver une solution qui vous convient à tous les deux.",
+          "situationEn": "You share a flat. Your flatmate wants to adopt a dog, but you disagree. You discuss it to find a solution that suits you both.",
+          "examinerRoleEn": "The flatmate, who really wants the dog and has counter-arguments.",
+          "candidateGoalsEn": [
+            "Express your disagreement politely",
+            "Give reasons",
+            "Respond to the flatmate's arguments",
+            "Propose a compromise"
+          ]
+        },
+        "point_de_vue": {
+          "type": "document",
+          "document": {
+            "title": "Le télétravail : liberté ou isolement ?",
+            "body": "Depuis quelques années, de plus en plus de salariés travaillent depuis chez eux deux ou trois jours par semaine. Beaucoup apprécient de ne plus passer une heure dans les transports et d’organiser librement leur journée. Mais certains se sentent seuls : ils voient moins leurs collègues, et la frontière entre vie professionnelle et vie privée devient floue. Des entreprises proposent maintenant des « journées d’équipe » au bureau pour garder le contact. Le télétravail est-il un progrès pour tous, ou seulement pour ceux qui ont un logement adapté et une bonne organisation ?",
+            "sourceLabel": "Original practice text written for DELF AI Examiner"
+          },
+          "taskFr": "Dégagez le thème soulevé par le document et présentez votre opinion sous la forme d’un petit exposé de trois minutes environ. L’examinateur pourra ensuite vous poser quelques questions.",
+          "examinerStanceEn": null
+        }
+      }
+    },
+    {
+      "key": "b1-weekend-reseaux",
+      "title": "Planning a weekend — social networks",
+      "theme": "Loisirs et société",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Pouvez-vous vous présenter en quelques mots ?",
+            "Pourquoi apprenez-vous le français ?",
+            "Parlez-moi d’un voyage qui vous a marqué.",
+            "Quels sont vos projets pour les prochaines années ?",
+            "Comment se passe une journée typique pour vous ?",
+            "Qu’est-ce que vous aimez dans votre travail ou vos études ?"
+          ]
+        },
+        "exercice_interaction": {
+          "type": "role_play",
+          "situationFr": "Vous organisez un week-end entre amis. Votre ami veut aller à la montagne, vous préférez la mer. Vous devez vous mettre d’accord sur la destination, le transport et le budget.",
+          "situationEn": "You are organising a weekend with friends. Your friend wants the mountains, you prefer the sea. You must agree on destination, transport and budget.",
+          "examinerRoleEn": "Your friend, enthusiastic about the mountains.",
+          "candidateGoalsEn": [
+            "Present your preference with reasons",
+            "Discuss transport and budget",
+            "Reach an agreement"
+          ]
+        },
+        "point_de_vue": {
+          "type": "document",
+          "document": {
+            "title": "Les réseaux sociaux nous rapprochent-ils ?",
+            "body": "Grâce aux réseaux sociaux, on peut garder le contact avec des amis qui vivent loin, partager des photos avec sa famille ou rencontrer des personnes qui ont les mêmes passions. Pourtant, une étude récente montre que beaucoup de jeunes passent plus de trois heures par jour sur leur téléphone et voient moins leurs amis en vrai. Certains décident même de faire une « pause numérique » pendant les vacances. Les réseaux sociaux créent-ils de vrais liens, ou remplacent-ils les rencontres réelles ?",
+            "sourceLabel": "Original practice text written for DELF AI Examiner"
+          },
+          "taskFr": "Dégagez le thème soulevé par le document et présentez votre opinion sous la forme d’un petit exposé de trois minutes environ. L’examinateur pourra ensuite vous poser quelques questions.",
+          "examinerStanceEn": null
+        }
+      }
+    },
+    {
+      "key": "b1-voisin-voitures",
+      "title": "A noisy neighbour — cars in city centres",
+      "theme": "Ville et environnement",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Pouvez-vous vous présenter en quelques mots ?",
+            "Pourquoi apprenez-vous le français ?",
+            "Parlez-moi d’un voyage qui vous a marqué.",
+            "Quels sont vos projets pour les prochaines années ?",
+            "Comment se passe une journée typique pour vous ?",
+            "Qu’est-ce que vous aimez dans votre travail ou vos études ?"
+          ]
+        },
+        "exercice_interaction": {
+          "type": "role_play",
+          "situationFr": "Votre voisin fait souvent de la musique tard le soir et vous n’arrivez pas à dormir. Vous allez le voir pour en parler calmement et trouver une solution.",
+          "situationEn": "Your neighbour often plays music late at night and you cannot sleep. You go to talk to them calmly and find a solution.",
+          "examinerRoleEn": "The neighbour, a little defensive at first.",
+          "candidateGoalsEn": [
+            "Explain the problem politely",
+            "Listen and answer the neighbour's arguments",
+            "Agree on a solution"
+          ]
+        },
+        "point_de_vue": {
+          "type": "document",
+          "document": {
+            "title": "Faut-il interdire les voitures dans le centre-ville ?",
+            "body": "Plusieurs villes européennes ont fermé leur centre aux voitures. Les habitants profitent de rues plus calmes, d’un air plus propre et de nouveaux espaces pour marcher ou faire du vélo. Les commerçants, eux, ont parfois peur de perdre des clients, et les personnes âgées ou celles qui habitent loin se demandent comment elles vont se déplacer. Pour réussir, ces villes ont développé les transports en commun et créé des parkings à l’entrée du centre. Une ville sans voitures est-elle une ville plus agréable pour tout le monde ?",
+            "sourceLabel": "Original practice text written for DELF AI Examiner"
+          },
+          "taskFr": "Dégagez le thème soulevé par le document et présentez votre opinion sous la forme d’un petit exposé de trois minutes environ. L’examinateur pourra ensuite vous poser quelques questions.",
+          "examinerStanceEn": null
+        }
+      }
+    }
+  ]
+}

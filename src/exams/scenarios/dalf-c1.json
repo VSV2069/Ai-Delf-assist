@@ -1,0 +1,63 @@
+{
+  "code": "dalf_c1",
+  "scenarios": [
+    {
+      "key": "c1-bonheur-travail",
+      "title": "Wellbeing at work",
+      "theme": "Le bien-être au travail",
+      "stages": {
+        "expose": {
+          "type": "dossier",
+          "themeFr": "Le bien-être au travail",
+          "questionFr": "L’entreprise doit-elle être responsable du bonheur de ses salariés ? Vous présenterez un exposé structuré répondant à la question posée, en vous appuyant sur les documents du dossier. Vous défendrez ensuite votre position lors de l’entretien avec le jury.",
+          "documents": [
+            {
+              "title": "Des « responsables du bonheur » dans les entreprises",
+              "body": "Salles de sport, cours de yoga, fruits gratuits : de plus en plus d’entreprises recrutent des « responsables du bonheur » chargés d’améliorer l’ambiance. Leurs défenseurs affirment qu’un salarié heureux est plus créatif et reste plus longtemps dans l’entreprise. Leurs critiques y voient surtout une stratégie d’image, qui ne change rien aux charges de travail ni aux salaires.",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            },
+            {
+              "title": "Témoignage d’une infirmière",
+              "body": "« Ce qui me rendrait heureuse au travail, ce n’est pas une table de ping-pong, c’est d’avoir le temps de bien faire mon métier. Quand on est trop peu nombreux, on rentre chez soi avec le sentiment d’avoir mal soigné les patients. Le bien-être, c’est d’abord des conditions de travail dignes. »",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            },
+            {
+              "title": "Le droit à la déconnexion",
+              "body": "Dans plusieurs pays, la loi oblige désormais les grandes entreprises à négocier un « droit à la déconnexion » : les salariés ne doivent pas être contactés le soir ou le week-end. Pour certains juristes, c’est la preuve que la santé au travail relève aussi de la responsabilité collective, et pas seulement de la bonne volonté de chacun.",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "c1-tourisme-masse",
+      "title": "Mass tourism",
+      "theme": "Le tourisme de masse",
+      "stages": {
+        "expose": {
+          "type": "dossier",
+          "themeFr": "Le tourisme de masse",
+          "questionFr": "Faut-il limiter l’accès aux lieux touristiques les plus fréquentés ? Vous présenterez un exposé structuré répondant à la question posée, en vous appuyant sur les documents du dossier. Vous défendrez ensuite votre position lors de l’entretien avec le jury.",
+          "documents": [
+            {
+              "title": "Quotas et réservations obligatoires",
+              "body": "Pour protéger leurs sites les plus célèbres, certaines villes imposent désormais une réservation et un nombre maximal de visiteurs par jour. Les habitants y voient un soulagement ; certains professionnels du tourisme redoutent au contraire une baisse de leurs revenus et un tourisme réservé à ceux qui peuvent payer plus cher.",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            },
+            {
+              "title": "La parole d’une habitante",
+              "body": "« Avant, je connaissais tous mes voisins. Aujourd’hui, la moitié des appartements de ma rue sont loués aux touristes à la semaine. Les loyers ont doublé, la boulangerie est devenue une boutique de souvenirs. Je ne suis pas contre les visiteurs, mais une ville doit d’abord rester un lieu où l’on vit. »",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            },
+            {
+              "title": "Voyager autrement",
+              "body": "Des agences proposent de découvrir des régions moins connues, en train et hors saison. Selon elles, il ne s’agit pas d’empêcher les gens de voyager, mais de mieux répartir les visiteurs dans l’espace et dans le temps. Encore faut-il que les voyageurs acceptent de renoncer aux destinations qu’ils ont vues mille fois sur les réseaux sociaux.",
+              "sourceLabel": "Original practice text written for DELF AI Examiner"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

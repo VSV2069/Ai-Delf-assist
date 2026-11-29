@@ -1,0 +1,208 @@
+{
+  "code": "delf_b2",
+  "family": "DELF",
+  "level": "B2",
+  "version": "2026.11.1",
+  "name": "DELF B2",
+  "officialTestName": "Production orale",
+  "speakingTime": {
+    "min": 15,
+    "max": 20
+  },
+  "preparation": {
+    "minutes": 30,
+    "forStages": ["monologue_suivi", "debat"],
+    "beforePreparationEn": null,
+    "notesAllowed": true
+  },
+  "stages": [
+    {
+      "key": "monologue_suivi",
+      "title": "Argued presentation",
+      "officialName": "Monologue suivi — présentation et défense d'un point de vue",
+      "kind": "monologue",
+      "duration": {
+        "min": 5,
+        "max": 7
+      },
+      "candidateBriefEn": "From a short trigger document, you present the problem it raises and defend a clear, organised point of view with arguments and examples.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    },
+    {
+      "key": "debat",
+      "title": "Debate",
+      "officialName": "Exercice en interaction (débat)",
+      "kind": "debate",
+      "duration": {
+        "min": 10,
+        "max": 13
+      },
+      "candidateBriefEn": "The examiner discusses your point of view, may take the opposite position and asks you to justify, nuance and react.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": true,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": true
+      },
+      "usesScenario": false
+    }
+  ],
+  "rubric": {
+    "version": "2026.11.1",
+    "maxScore": 25,
+    "scoring": "points",
+    "eliminatoryMark": 5,
+    "criteria": [
+      {
+        "key": "tache_monologue",
+        "label": "Task 1 — argued presentation",
+        "officialLabel": "Monologue suivi",
+        "stageKey": "monologue_suivi",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "B2",
+            "points": 3
+          },
+          {
+            "label": "B2+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_debat",
+        "label": "Task 2 — debate",
+        "officialLabel": "Exercice en interaction",
+        "stageKey": "debat",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "B2",
+            "points": 3
+          },
+          {
+            "label": "B2+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "lexique",
+        "label": "Vocabulary",
+        "officialLabel": "Lexique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "B2",
+            "points": 3
+          },
+          {
+            "label": "B2+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "morphosyntaxe",
+        "label": "Grammar",
+        "officialLabel": "Morphosyntaxe",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "B2",
+            "points": 3
+          },
+          {
+            "label": "B2+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "phonologie",
+        "label": "Pronunciation",
+        "officialLabel": "Maîtrise du système phonologique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "B2",
+            "points": 3
+          },
+          {
+            "label": "B2+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unverified",
+    "checkedOn": "2026-11-28",
+    "sources": [
+      "France Éducation international — DELF/DALF exam descriptions (search-indexed excerpts, 2026-11-28; site unreachable from the build environment)",
+      "DELF DALF Suisse — copies of the examiner grids in use since September 2022 (secondary source)"
+    ],
+    "notes": "The 5 × 5 split is UNVERIFIED (a 7 + 6 + 12 split also circulates and matches the pre-2022 grid)."
+  }
+}

@@ -143,6 +143,15 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Reports and detected mistakes are written only with the secret-key client
   (`evaluateSession`); learners read them under RLS. Every report shows `REPORT_DISCLAIMER`.
 
+## Exam rules
+
+- Exam formats live in `src/exams/definitions/*.json`, scenarios in `src/exams/scenarios/`;
+  both are validated by `src/exams/schema.ts`. Bump `version` when a definition changes.
+- Never mark a definition or criterion `verified` unless it was read from the official
+  France Éducation international documents; record the source in `verification`.
+- Scenarios are original texts labelled "Original practice text…" — never copy exam papers
+  or commercial material. Don't invent points: unknown → `scoring: "levels_only"`.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

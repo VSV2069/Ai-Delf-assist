@@ -1,0 +1,256 @@
+{
+  "code": "dalf_c2",
+  "family": "DALF",
+  "level": "C2",
+  "version": "2026.11.1",
+  "name": "DALF C2",
+  "officialTestName": "Compréhension et production orales",
+  "speakingTime": {
+    "min": 25,
+    "max": 30
+  },
+  "preparation": {
+    "minutes": 60,
+    "forStages": ["compte_rendu", "developpement"],
+    "beforePreparationEn": "You first listen twice to an audio document of about 14 minutes, then prepare.",
+    "notesAllowed": true
+  },
+  "stages": [
+    {
+      "key": "compte_rendu",
+      "title": "Report on the audio document",
+      "officialName": "Compte rendu",
+      "kind": "summary",
+      "duration": {
+        "min": 5,
+        "max": 7
+      },
+      "candidateBriefEn": "You report the content of the audio document faithfully and concisely: its main ideas, positions and nuances.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    },
+    {
+      "key": "developpement",
+      "title": "Personal development",
+      "officialName": "Développement personnel",
+      "kind": "expose",
+      "duration": {
+        "min": 8,
+        "max": 10
+      },
+      "candidateBriefEn": "You develop a structured personal reflection on the problem raised by the document.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": false
+    },
+    {
+      "key": "debat",
+      "title": "Debate with the jury",
+      "officialName": "Débat avec le jury",
+      "kind": "debate",
+      "duration": {
+        "min": 10,
+        "max": 13
+      },
+      "candidateBriefEn": "The jury debates your position with you; you argue, concede and refine.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": true,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": true
+      },
+      "usesScenario": false
+    }
+  ],
+  "rubric": {
+    "version": "2026.11.1",
+    "maxScore": 50,
+    "scoring": "levels_only",
+    "eliminatoryMark": 10,
+    "criteria": [
+      {
+        "key": "tache_compte_rendu",
+        "label": "Task 1 — report",
+        "officialLabel": "Compte rendu",
+        "stageKey": "compte_rendu",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_developpement",
+        "label": "Task 2 — personal development",
+        "officialLabel": "Développement personnel",
+        "stageKey": "developpement",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_debat",
+        "label": "Task 3 — debate",
+        "officialLabel": "Débat",
+        "stageKey": "debat",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "lexique",
+        "label": "Vocabulary",
+        "officialLabel": "Lexique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "morphosyntaxe",
+        "label": "Grammar",
+        "officialLabel": "Morphosyntaxe",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "phonologie",
+        "label": "Pronunciation",
+        "officialLabel": "Maîtrise du système phonologique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": null
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": null
+          },
+          {
+            "label": "C2",
+            "points": null
+          },
+          {
+            "label": "C2+",
+            "points": null
+          }
+        ],
+        "verification": "unverified"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unverified",
+    "checkedOn": "2026-11-28",
+    "sources": [
+      "France Éducation international — DELF/DALF exam descriptions (search-indexed excerpts, 2026-11-28; site unreachable from the build environment)",
+      "DELF DALF Suisse — copies of the examiner grids in use since September 2022 (secondary source)"
+    ],
+    "notes": "The C2 test is scored /50 (/25 × 2). Criterion points are UNVERIFIED, so the simulator gives performance levels only and no total."
+  }
+}

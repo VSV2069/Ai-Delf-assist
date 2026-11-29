@@ -162,6 +162,8 @@ continuously; never used for exam scoring; clear indicator and instant off switc
 > search-indexed excerpts of FEI/CIEP pages and from copies of the examiner grids
 > published by DELF DALF Suisse. It must be re-read from the official FEI PDFs before
 > Day 12 ships. Items marked **UNVERIFIED** must not be presented as official.
+> **Day 12 (2026-11-29):** encoded in `src/exams/definitions/*.json` with every item
+> flagged `unverified`; FEI was still unreachable, so nothing was upgraded to verified.
 > The marking grids in use since **September 2022** score each criterion on
 > performance levels (not 0.5-point steps); older grids still circulate online and
 > must not be used.

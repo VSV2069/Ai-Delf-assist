@@ -1,0 +1,39 @@
+{
+  "code": "delf_b2",
+  "scenarios": [
+    {
+      "key": "b2-ecrans-ecole",
+      "title": "Screens at school",
+      "theme": "Éducation",
+      "stages": {
+        "monologue_suivi": {
+          "type": "document",
+          "document": {
+            "title": "Écrans à l’école : faut-il revenir au papier ?",
+            "body": "Il y a quinze ans, équiper chaque élève d’une tablette semblait être la clé de l’école de demain. Aujourd’hui, plusieurs pays font marche arrière. Des enseignants constatent que leurs élèves lisent plus vite mais retiennent moins, et que les notifications perturbent leur concentration. D’autres défendent le numérique : il permet d’adapter les exercices au niveau de chacun, d’accéder à des ressources du monde entier et de préparer les jeunes à un monde professionnel où l’ordinateur est partout. Entre ces deux positions, certaines écoles cherchent un équilibre : écrire et lire sur papier pour apprendre, utiliser l’écran pour chercher, créer et collaborer. Reste une question : qui doit décider de la place des écrans dans la classe — l’État, les enseignants ou les familles ?",
+            "sourceLabel": "Original practice text written for DELF AI Examiner"
+          },
+          "taskFr": "Vous dégagerez le problème soulevé par ce document, puis vous présenterez votre opinion de manière claire et argumentée. Vous défendrez ensuite votre point de vue au cours du débat avec l’examinateur.",
+          "examinerStanceEn": "Take the position opposite to the candidate's and ask them to justify and nuance it."
+        }
+      }
+    },
+    {
+      "key": "b2-semaine-quatre-jours",
+      "title": "The four-day week",
+      "theme": "Travail",
+      "stages": {
+        "monologue_suivi": {
+          "type": "document",
+          "document": {
+            "title": "La semaine de quatre jours, une fausse bonne idée ?",
+            "body": "Travailler quatre jours au lieu de cinq, sans perdre de salaire : l’idée séduit. Dans les entreprises qui l’ont testée, les salariés disent être moins fatigués et plus motivés, et les absences diminuent. Certaines constatent même que la productivité reste stable. Mais l’expérience ne convient pas à tous les métiers : dans les hôpitaux, les écoles ou les commerces, il faut assurer une présence chaque jour, ce qui oblige à réorganiser les équipes. D’autres craignent que l’on travaille plus longtemps chaque jour, et donc que le stress augmente. Faut-il généraliser la semaine de quatre jours, ou la laisser à chaque entreprise ?",
+            "sourceLabel": "Original practice text written for DELF AI Examiner"
+          },
+          "taskFr": "Vous dégagerez le problème soulevé par ce document, puis vous présenterez votre opinion de manière claire et argumentée. Vous défendrez ensuite votre point de vue au cours du débat avec l’examinateur.",
+          "examinerStanceEn": "Take the position opposite to the candidate's and ask them to justify and nuance it."
+        }
+      }
+    }
+  ]
+}

@@ -79,7 +79,7 @@ they are dropped before storage. `tests/e2e/report.spec.ts` also checks the cont
 
 ### Accessibility
 
-`tests/e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,
+`tests/e2e/a11y.spec.ts` and `tests/e2e/exams.spec.ts` run axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,
 `wcag21a`, `wcag21aa`) on the dashboard, the classroom before joining, live with the
 camera on, the assistant tab and the report, on desktop and Pixel 7. Any violation fails
 the test with the rule id and the affected selectors.

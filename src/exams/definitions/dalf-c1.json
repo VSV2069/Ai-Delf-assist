@@ -1,0 +1,208 @@
+{
+  "code": "dalf_c1",
+  "family": "DALF",
+  "level": "C1",
+  "version": "2026.11.1",
+  "name": "DALF C1",
+  "officialTestName": "Production orale",
+  "speakingTime": {
+    "min": 25,
+    "max": 30
+  },
+  "preparation": {
+    "minutes": 60,
+    "forStages": ["expose", "entretien"],
+    "beforePreparationEn": null,
+    "notesAllowed": true
+  },
+  "stages": [
+    {
+      "key": "expose",
+      "title": "Presentation from a dossier",
+      "officialName": "Exposé",
+      "kind": "expose",
+      "duration": {
+        "min": 8,
+        "max": 10
+      },
+      "candidateBriefEn": "From a dossier of short documents on one theme, you give a structured presentation answering the question set, with an introduction, a plan and a conclusion.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    },
+    {
+      "key": "entretien",
+      "title": "Discussion with the jury",
+      "officialName": "Entretien avec le jury",
+      "kind": "discussion",
+      "duration": {
+        "min": 15,
+        "max": 20
+      },
+      "candidateBriefEn": "The jury asks you to clarify, defend and extend the ideas of your presentation, and may bring in new angles.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": true,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": true
+      },
+      "usesScenario": false
+    }
+  ],
+  "rubric": {
+    "version": "2026.11.1",
+    "maxScore": 25,
+    "scoring": "points",
+    "eliminatoryMark": 5,
+    "criteria": [
+      {
+        "key": "tache_expose",
+        "label": "Task 1 — presentation",
+        "officialLabel": "Exposé",
+        "stageKey": "expose",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "C1",
+            "points": 3
+          },
+          {
+            "label": "C1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_entretien",
+        "label": "Task 2 — discussion",
+        "officialLabel": "Entretien",
+        "stageKey": "entretien",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "C1",
+            "points": 3
+          },
+          {
+            "label": "C1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "lexique",
+        "label": "Vocabulary",
+        "officialLabel": "Lexique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "C1",
+            "points": 3
+          },
+          {
+            "label": "C1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "morphosyntaxe",
+        "label": "Grammar",
+        "officialLabel": "Morphosyntaxe",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "C1",
+            "points": 3
+          },
+          {
+            "label": "C1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "phonologie",
+        "label": "Pronunciation",
+        "officialLabel": "Maîtrise du système phonologique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "C1",
+            "points": 3
+          },
+          {
+            "label": "C1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unverified",
+    "checkedOn": "2026-11-28",
+    "sources": [
+      "France Éducation international — DELF/DALF exam descriptions (search-indexed excerpts, 2026-11-28; site unreachable from the build environment)",
+      "DELF DALF Suisse — copies of the examiner grids in use since September 2022 (secondary source)"
+    ],
+    "notes": "The grid is likely 5 × 5 but UNVERIFIED."
+  }
+}

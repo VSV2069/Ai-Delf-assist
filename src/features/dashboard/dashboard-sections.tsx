@@ -103,11 +103,6 @@ export function RecommendationCard({
 
 const UPCOMING_ACTIONS = [
   {
-    icon: ClipboardCheck,
-    title: "Start exam simulation",
-    description: "Timed DELF/DALF speaking test.",
-  },
-  {
     icon: Repeat2,
     title: "Review mistakes",
     description: "Targeted practice on recurring errors.",
@@ -139,6 +134,22 @@ export function QuickActions({ classroomAvailable }: { classroomAvailable: boole
               available={classroomAvailable}
               variant="outline"
             />
+          </span>
+        </li>
+        <li className="flex items-start gap-3 rounded-2xl border bg-card p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
+            <ClipboardCheck className="size-4 text-brand" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 space-y-2">
+            <span className="block space-y-1">
+              <span className="block text-sm font-medium">Exam Center</span>
+              <span className="block text-xs text-muted-foreground">
+                DELF/DALF speaking tests: format, timings and scoring.
+              </span>
+            </span>
+            <Link href="/exams" className="text-sm font-medium text-brand hover:underline">
+              Open the Exam Center
+            </Link>
           </span>
         </li>
         {UPCOMING_ACTIONS.map((action) => (
@@ -214,17 +225,19 @@ export function RecentSessions({ sessions }: { sessions: RecentSession[] }) {
                   {session.status === "completed" ? (
                     <Link
                       href={`/reports/${session.id}`}
+                      aria-label={`Report for ${session.title}`}
                       className="text-xs font-medium text-brand hover:underline"
                     >
-                      Report<span className="sr-only"> for {session.title}</span>
+                      Report
                     </Link>
                   ) : null}
                   {session.status === "active" || session.status === "created" ? (
                     <Link
                       href={`/classroom/${session.id}`}
+                      aria-label={`Resume ${session.title}`}
                       className="text-xs font-medium text-brand hover:underline"
                     >
-                      Resume<span className="sr-only"> {session.title}</span>
+                      Resume
                     </Link>
                   ) : null}
                 </div>

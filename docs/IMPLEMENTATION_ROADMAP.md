@@ -28,7 +28,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ✅   |
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ✅   |
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ✅   |
-|  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   ⬜   |
+|  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   🟡   |
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ⬜   |
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ⬜   |
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ⬜   |
@@ -317,13 +317,27 @@ the app.
 
 ## Phase 4 — DELF/DALF engine
 
-### Day 12 — Exam content architecture & Exam Center
+### Day 12 — Exam content architecture & Exam Center 🟡
 
-- Re-verify official FEI structures & grids (see "External blockers").
-- Versioned exam definitions (`src/exams/definitions/*.json`) validated by Zod:
-  stages, timings, preparation, examiner script policy, rubric.
-- Original practice scenarios (no copyrighted commercial material).
-- Exam Center UI: level cards, format explainer, history.
+- 🟡 Re-verify official FEI structures & grids: **still blocked** (`france-education-
+international.fr` unreachable on 2026-11-29). Every definition and criterion is marked
+  `unverified`; the schema refuses a "verified" exam with unverified criteria, and the UI
+  shows a warning on every format page. This is the only open item of the segment.
+- ✅ Versioned definitions (`src/exams/definitions/*.json`, v2026.11.1) validated by Zod
+  at load (`src/exams/schema.ts`): stages with official names, timings, candidate brief,
+  examiner policy (neutral prompts, role play, challenges), preparation, rubric with
+  per-criterion performance levels and points, eliminatory mark. Integrity rules: unique
+  keys, preparation/criteria reference real stages, points increase, criteria add up to
+  the maximum. C2 is scored by **levels only** (points unknown — none invented).
+- ✅ 12 original practice scenarios (A1×2, A2×2, B1×3, B2×2, C1×2, C2×1): questions,
+  keyword cards, role plays, trigger documents, dossiers, a C2 audio script — every
+  document labelled "Original practice text written for DELF AI Examiner".
+- ✅ Exam Center `/exams` (level cards, "Your target", history with empty/error states)
+  and `/exams/[code]` (stages, preparation, examiner behaviour, scoring table, verification
+  notice); "Exams" in the nav and on the dashboard. Starting a simulation opens on Day 13.
+- Verified: **423 unit tests** (+21), **64 Playwright E2E** incl. axe on both exam pages —
+  which caught two real issues, fixed: link names losing a space at an `sr-only`
+  boundary ("formatof"), and a non-focusable scrollable table on phones.
 
 ### Day 13 — Exam runner (DELF B1 end-to-end)
 
@@ -394,6 +408,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                  |
 |  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                    |
 |  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                      |
 |   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                              |

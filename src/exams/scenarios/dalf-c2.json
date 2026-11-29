@@ -1,0 +1,18 @@
+{
+  "code": "dalf_c2",
+  "scenarios": [
+    {
+      "key": "c2-lire-ecrans",
+      "title": "Reading in the age of screens",
+      "theme": "La lecture",
+      "stages": {
+        "compte_rendu": {
+          "type": "audio_document",
+          "titleFr": "Lire à l’ère des écrans",
+          "scriptFr": "Bonjour à toutes et à tous. Dans notre émission de ce matin, nous nous intéressons à une question qui inquiète autant les parents que les enseignants : lit-on encore vraiment ? Les chiffres semblent d’abord rassurants. Jamais nous n’avons lu autant de mots dans une journée : messages, articles, publications, notifications. Mais une chercheuse en sciences cognitives que nous avons interrogée nuance fortement ce constat. Selon elle, nous lisons davantage, mais nous lisons autrement. Sur écran, l’œil survole la page, cherche des mots-clés, saute des paragraphes. Cette lecture rapide est efficace pour trouver une information ; elle l’est beaucoup moins pour suivre un raisonnement long ou pour entrer dans l’intériorité d’un personnage. Elle ajoute que la lecture profonde n’est pas un don naturel : c’est une compétence qui s’entraîne, comme un muscle, et qui s’affaiblit lorsqu’on ne la pratique plus. Un libraire, lui, se montre plus optimiste. Il observe que les jeunes adultes reviennent vers le livre papier, précisément parce qu’il leur offre un moment sans interruption. Pour lui, l’enjeu n’est pas d’opposer l’écran et le papier, mais d’apprendre à choisir le bon support selon ce que l’on cherche. Enfin, une enseignante raconte qu’elle consacre désormais dix minutes de chaque cours à une lecture silencieuse, téléphones rangés. Les débuts ont été difficiles ; aujourd’hui, dit-elle, ce sont souvent les élèves eux-mêmes qui réclament ce moment de calme. Reste une question que nos invités ont laissée ouverte : est-ce à l’école, aux familles ou à chacun de nous de protéger le temps de la lecture ?",
+          "taskFr": "Vous ferez le compte rendu du document sonore, puis vous développerez une réflexion personnelle sur la question qu’il soulève. Vous débattrez ensuite de votre position avec le jury."
+        }
+      }
+    }
+  ]
+}

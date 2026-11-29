@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 11 complete** (vertical slice + premium classroom + animated 3D teacher with lip-sync, Simli realistic avatar when configured). Next: Day 12 — DELF/DALF exam content and Exam Center. Live voice and reports need `OPENAI_API_KEY` and `SUPABASE_SECRET_KEY`; Simli needs `AVATAR_PROVIDER=simli`, `SIMLI_API_KEY`, `SIMLI_FACE_ID`.
+> Status: **Day 12 done (🟡: official FEI grids still to be re-verified)** — vertical slice, premium classroom, 3D teacher, Exam Center with versioned DELF/DALF definitions and original scenarios. Next: Day 13 — timed DELF B1 exam runner. Live voice and reports need `OPENAI_API_KEY` and `SUPABASE_SECRET_KEY`.
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 

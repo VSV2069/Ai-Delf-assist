@@ -1,0 +1,256 @@
+{
+  "code": "delf_a1",
+  "family": "DELF",
+  "level": "A1",
+  "version": "2026.11.1",
+  "name": "DELF A1",
+  "officialTestName": "Production orale",
+  "speakingTime": {
+    "min": 5,
+    "max": 7
+  },
+  "preparation": {
+    "minutes": 10,
+    "forStages": ["echange_informations", "dialogue_simule"],
+    "beforePreparationEn": null,
+    "notesAllowed": true
+  },
+  "stages": [
+    {
+      "key": "entretien_dirige",
+      "title": "Guided interview",
+      "officialName": "Entretien dirigé",
+      "kind": "guided_interview",
+      "duration": {
+        "min": 1,
+        "max": 1.5
+      },
+      "candidateBriefEn": "The examiner asks simple questions about you: your name, where you live, your family, your hobbies. Answer in short, complete sentences.",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": true,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    },
+    {
+      "key": "echange_informations",
+      "title": "Exchanging information",
+      "officialName": "Échange d'informations",
+      "kind": "information_exchange",
+      "duration": {
+        "min": 2,
+        "max": 2
+      },
+      "candidateBriefEn": "You pick cards with keywords and ask the examiner questions about them (for example « Sport ? » → « Vous faites du sport ? »).",
+      "examiner": {
+        "role": "examiner",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    },
+    {
+      "key": "dialogue_simule",
+      "title": "Simulated dialogue",
+      "officialName": "Dialogue simulé (ou jeu de rôle)",
+      "kind": "simulated_dialogue",
+      "duration": {
+        "min": 2,
+        "max": 2
+      },
+      "candidateBriefEn": "A short everyday role-play: you buy something, ask for a price, order or book. The examiner plays the shop assistant or other person.",
+      "examiner": {
+        "role": "role_play",
+        "speaksFirst": false,
+        "neutralPrompts": [
+          "Prenez votre temps.",
+          "Pouvez-vous développer ?",
+          "Pouvez-vous donner un exemple ?",
+          "Continuez, je vous écoute."
+        ],
+        "challengesCandidate": false
+      },
+      "usesScenario": true
+    }
+  ],
+  "rubric": {
+    "version": "2026.11.1",
+    "maxScore": 25,
+    "scoring": "points",
+    "eliminatoryMark": 5,
+    "criteria": [
+      {
+        "key": "tache_entretien",
+        "label": "Task 1 — guided interview",
+        "officialLabel": "Entretien dirigé",
+        "stageKey": "entretien_dirige",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 2.5
+          },
+          {
+            "label": "A1+",
+            "points": 4
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_echange",
+        "label": "Task 2 — exchanging information",
+        "officialLabel": "Échange d'informations",
+        "stageKey": "echange_informations",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 2.5
+          },
+          {
+            "label": "A1+",
+            "points": 4
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "tache_dialogue",
+        "label": "Task 3 — simulated dialogue",
+        "officialLabel": "Dialogue simulé",
+        "stageKey": "dialogue_simule",
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 2.5
+          },
+          {
+            "label": "A1+",
+            "points": 4
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "lexique",
+        "label": "Vocabulary",
+        "officialLabel": "Lexique (étendue et maîtrise)",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 3
+          },
+          {
+            "label": "A1+",
+            "points": 5
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "morphosyntaxe",
+        "label": "Grammar",
+        "officialLabel": "Morphosyntaxe",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 2.5
+          },
+          {
+            "label": "A1+",
+            "points": 4
+          }
+        ],
+        "verification": "unverified"
+      },
+      {
+        "key": "phonologie",
+        "label": "Pronunciation",
+        "officialLabel": "Maîtrise du système phonologique",
+        "stageKey": null,
+        "levels": [
+          {
+            "label": "Non répondu / insuffisant",
+            "points": 0
+          },
+          {
+            "label": "En dessous du niveau ciblé",
+            "points": 1
+          },
+          {
+            "label": "A1",
+            "points": 2.5
+          },
+          {
+            "label": "A1+",
+            "points": 4
+          }
+        ],
+        "verification": "unverified"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unverified",
+    "checkedOn": "2026-11-28",
+    "sources": [
+      "France Éducation international — DELF/DALF exam descriptions (search-indexed excerpts, 2026-11-28; site unreachable from the build environment)",
+      "DELF DALF Suisse — copies of the examiner grids in use since September 2022 (secondary source)"
+    ],
+    "notes": "Task timings and the 6-criterion grid come from secondary copies of the post-2022 grid. Pronunciation points at A1 are UNVERIFIED."
+  }
+}

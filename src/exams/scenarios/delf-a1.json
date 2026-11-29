@@ -1,0 +1,89 @@
+{
+  "code": "delf_a1",
+  "scenarios": [
+    {
+      "key": "a1-loisirs-boulangerie",
+      "title": "Hobbies and the bakery",
+      "theme": "Loisirs et achats",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Comment vous appelez-vous ?",
+            "Où habitez-vous ?",
+            "Qu’est-ce que vous faites dans la vie ?",
+            "Vous avez des frères et sœurs ?",
+            "Qu’est-ce que vous aimez faire le week-end ?",
+            "Quel est votre plat préféré ?"
+          ]
+        },
+        "echange_informations": {
+          "type": "keyword_cards",
+          "cardsFr": [
+            "Sport ?",
+            "Week-end ?",
+            "Musique ?",
+            "Cinéma ?",
+            "Animaux ?",
+            "Cuisine ?",
+            "Lecture ?",
+            "Vacances ?"
+          ]
+        },
+        "dialogue_simule": {
+          "type": "role_play",
+          "situationFr": "Vous êtes dans une boulangerie. Vous voulez acheter du pain et des gâteaux pour un petit-déjeuner avec trois amis. Vous demandez les prix et vous payez.",
+          "situationEn": "You are in a bakery. You want to buy bread and pastries for breakfast with three friends. You ask for prices and pay.",
+          "examinerRoleEn": "The baker, friendly and patient.",
+          "candidateGoalsEn": [
+            "Greet the baker and say what you want",
+            "Ask how much things cost",
+            "Pay and say goodbye politely"
+          ]
+        }
+      }
+    },
+    {
+      "key": "a1-vacances-tourisme",
+      "title": "Holidays and the tourist office",
+      "theme": "Vacances",
+      "stages": {
+        "entretien_dirige": {
+          "type": "questions",
+          "questionsFr": [
+            "Comment vous appelez-vous ?",
+            "Où habitez-vous ?",
+            "Qu’est-ce que vous faites dans la vie ?",
+            "Vous avez des frères et sœurs ?",
+            "Qu’est-ce que vous aimez faire le week-end ?",
+            "Quel est votre plat préféré ?"
+          ]
+        },
+        "echange_informations": {
+          "type": "keyword_cards",
+          "cardsFr": [
+            "Voyage ?",
+            "Pays ?",
+            "Transport ?",
+            "Hôtel ?",
+            "Plage ?",
+            "Saison ?",
+            "Photos ?",
+            "Souvenirs ?"
+          ]
+        },
+        "dialogue_simule": {
+          "type": "role_play",
+          "situationFr": "Vous êtes à l’office de tourisme d’une petite ville. Vous demandez un plan, les horaires du musée et le prix d’un ticket de bus.",
+          "situationEn": "You are at the tourist office of a small town. You ask for a map, the museum opening hours and the price of a bus ticket.",
+          "examinerRoleEn": "The tourist office employee.",
+          "candidateGoalsEn": [
+            "Ask for a map",
+            "Ask when the museum is open",
+            "Ask the price of a bus ticket and thank the employee"
+          ]
+        }
+      }
+    }
+  ]
+}
