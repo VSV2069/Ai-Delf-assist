@@ -42,6 +42,7 @@ export function createFakeSupabase() {
       eq: (column: string, value: unknown) => (call.filters.push(["eq", column, value]), builder),
       gte: (column: string, value: unknown) => (call.filters.push(["gte", column, value]), builder),
       in: (column: string, value: unknown) => (call.filters.push(["in", column, value]), builder),
+      is: (column: string, value: unknown) => (call.filters.push(["is", column, value]), builder),
       not: (column: string, op: string, value: unknown) => (
         call.filters.push([`not.${op}`, column, value]),
         builder

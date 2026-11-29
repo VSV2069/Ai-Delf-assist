@@ -13,6 +13,10 @@ export const RATE_LIMITS = {
   evaluation: { bucket: "evaluation", limit: 20, windowSeconds: 3600 },
   // Text-to-speech of the C2 audio document: one per attempt, plus retries.
   examAudio: { bucket: "exam:audio", limit: 6, windowSeconds: 3600 },
+  // Learning Center recordings (listening, pronunciation model voice), fetched once per page.
+  learnAudio: { bucket: "learn:audio", limit: 30, windowSeconds: 3600 },
+  // Writing feedback (one Responses call per submission).
+  writingFeedback: { bucket: "learn:writing", limit: 20, windowSeconds: 3600 },
   // One per finished learner turn; a long lesson stays well below it.
   turnAnalysis: { bucket: "analysis:turn", limit: 240, windowSeconds: 3600 },
   // Batched every few seconds while live; generous for long lessons, bounded for abuse.

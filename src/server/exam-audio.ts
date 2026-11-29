@@ -1,46 +1,17 @@
 import "server-only";
 
-import OpenAI from "openai";
-
 import { getExam, getScenarios, isExamCode } from "@/exams";
 import { requireOpenAI, TTS_DEFAULTS } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
 import { ApiError } from "./http";
+import { sdkSynthesizer, type ExamAudio, type SpeechSynthesizer } from "./tts";
 import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
 import { getOwnSession, toSessionDto } from "./sessions";
 
-export interface ExamAudio {
-  audio: ArrayBuffer;
-  contentType: string;
-}
-
-export type SpeechSynthesizer = (request: {
-  model: string;
-  voice: string;
-  input: string;
-  instructions: string;
-}) => Promise<ExamAudio>;
-
-/** `audio.speech.create` (verified in the SDK: input ≤ 4096 chars, mp3 by default). */
-function sdkSynthesizer(apiKey: string, baseURL?: string): SpeechSynthesizer {
-  const client = new OpenAI({ apiKey, baseURL, maxRetries: 1, timeout: 90_000 });
-  return async ({ model, voice, input, instructions }) => {
-    const response = await client.audio.speech.create({
-      model,
-      voice,
-      input,
-      instructions,
-      response_format: "mp3",
-    });
-    return {
-      audio: await response.arrayBuffer(),
-      contentType: response.headers.get("content-type") ?? "audio/mpeg",
-    };
-  };
-}
+export type { ExamAudio, SpeechSynthesizer } from "./tts";
 
 const READING_STYLE =
   "Lis ce texte en français comme un animateur de radio publique : débit naturel, diction claire, ton posé et neutre.";

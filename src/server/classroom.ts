@@ -103,7 +103,7 @@ function expressionsOf(content: unknown): Expression[] {
   if (!content) return [];
   const parsed = materialContentSchema.safeParse(content);
   if (!parsed.success) return [];
-  return parsed.data.type === "speaking_topic"
-    ? parsed.data.usefulExpressions.slice(0, 8)
-    : parsed.data.examples.slice(0, 6);
+  if (parsed.data.type === "speaking_topic") return parsed.data.usefulExpressions.slice(0, 8);
+  if (parsed.data.type === "grammar_lesson") return parsed.data.examples.slice(0, 6);
+  return [];
 }

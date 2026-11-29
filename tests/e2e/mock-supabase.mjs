@@ -14,7 +14,12 @@ import { createServer } from "node:http";
 
 // Run with tsx (see playwright.config.ts) so the catalogue uses the real seed content.
 import { GRAMMAR_LESSONS } from "../../src/content/grammar-lessons.ts";
+import { LISTENING } from "../../src/content/listening.ts";
+import { PRONUNCIATION } from "../../src/content/pronunciation.ts";
+import { READING } from "../../src/content/reading.ts";
 import { SPEAKING_TOPICS } from "../../src/content/speaking-topics.ts";
+import { VOCABULARY } from "../../src/content/vocabulary.ts";
+import { WRITING } from "../../src/content/writing.ts";
 
 const SEED_CONTENT = new Map(
   [...SPEAKING_TOPICS, ...GRAMMAR_LESSONS].map((material) => [material.slug, material.content]),
@@ -47,6 +52,8 @@ let feedbackOutput = null;
 let examOutput = null;
 /** Live-notes stand-in: answer for "turn_analysis" requests, and the requests received. */
 let turnOutput = null;
+/** Writing-feedback stand-in answer ("writing_feedback" requests). */
+let writingOutput = null;
 let turnRequests = [];
 /** Text-to-speech requests received (the C2 audio document). */
 let speechRequests = [];
@@ -93,6 +100,7 @@ function applyFilters(rows, searchParams) {
         return values.includes(String(row[column]));
       }
       if (expression === "not.is.null") return row[column] !== null && row[column] !== undefined;
+      if (expression === "is.null") return row[column] === null || row[column] === undefined;
       return true;
     }),
   );
@@ -154,7 +162,32 @@ const CATALOGUE = [
     estimated_minutes: 15,
     content: SEED_CONTENT.get("b1-imparfait-ou-passe-compose"),
   },
+  // Day 19 Learning Center: every self-study material from the real content.
+  ...[...LISTENING, ...READING, ...WRITING, ...PRONUNCIATION].map((material, index) => ({
+    id: `00000000-0000-4000-8000-${String(900 + index).padStart(12, "0")}`,
+    slug: material.slug,
+    kind: material.content.type,
+    level: material.level,
+    title: material.title,
+    summary: material.summary,
+    estimated_minutes: material.estimatedMinutes,
+    content: material.content,
+  })),
 ];
+
+/** The shared vocabulary catalogue (created_by null), with stable ids. */
+const VOCABULARY_ITEMS = VOCABULARY.map((item, index) => ({
+  id: `00000000-0000-4000-9000-${String(index + 1).padStart(12, "0")}`,
+  lemma: item.lemma,
+  part_of_speech: item.partOfSpeech,
+  gender: item.gender ?? null,
+  level: item.level,
+  translation_en: item.translationEn,
+  example_fr: item.exampleFr,
+  example_en: item.exampleEn,
+  tags: item.tags ?? [],
+  created_by: null,
+}));
 
 function defaultPreferences(userId) {
   return {
@@ -192,6 +225,7 @@ function stateFor(user) {
       grammarErrors: [],
       examAttempts: [],
       examEvaluations: [],
+      vocabularyProgress: [],
       analytics: [],
     });
   }
@@ -357,6 +391,11 @@ const server = createServer(async (req, res) => {
         speechRequests = [];
         turnOutput = null;
         turnRequests = [];
+        writingOutput = null;
+        return send(res, 200, { ok: true });
+
+      case "POST /__writing-output":
+        writingOutput = await readJson(req);
         return send(res, 200, { ok: true });
 
       case "POST /__turn-output":
@@ -408,9 +447,11 @@ const server = createServer(async (req, res) => {
         const output =
           format === "turn_analysis"
             ? (turnOutput ?? { issues: [] })
-            : format === "exam_evaluation"
-              ? examOutput
-              : feedbackOutput;
+            : format === "writing_feedback"
+              ? writingOutput
+              : format === "exam_evaluation"
+                ? examOutput
+                : feedbackOutput;
         if (!output) return send(res, 500, { error: { message: "no feedback configured" } });
         return send(res, 200, {
           id: `resp_${randomBytes(6).toString("hex")}`,
@@ -498,6 +539,28 @@ const server = createServer(async (req, res) => {
           created_at: now,
           ...input,
         });
+        res.writeHead(201);
+        return res.end();
+      }
+
+      case "POST /rest/v1/vocabulary_progress": {
+        // Learner-written under RLS; upsert on (user_id, item_id).
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const row = [await readJson(req)].flat()[0];
+        if (row.user_id !== user.id) return send(res, 403, { code: "42501", message: "rls" });
+        if (!VOCABULARY_ITEMS.some((item) => item.id === row.item_id)) {
+          return send(res, 409, { code: "23503", message: "fk" });
+        }
+        const state = stateFor(user);
+        const existing = state.vocabularyProgress.find((item) => item.item_id === row.item_id);
+        if (existing) Object.assign(existing, row);
+        else
+          state.vocabularyProgress.push({
+            id: randomUUID(),
+            created_at: new Date().toISOString(),
+            ...row,
+          });
         res.writeHead(201);
         return res.end();
       }
@@ -1038,6 +1101,10 @@ const server = createServer(async (req, res) => {
                 CATALOGUE.filter((m) => publishedState.get(m.id) ?? true),
                 url.searchParams,
               );
+            if (table === "vocabulary_items")
+              rows = applyFilters(VOCABULARY_ITEMS, url.searchParams);
+            if (state && table === "vocabulary_progress")
+              rows = applyFilters(state.vocabularyProgress, url.searchParams);
             if (state && table === "learning_sessions") {
               rows = applyFilters(state.sessions, url.searchParams);
             }

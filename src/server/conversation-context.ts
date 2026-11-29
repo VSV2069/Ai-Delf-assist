@@ -76,10 +76,14 @@ export async function buildConversationContext(
   } else if (materialResult.data) {
     const content = materialContentSchema.safeParse(materialResult.data.content);
     if (!content.success) throw new ApiError("NOT_FOUND", "This lesson is not available.");
-    activity =
-      content.data.type === "speaking_topic"
-        ? topicActivity(materialResult.data.title, content.data)
-        : grammarFocusActivity(materialResult.data.title, content.data);
+    if (content.data.type === "speaking_topic") {
+      activity = topicActivity(materialResult.data.title, content.data);
+    } else if (content.data.type === "grammar_lesson") {
+      activity = grammarFocusActivity(materialResult.data.title, content.data);
+    } else {
+      // Listening, reading, writing and pronunciation are self-study, not classroom lessons.
+      throw new ApiError("NOT_FOUND", "This lesson is not available.");
+    }
   } else if (session.materialId) {
     throw new ApiError("NOT_FOUND", "This lesson is not available.");
   } else if (session.focusRuleKey && isLanguageRuleKey(session.focusRuleKey)) {

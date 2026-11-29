@@ -422,6 +422,19 @@ max_output_tokens: 6000, store: false })` → `output_parsed`. Verified in the S
 
 ---
 
+## 5.4 Learning Center AI (Day 19)
+
+- **Recordings:** `POST /api/learn/audio` reads a published listening script or a
+  pronunciation set (`pronunciationScript()`: pairs, then sentences) with the same verified
+  `audio.speech.create` call as §4.2 (`src/server/tts.ts`), style instructions per kind,
+  rate limit `learnAudio` 30/h. Labelled "AI voice · original practice script".
+- **Writing feedback** (`src/ai/evaluation/writing-feedback.ts`, `WRITING_FEEDBACK_VERSION`):
+  `responses.parse` with `zodTextFormat(writingModelSchema, "writing_feedback")`,
+  `store: false`. Validation: only the task's criteria (by index); met/partly need a quote
+  from the text, "not met" may be an absence; corrections must be the learner's exact words
+  (typed text, so spelling is in scope), confidence ≥ 0.6, ≤ 8; word count and length note
+  computed locally. Fewer than 15 words → no model call. Not stored; no grade.
+
 ## 5.5 Camera observations (Day 18)
 
 - **Library (verified in `@mediapipe/tasks-vision@1.2.3` `vision.d.ts`):**

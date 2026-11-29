@@ -101,6 +101,13 @@ as a spoken turn. `/__seed-progress` stores SYNTHETIC finished sessions with ana
 reports. Specs: `pronunciation.spec.ts`, `progress.spec.ts`. The stand-in applies
 PostgREST `order` and `limit` (needed by `.limit(1).maybeSingle()` queries).
 
+### Learning Center
+
+The stand-in serves every catalogue material from `src/content/*` and the vocabulary
+catalogue, stores `vocabulary_progress` upserts, answers `writing_feedback` requests with
+`/__writing-output`, and reuses the TTS stand-in for listening/pronunciation audio.
+`tests/e2e/learn.spec.ts` covers one flow per area with axe.
+
 ### Camera observations
 
 `tests/e2e/vision.spec.ts` runs the real Face Landmarker in a worker on Chromium's fake

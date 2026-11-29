@@ -1048,7 +1048,8 @@ export type Database = {
         | "listening"
         | "reading"
         | "writing"
-        | "exam_scenario";
+        | "exam_scenario"
+        | "pronunciation";
       message_role: "student" | "teacher" | "system";
       session_kind: "lesson" | "practice" | "exam" | "placement";
       session_status: "created" | "active" | "completed" | "abandoned" | "failed";
@@ -1119,6 +1120,7 @@ export const Constants = {
         "reading",
         "writing",
         "exam_scenario",
+        "pronunciation",
       ],
       message_role: ["student", "teacher", "system"],
       session_kind: ["lesson", "practice", "exam", "placement"],

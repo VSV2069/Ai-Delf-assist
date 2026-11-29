@@ -179,6 +179,14 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   audio only to the browser, only before the examiner connects, labelled as an AI voice;
   never ship real exam recordings.
 
+## Learning Center rules
+
+- Content lives in `src/content/*`, validated by `src/domain/materials.ts`; reseed with
+  `npm run db:seed:generate`. Texts and recordings are original practice material.
+- Self-study answers are checked on the device; writing feedback is validated
+  (`validateWriting`) and never stored; TTS only on request (`/api/learn/audio`).
+- Pronunciation recordings stay in memory on the device and release the microphone.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

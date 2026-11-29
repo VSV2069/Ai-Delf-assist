@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { CefrLevel } from "@/domain/cefr";
 import type { SupportLanguage } from "@/domain/learning";
+import { PRONUNCIATION_FOCUS, type PronunciationFocus } from "@/domain/pronunciation";
 
 import { clip, isLearnerQuote, learnerTexts, type QuotableTurn } from "../evaluation/quotes";
 
@@ -19,28 +20,11 @@ export const MAX_OBSERVATIONS = 3;
 /** Fewer learner turns than this give the model too little to listen to. */
 export const MIN_TURNS_FOR_PRONUNCIATION = 2;
 
-export const PRONUNCIATION_FOCUS = [
-  "nasal_vowels",
-  "u_ou",
-  "r",
-  "e_sounds",
-  "liaison",
-  "silent_letters",
-  "rhythm_intonation",
-  "other",
-] as const;
-export type PronunciationFocus = (typeof PRONUNCIATION_FOCUS)[number];
-
-export const PRONUNCIATION_FOCUS_LABELS: Record<PronunciationFocus, string> = {
-  nasal_vowels: "Nasal vowels (an, on, in)",
-  u_ou: "u / ou",
-  r: "The French r",
-  e_sounds: "é, è and e",
-  liaison: "Liaison",
-  silent_letters: "Silent letters",
-  rhythm_intonation: "Rhythm and intonation",
-  other: "Other",
-};
+export {
+  PRONUNCIATION_FOCUS,
+  PRONUNCIATION_FOCUS_LABELS,
+  type PronunciationFocus,
+} from "@/domain/pronunciation";
 
 export function pronunciationInstructions(
   level: CefrLevel,

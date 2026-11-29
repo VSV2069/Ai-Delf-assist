@@ -35,7 +35,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ✅   |
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ✅   |
 |  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ✅   |
-|  19 | Learning Center modules                           | 6 · Learn & launch |   ⬜   |
+|  19 | Learning Center modules                           | 6 · Learn & launch |   ✅   |
 |  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   ⬜   |
 
 ---
@@ -505,10 +505,33 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
 
 ## Phase 6 — Learning Center & launch
 
-### Day 19 — Learning Center
+### Day 19 — Learning Center ✅
 
-- Speaking topics, grammar lessons + exercises, vocabulary flashcards (spaced repetition),
-  small genuine listening/reading sets, writing exercises with AI feedback.
+- `/learn` hub (nav "Learn") with seven areas and the learner's level; `/learn/[area]` lists
+  by level; `/learn/[area]/[slug]` per kind. All content is original, Zod-validated
+  (`src/domain/materials.ts`) and seeded from `src/content/*` (new `pronunciation`
+  material kind, migration `20261129100100`).
+- **Speaking** (18 topics) → starts a lesson. **Grammar** (6 lessons): rule, examples,
+  common mistakes, exercises checked on the device (`src/domain/answers.ts`: forgives
+  typography, not accents), guided practice in conversation.
+- **Vocabulary**: flashcards with SM-2 spaced repetition (`src/domain/srs.ts`), due cards
+  first then up to 8 new words at the learner's level; each grade upserts the learner's
+  own `vocabulary_progress` (RLS); "Again" returns within the session.
+- **Listening** (3) and **Pronunciation** (3): model audio by server TTS of the original
+  script, on request (`POST /api/learn/audio`, rate-limited, labelled AI voice); listening
+  questions, then the transcript; pronunciation minimal pairs + **local recording**
+  (MediaRecorder, in memory only, microphone released at stop).
+- **Reading** (3): original texts, questions, glossary. **Writing** (3): editor with live
+  word count and AI feedback (`src/ai/evaluation/writing-feedback.ts`): criteria of the
+  task only, quotes and corrections must be the learner's words, word count measured
+  locally, no grade, nothing stored (`POST /api/learn/writing`, rate-limited).
+- Fixed during the day: the area and material pages awaited `params` outside `<Suspense>`
+  (Cache Components prerender error); now read inside the suspended component.
+- Verified: **539 unit tests** (+17), **151 pgTAP**, **108 Playwright E2E** (+10; 2 skipped by design) incl. one Learning
+  Center flow per area on desktop and phone (grammar, reading 4/4, listening with TTS
+  stand-in and transcript reveal, flashcards stored with SM-2 intervals, writing feedback
+  validation, pronunciation recording never uploaded and microphone released, axe).
+- **Not verified here:** live TTS and writing feedback (key + network).
 
 ### Day 20 — QA, security audit & launch readiness
 
@@ -535,6 +558,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  19 | 2026-11-29 | Learning Center: seven areas with original content, SM-2 flashcards, TTS listening/pronunciation, local recording, validated writing feedback. Live provider runs pending a key.                                                                            |
 |  18 | 2026-11-29 | On-device camera observations with MediaPipe, consent-only, aggregate shares only. Found MediaPipe's own telemetry and blocked it in the worker.                                                                                                            |
 |  17 | 2026-11-29 | Progress charts from stored data and on-request pronunciation impressions from the realtime model (labelled, not stored, no score). Live judging quality pending a key.                                                                                     |
 |  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                  |

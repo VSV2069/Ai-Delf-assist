@@ -6,8 +6,22 @@ import {
 } from "@/domain/materials";
 
 import { GRAMMAR_LESSONS } from "./grammar-lessons";
+import { LISTENING } from "./listening";
+import { PRONUNCIATION } from "./pronunciation";
+import { READING } from "./reading";
 import { SPEAKING_TOPICS } from "./speaking-topics";
 import { VOCABULARY } from "./vocabulary";
+import { WRITING } from "./writing";
+
+/** Every catalogue material, in seed order. */
+export const ALL_MATERIALS: readonly LearningMaterialSeed[] = [
+  ...SPEAKING_TOPICS,
+  ...GRAMMAR_LESSONS,
+  ...LISTENING,
+  ...READING,
+  ...WRITING,
+  ...PRONUNCIATION,
+];
 
 /** Single-quoted SQL literal with quotes escaped (standard_conforming_strings). */
 export function sqlLiteral(value: string): string {
@@ -25,7 +39,7 @@ function sqlNullable(value: string | undefined): string {
 }
 
 export function parseSeedContent(
-  materials: readonly LearningMaterialSeed[] = [...SPEAKING_TOPICS, ...GRAMMAR_LESSONS],
+  materials: readonly LearningMaterialSeed[] = ALL_MATERIALS,
   vocabulary: readonly VocabularySeed[] = VOCABULARY,
 ) {
   return {

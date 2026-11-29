@@ -101,6 +101,11 @@ Partial unique index: one active goal per user (`where is_active`).
 `content jsonb` (validated by Zod per kind), `tags text[]`, `estimated_minutes smallint`,
 `is_published boolean`, `version integer`, timestamps.
 RLS: `select` for `authenticated` where `is_published`; writes via migrations/seed only.
+Kinds in use (Day 19): `speaking_topic`, `grammar_lesson`, `listening`, `reading`, `writing`,
+`pronunciation` (added by migration `20261129100100`); content schemas in
+`src/domain/materials.ts`, seed from `src/content/*` (`npm run db:seed:generate`).
+`vocabulary_progress` is written by the flashcards (SM-2: `ease_factor`, `interval_days`,
+`repetitions`, `due_at`, `status` new → learning → review → mastered at ≥ 21 days).
 
 ### `learning_sessions`
 

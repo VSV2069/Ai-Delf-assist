@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   ClipboardCheck,
   LayoutDashboard,
   LineChart,
@@ -19,6 +20,7 @@ export interface AppNavItem {
  */
 export const APP_NAV: AppNavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Learn", href: "/learn", icon: BookOpen },
   { label: "Exams", href: "/exams", icon: ClipboardCheck },
   { label: "Mistakes", href: "/mistakes", icon: Repeat2 },
   { label: "Progress", href: "/progress", icon: LineChart },

@@ -72,15 +72,17 @@ export default function PrivacyPage() {
         </p>
         <p>
           During a lesson, each sentence you finish is sent once as text to OpenAI for the live
-          notes in the assistant panel (not stored). If you ask “How is my pronunciation?”, the
-          voice model gives its impression of what it heard; it is shown once and not stored. After
-          a lesson or an exam simulation, our server sends the text transcript to OpenAI once to
-          write your feedback report (for simulations, a rating against each criterion of the grid),
-          asking OpenAI not to keep the request. If transcript storage is off, your browser sends
-          the transcript for this single purpose and it is not saved; the report then contains no
-          quotes of what you said. Detected mistakes (the short phrase and its correction) are saved
-          so your progress can be tracked, and you can delete them with your learning data at any
-          time. Reports and exam ratings are practice feedback, never an official result.
+          notes in the assistant panel (not stored). In the Learning Center, a writing exercise you
+          submit is sent once to OpenAI for feedback and is not saved, and recordings you make of
+          yourself stay in your browser. If you ask “How is my pronunciation?”, the voice model
+          gives its impression of what it heard; it is shown once and not stored. After a lesson or
+          an exam simulation, our server sends the text transcript to OpenAI once to write your
+          feedback report (for simulations, a rating against each criterion of the grid), asking
+          OpenAI not to keep the request. If transcript storage is off, your browser sends the
+          transcript for this single purpose and it is not saved; the report then contains no quotes
+          of what you said. Detected mistakes (the short phrase and its correction) are saved so
+          your progress can be tracked, and you can delete them with your learning data at any time.
+          Reports and exam ratings are practice feedback, never an official result.
         </p>
       </section>
 
