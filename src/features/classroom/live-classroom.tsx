@@ -1,0 +1,190 @@
+"use client";
+
+import { MessageSquareText, Sparkles, VideoOff } from "lucide-react";
+import { useRef, useState } from "react";
+
+import type { Expression } from "@/ai/analysis/expressions";
+import { MIN_SPEECH_SPEED } from "@/ai/conversation/controls";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CAMERA_ERROR_MESSAGES } from "@/lib/media/camera";
+import type { ClassroomSnapshot } from "@/lib/realtime/session-controller";
+import type { TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
+
+import { AssistantPanel } from "./assistant-panel";
+import { ControlBar } from "./control-bar";
+import { TeacherStage } from "./teacher-stage";
+import { TranscriptPanel } from "./transcript-panel";
+import { useCamera } from "./use-camera";
+import { useClassroomShortcuts, type Shortcut } from "./use-classroom-shortcuts";
+
+export type TeacherControl = "repeat_question" | "slow_down" | "explain";
+type PanelTab = "transcript" | "assistant";
+
+const SWIPE_DISTANCE = 60;
+
+export interface LiveClassroomProps {
+  snapshot: ClassroomSnapshot;
+  teacherName: string;
+  syncLabel: string;
+  syncStatus: TranscriptSyncStatus;
+  warning: string | null;
+  expressions: readonly Expression[];
+  subtitlesDefault: boolean;
+  canExplain: boolean;
+  onToggleMute: () => void;
+  onInterrupt: () => void;
+  onControl: (control: TeacherControl) => void;
+  onEnd: () => void;
+}
+
+/**
+ * Live classroom: teacher stage (left), transcript + learning assistant
+ * (right, swipeable tabs on phones), control bar (bottom). The camera is a
+ * local self-view only and can be switched off at any time; voice continues.
+ */
+export function LiveClassroom(props: LiveClassroomProps) {
+  const { snapshot } = props;
+  const camera = useCamera();
+  const [tab, setTab] = useState<PanelTab>("transcript");
+  const [subtitles, setSubtitles] = useState(props.subtitlesDefault);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const teacherSpeaking = snapshot.transcript.teacherSpeaking;
+  const slowerDisabled = (snapshot.speechSpeed ?? 1) <= MIN_SPEECH_SPEED;
+
+  const shortcuts: Shortcut[] = [
+    {
+      key: "m",
+      label: snapshot.muted ? "Unmute microphone" : "Mute microphone",
+      run: props.onToggleMute,
+    },
+    { key: "c", label: "Camera on / off", run: camera.toggle },
+    {
+      key: "r",
+      label: "Ask to repeat the question",
+      run: () => props.onControl("repeat_question"),
+    },
+    {
+      key: "s",
+      label: "Ask to speak more slowly",
+      run: () => !slowerDisabled && props.onControl("slow_down"),
+    },
+    ...(props.canExplain
+      ? [{ key: "e", label: "Ask for an explanation", run: () => props.onControl("explain") }]
+      : []),
+    { key: "i", label: "Interrupt the teacher", run: () => teacherSpeaking && props.onInterrupt() },
+    { key: "t", label: "Subtitles on / off", run: () => setSubtitles((value) => !value) },
+    { key: "?", label: "Show these shortcuts", run: () => setHelpOpen(true) },
+  ];
+  useClassroomShortcuts(shortcuts, !helpOpen);
+
+  const onPointerDown = (event: React.PointerEvent) => {
+    if (event.pointerType !== "touch") return;
+    swipeStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const onPointerUp = (event: React.PointerEvent) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dy) > Math.abs(dx)) return;
+    setTab(dx < 0 ? "assistant" : "transcript");
+  };
+
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <TeacherStage
+            snapshot={snapshot}
+            teacherName={props.teacherName}
+            showSubtitles={subtitles}
+            cameraStream={camera.state.status === "on" ? camera.state.stream : null}
+            warning={props.warning}
+          />
+          {camera.state.status === "error" ? (
+            <Alert variant="warning">
+              <VideoOff aria-hidden />
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{CAMERA_ERROR_MESSAGES[camera.state.code]}</span>
+                <Button size="sm" variant="ghost" onClick={camera.stop}>
+                  Dismiss
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+        </div>
+
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as PanelTab)}
+          className="min-h-80 rounded-3xl border bg-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <TabsList className="w-full sm:w-auto">
+              <TabsTrigger value="transcript">
+                <MessageSquareText /> Transcript
+              </TabsTrigger>
+              <TabsTrigger value="assistant">
+                <Sparkles /> Assistant
+              </TabsTrigger>
+            </TabsList>
+            <span className="text-xs text-muted-foreground">{props.syncLabel}</span>
+          </div>
+          <div
+            className="flex-1 touch-pan-y"
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => (swipeStart.current = null)}
+          >
+            {/* Kept mounted so the transcript log keeps updating while hidden. */}
+            <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
+              <TranscriptPanel
+                turns={snapshot.transcript.turns}
+                teacherName={props.teacherName}
+                className="max-h-[55dvh] p-5 lg:max-h-[min(60dvh,36rem)]"
+              />
+            </TabsContent>
+            <TabsContent
+              value="assistant"
+              className="max-h-[55dvh] overflow-y-auto p-5 lg:max-h-[min(60dvh,36rem)]"
+            >
+              <AssistantPanel
+                turns={snapshot.transcript.turns}
+                pauses={snapshot.pause.metrics}
+                expressions={props.expressions}
+              />
+            </TabsContent>
+          </div>
+        </Tabs>
+      </div>
+
+      <ControlBar
+        muted={snapshot.muted}
+        cameraOn={camera.state.status === "on"}
+        cameraStarting={camera.state.status === "starting"}
+        subtitlesOn={subtitles}
+        teacherSpeaking={teacherSpeaking}
+        canExplain={props.canExplain}
+        slowerDisabled={slowerDisabled}
+        shortcuts={shortcuts}
+        helpOpen={helpOpen}
+        onHelpOpenChange={setHelpOpen}
+        onToggleMute={props.onToggleMute}
+        onToggleCamera={camera.toggle}
+        onToggleSubtitles={() => setSubtitles((value) => !value)}
+        onRepeat={() => props.onControl("repeat_question")}
+        onSlower={() => props.onControl("slow_down")}
+        onExplain={() => props.onControl("explain")}
+        onInterrupt={props.onInterrupt}
+        onEnd={() => {
+          camera.stop();
+          props.onEnd();
+        }}
+      />
+    </div>
+  );
+}

@@ -77,6 +77,13 @@ deliberately contains an invented quote and an invented correction so the E2E pr
 they are dropped before storage. `tests/e2e/report.spec.ts` also checks the controls
 (repeat, slower) and an automatic nudge after 8 s of silence in real WebRTC.
 
+### Accessibility
+
+`tests/e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,
+`wcag21a`, `wcag21aa`) on the dashboard, the classroom before joining, live with the
+camera on, the assistant tab and the report, on desktop and Pixel 7. Any violation fails
+the test with the rule id and the affected selectors.
+
 ### WebRTC loopback
 
 `tests/e2e/realtime-webrtc.spec.ts` bundles the real `RealtimeConnection` with esbuild
@@ -95,7 +102,7 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 | 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                                                                                       | 5           |
 | 4   | AI session creation                 | route integration ✅ + service unit tests ✅                                                                                                                         | 6           |
 | 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                                                                                            | 7           |
-| 6   | Camera permission denied            | component + E2E                                                                                                                                                      | 10          |
+| 6   | Camera permission denied            | unit ✅ (mapping, `useCamera`) + E2E ✅ (blocked camera explained, voice continues; camera never sent to the provider)                                               | 10          |
 | 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                                                                                     | 7           |
 | 8   | AI response interruption (barge-in) | transcript reducer + pause monitor ✅ (fixtures) + E2E ✅ (controls reach the provider; manual interrupt) — live barge-in still needs a key                          | 7 / 9       |
 | 9   | Session completion                  | E2E ✅ (start → talk → end → completed, summary kept after refresh) + action unit tests ✅                                                                           | 8           |

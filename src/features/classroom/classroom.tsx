@@ -5,15 +5,10 @@ import {
   CheckCircle2,
   CircleStop,
   FileText,
-  Hand,
-  Lightbulb,
   MessageSquareText,
   Mic,
-  MicOff,
   RefreshCw,
-  Repeat,
   ShieldCheck,
-  Snail,
   TriangleAlert,
   WifiOff,
 } from "lucide-react";
@@ -25,10 +20,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
+import type { Expression } from "@/ai/analysis/expressions";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
-import { controlInstruction, MIN_SPEECH_SPEED } from "@/ai/conversation/controls";
+import { controlInstruction } from "@/ai/conversation/controls";
 import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
 import { TEACHER_MODE_INFO, type SupportLanguage } from "@/domain/learning";
 import type { SessionDto } from "@/domain/sessions";
@@ -40,12 +35,11 @@ import {
 } from "@/lib/realtime/session-controller";
 import { TranscriptSync, type TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
 import { formatShortDuration, frenchTypography } from "@/lib/utils/format";
-import { cn } from "@/lib/utils/cn";
 
 import { requestReport } from "@/features/reports/request-report";
 
 import { completeSessionAction, markSessionLiveAction } from "./actions";
-import { TranscriptPanel } from "./transcript-panel";
+import { LiveClassroom } from "./live-classroom";
 
 export const TEACHER_NAME = "Camille";
 
@@ -56,6 +50,8 @@ export interface ClassroomProps {
   storeTranscripts: boolean;
   subtitlesEnabled: boolean;
   supportLanguage: SupportLanguage;
+  /** Expressions suggested by the lesson (empty for free practice). */
+  expressions?: readonly Expression[];
 }
 
 type FinishState =
@@ -106,6 +102,7 @@ export function Classroom({
   storeTranscripts,
   subtitlesEnabled,
   supportLanguage,
+  expressions = [],
 }: ClassroomProps) {
   // Construction is pure (no browser APIs), so it is safe during render; the
   // audio element is created on first connect, after the learner clicked "Join".
@@ -134,7 +131,6 @@ export function Classroom({
   );
   const syncStatus = useSyncExternalStore(sync.subscribe, sync.getStatus, sync.getStatus);
   const [finish, setFinish] = useState<FinishState>({ state: "idle" });
-  const [showTranscript, setShowTranscript] = useState(subtitlesEnabled);
   const [liveWarning, setLiveWarning] = useState<string | null>(null);
   const [wasLive, setWasLive] = useState(false);
   const liveConfirmed = useRef(false);
@@ -285,16 +281,18 @@ export function Classroom({
     );
   } else {
     body = (
-      <LiveStage
+      <LiveClassroom
         snapshot={snapshot}
-        showTranscript={showTranscript}
+        teacherName={TEACHER_NAME}
+        syncLabel={SYNC_LABELS[syncStatus]}
         syncStatus={syncStatus}
         warning={liveWarning}
-        onToggleTranscript={() => setShowTranscript((value) => !value)}
+        expressions={expressions}
+        subtitlesDefault={subtitlesEnabled}
+        canExplain={session.mode !== "examiner"}
         onToggleMute={() => controller.setMuted(!snapshot.muted)}
         onInterrupt={() => controller.interrupt()}
         onControl={applyControl}
-        canExplain={session.mode !== "examiner"}
         onEnd={() => void endLesson()}
       />
     );
@@ -374,21 +372,6 @@ function CenteredStatus({ label }: { label: string }) {
       <Spinner className="size-6" />
       <p className="text-sm text-muted-foreground">{label}</p>
     </div>
-  );
-}
-
-function IllustratedTeacherBadge() {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge variant="outline" tabIndex={0}>
-          Illustrated teacher
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>
-        No video avatar is configured. {TEACHER_NAME} is an AI voice, not a real person.
-      </TooltipContent>
-    </Tooltip>
   );
 }
 
@@ -617,145 +600,5 @@ function LessonSaved({
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function LiveStage({
-  snapshot,
-  showTranscript,
-  syncStatus,
-  warning,
-  onToggleTranscript,
-  onToggleMute,
-  onInterrupt,
-  onControl,
-  canExplain,
-  onEnd,
-}: {
-  snapshot: ClassroomSnapshot;
-  showTranscript: boolean;
-  syncStatus: TranscriptSyncStatus;
-  warning: string | null;
-  onToggleTranscript: () => void;
-  onToggleMute: () => void;
-  onInterrupt: () => void;
-  onControl: (control: "repeat_question" | "slow_down" | "explain") => void;
-  canExplain: boolean;
-  onEnd: () => void;
-}) {
-  const { transcript, muted } = snapshot;
-  const activity = transcript.learnerSpeaking
-    ? "Listening to you…"
-    : transcript.teacherSpeaking
-      ? `${TEACHER_NAME} is speaking`
-      : muted
-        ? "Your microphone is muted"
-        : "Your turn — take your time";
-
-  return (
-    <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section
-        aria-label="Classroom"
-        className="flex flex-col items-center justify-center gap-5 rounded-3xl border bg-card px-6 py-10"
-      >
-        {snapshot.phase === "reconnecting" ? (
-          <Alert variant="warning" className="max-w-sm">
-            <WifiOff aria-hidden />
-            <AlertTitle>Connection lost</AlertTitle>
-            <AlertDescription>
-              Reconnecting (attempt {snapshot.reconnectAttempts})… your conversation is kept.
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <TeacherPortrait speaking={transcript.teacherSpeaking} />
-        <div className="space-y-2 text-center">
-          <p className="font-medium">
-            {TEACHER_NAME} <span className="text-muted-foreground">· AI teacher</span>
-          </p>
-          <IllustratedTeacherBadge />
-        </div>
-        <p
-          role="status"
-          className={cn(
-            "flex items-center gap-2 text-sm",
-            transcript.learnerSpeaking ? "text-brand" : "text-muted-foreground",
-          )}
-        >
-          {transcript.learnerSpeaking ? <Mic className="size-4" aria-hidden /> : null}
-          {activity}
-        </p>
-        {warning ? (
-          <p role="alert" className="max-w-sm text-center text-xs text-destructive">
-            {warning}
-          </p>
-        ) : null}
-        <div
-          role="group"
-          aria-label="Ask the teacher"
-          className="flex flex-wrap items-center justify-center gap-2"
-        >
-          <Button variant="secondary" size="sm" onClick={() => onControl("repeat_question")}>
-            <Repeat /> Repeat
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onControl("slow_down")}
-            disabled={(snapshot.speechSpeed ?? 1) <= MIN_SPEECH_SPEED}
-          >
-            <Snail /> Slower
-          </Button>
-          {canExplain ? (
-            <Button variant="secondary" size="sm" onClick={() => onControl("explain")}>
-              <Lightbulb /> Explain
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Button
-            variant={muted ? "secondary" : "outline"}
-            onClick={onToggleMute}
-            aria-pressed={muted}
-          >
-            {muted ? <MicOff /> : <Mic />} {muted ? "Unmute" : "Mute"}
-          </Button>
-          {transcript.teacherSpeaking ? (
-            <Button variant="outline" onClick={onInterrupt}>
-              <Hand /> Interrupt
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={onToggleTranscript} aria-pressed={showTranscript}>
-            <MessageSquareText /> Transcript
-          </Button>
-          <Button variant="destructive" onClick={onEnd}>
-            <CircleStop /> End lesson
-          </Button>
-        </div>
-      </section>
-
-      <section
-        aria-label="Transcript"
-        className={cn(
-          "flex min-h-80 flex-col rounded-3xl border bg-card",
-          !showTranscript && "hidden lg:flex",
-        )}
-      >
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <h2 className="text-sm font-semibold">Transcript</h2>
-          <span className="text-xs text-muted-foreground">{SYNC_LABELS[syncStatus]}</span>
-        </div>
-        {showTranscript ? (
-          <TranscriptPanel
-            turns={transcript.turns}
-            teacherName={TEACHER_NAME}
-            className="max-h-[60dvh] flex-1 p-5"
-          />
-        ) : (
-          <p className="p-5 text-sm text-muted-foreground">
-            Transcript hidden. Turn it on to read along.
-          </p>
-        )}
-      </section>
-    </div>
   );
 }

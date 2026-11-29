@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { Expression } from "@/ai/analysis/expressions";
+import { materialContentSchema } from "@/domain/materials";
 import type { SessionDto } from "@/domain/sessions";
 import { getServerEnv } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -19,6 +21,8 @@ export interface ClassroomData {
   storeTranscripts: boolean;
   subtitlesEnabled: boolean;
   supportLanguage: "en" | "fr";
+  /** "Expressions to try" for the assistant panel (catalogue content). */
+  expressions: Expression[];
   /** False when OPENAI_API_KEY is missing: the page shows an explicit state. */
   teacherAvailable: boolean;
 }
@@ -50,7 +54,7 @@ export async function loadClassroom(
     session.materialId
       ? supabase
           .from("learning_materials")
-          .select("title, summary")
+          .select("title, summary, content")
           .eq("id", session.materialId)
           .maybeSingle()
           .then(({ data, error }) => {
@@ -69,6 +73,16 @@ export async function loadClassroom(
     storeTranscripts: preferences?.store_transcripts ?? true,
     subtitlesEnabled: preferences?.subtitles_enabled ?? true,
     supportLanguage: preferences?.support_language === "fr" ? "fr" : "en",
+    expressions: expressionsOf(material?.content),
     teacherAvailable: Boolean(getServerEnv().OPENAI_API_KEY),
   };
+}
+
+function expressionsOf(content: unknown): Expression[] {
+  if (!content) return [];
+  const parsed = materialContentSchema.safeParse(content);
+  if (!parsed.success) return [];
+  return parsed.data.type === "speaking_topic"
+    ? parsed.data.usefulExpressions.slice(0, 8)
+    : parsed.data.examples.slice(0, 6);
 }

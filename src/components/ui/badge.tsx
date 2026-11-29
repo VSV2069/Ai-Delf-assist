@@ -13,10 +13,10 @@ export const badgeVariants = cva(
         brand: "border-transparent bg-brand-soft text-brand-soft-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         outline: "border-border bg-card text-foreground",
-        success: "border-transparent bg-success-soft text-success",
+        success: "border-transparent bg-success-soft text-success-soft-foreground",
         warning: "border-transparent bg-warning-soft text-warning-foreground dark:text-warning",
-        destructive: "border-transparent bg-destructive-soft text-destructive",
-        info: "border-transparent bg-info-soft text-info",
+        destructive: "border-transparent bg-destructive-soft text-destructive-soft-foreground",
+        info: "border-transparent bg-info-soft text-info-soft-foreground",
       },
     },
     defaultVariants: {

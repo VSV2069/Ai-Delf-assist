@@ -26,7 +26,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ✅   |
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ✅   |
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ✅   |
-|  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ⬜   |
+|  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ✅   |
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ⬜   |
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   ⬜   |
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ⬜   |
@@ -273,12 +273,28 @@ the app.
 
 ## Phase 3 — Virtual classroom
 
-### Day 10 — Premium classroom UI, camera & mobile
+### Day 10 — Premium classroom UI, camera & mobile ✅
 
-- Final layout: teacher stage (left), transcript + assistant panel (right), control bar.
-- Assistant panel: detected mistakes, vocabulary suggestions, speaking analytics.
-- Camera: permission flow, self-view, privacy indicator, instant disable, voice continues.
-- Mobile layout (stage on top, swipeable panels), keyboard shortcuts, a11y review.
+- Layout: teacher stage (left: portrait, status, on-stage subtitles, camera self-view),
+  tabbed panel (right: Transcript | Assistant, transcript kept mounted while hidden),
+  control bar (bottom; sticky on phones): Mute, Camera, Repeat, Slower, Explain,
+  Interrupt (while the teacher speaks), Subtitles, shortcuts help, End lesson.
+- Assistant panel (honest, live): your speaking time, talk share, words, answers, time
+  to answer, long pauses; the lesson's "expressions to try", ticked when you use them
+  (`src/ai/analysis/expressions.ts`); words not heard clearly (never mistakes). Live
+  correction cards are deferred to Day 16 and the panel says so.
+- Camera: optional local self-view (`useCamera`, `src/lib/media/camera.ts`), never added
+  to the WebRTC connection, never uploaded or recorded; "Camera on · only you see it"
+  indicator; instant off; voice continues; released on end, leave and hidden routes;
+  blocked/missing/busy cameras explained.
+- Mobile: stage on top, swipe between Transcript and Assistant, controls within reach.
+  Keyboard: M, C, R, S, E, I, T, ? (ignored while typing or with modifiers).
+- Accessibility: axe-core WCAG 2.1 A/AA checks in E2E on dashboard, pre-join, live
+  classroom (camera on), assistant and report — found and fixed status-badge contrast
+  (new `*-soft-foreground` tokens) and the transcript `log`/list semantics.
+- Verified: **385 unit tests** (+13), **60 Playwright E2E** (desktop + mobile; 2 more are skipped by design: shortcuts on phones, swipe on desktop) incl.
+  camera on/off with the provider receiving audio only, blocked camera with voice
+  continuing, shortcuts, swipe and the accessibility audit.
 
 ### Day 11 — Avatar abstraction, fallback teacher & Simli
 
@@ -371,6 +387,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                      |
 |   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                              |
 |   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                 |
 |   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.          |

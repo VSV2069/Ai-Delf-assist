@@ -16,6 +16,8 @@ export type ProviderWindow = Window & {
     drop(): void;
     received: { connection: number; event: { type: string; item?: { role?: string } } }[];
     connections: number;
+    /** Kinds of media tracks the browser sent to the provider. */
+    trackKinds: string[];
   };
   __streams: MediaStream[];
 };
@@ -42,6 +44,7 @@ export async function installProvider(
     let current: RTCPeerConnection | null = null;
     const provider: ProviderWindow["__provider"] = {
       received: [],
+      trackKinds: [],
       connections: 0,
       drop() {
         current?.close();
@@ -52,6 +55,7 @@ export async function installProvider(
         current = peer;
         const tone = new AudioContext().createMediaStreamDestination();
         for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
+        peer.ontrack = ({ track }) => provider.trackKinds.push(track.kind);
         peer.ondatachannel = ({ channel }) => {
           let greeted = false;
           channel.onmessage = (message) => {

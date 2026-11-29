@@ -44,14 +44,18 @@
   --success: oklch(0.58 0.12 158);
   --success-foreground: oklch(0.99 0.01 158);
   --success-soft: oklch(0.95 0.035 158);
+  /* Text on the soft status backgrounds (≥ 4.5:1, WCAG AA). */
+  --success-soft-foreground: oklch(0.42 0.1 158);
   --warning: oklch(0.72 0.15 70);
   --warning-foreground: oklch(0.25 0.05 70);
   --warning-soft: oklch(0.96 0.045 85);
   --destructive: oklch(0.56 0.2 25);
   --destructive-foreground: oklch(0.99 0.01 25);
   --destructive-soft: oklch(0.95 0.03 25);
+  --destructive-soft-foreground: oklch(0.47 0.19 25);
   --info: oklch(0.56 0.13 245);
   --info-soft: oklch(0.95 0.03 245);
+  --info-soft-foreground: oklch(0.43 0.12 245);
 
   /* Lines & focus */
   --border: oklch(0.91 0.009 85);
@@ -95,14 +99,17 @@
   --success: oklch(0.7 0.13 158);
   --success-foreground: oklch(0.18 0.03 158);
   --success-soft: oklch(0.27 0.05 158);
+  --success-soft-foreground: oklch(0.86 0.12 158);
   --warning: oklch(0.8 0.14 75);
   --warning-foreground: oklch(0.22 0.04 75);
   --warning-soft: oklch(0.3 0.06 75);
   --destructive: oklch(0.66 0.19 25);
   --destructive-foreground: oklch(0.99 0.01 25);
   --destructive-soft: oklch(0.29 0.07 25);
+  --destructive-soft-foreground: oklch(0.86 0.09 25);
   --info: oklch(0.7 0.12 245);
   --info-soft: oklch(0.28 0.05 245);
+  --info-soft-foreground: oklch(0.86 0.08 245);
 
   --border: oklch(0.29 0.025 264);
   --input: oklch(0.33 0.026 264);
@@ -146,14 +153,17 @@
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

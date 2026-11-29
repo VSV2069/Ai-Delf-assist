@@ -23,29 +23,37 @@ export const MICROPHONE_CONSTRAINTS: MediaStreamConstraints = {
   video: false,
 };
 
-/** Maps getUserMedia failures (DOMException names per the Media Capture spec). */
-export function toMicrophoneError(error: unknown): MicrophoneError {
-  if (error instanceof MicrophoneError) return error;
+/**
+ * Maps getUserMedia failures (DOMException names per the Media Capture spec)
+ * to a device-independent code; shared by the microphone and the camera.
+ */
+export function toMediaErrorCode(error: unknown): MicrophoneErrorCode {
+  if (error instanceof MicrophoneError) return error.code;
   const name = error && typeof error === "object" && "name" in error ? String(error.name) : "";
   switch (name) {
     case "NotAllowedError":
     case "PermissionDeniedError":
-      return new MicrophoneError("denied");
+      return "denied";
     case "NotFoundError":
     case "DevicesNotFoundError":
     case "OverconstrainedError":
-      return new MicrophoneError("not_found");
+      return "not_found";
     case "NotReadableError":
     case "TrackStartError":
     case "AbortError":
-      return new MicrophoneError("in_use");
+      return "in_use";
     case "SecurityError":
-      return new MicrophoneError("insecure_context");
+      return "insecure_context";
     case "TypeError":
-      return new MicrophoneError("unsupported");
+      return "unsupported";
     default:
-      return new MicrophoneError("unknown");
+      return "unknown";
   }
+}
+
+export function toMicrophoneError(error: unknown): MicrophoneError {
+  if (error instanceof MicrophoneError) return error;
+  return new MicrophoneError(toMediaErrorCode(error));
 }
 
 export async function requestMicrophone(

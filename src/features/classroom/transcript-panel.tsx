@@ -82,34 +82,36 @@ export function TranscriptPanel({ turns, teacherName, className }: TranscriptPan
           The conversation will appear here.
         </p>
       ) : null}
-      <ol role="log" aria-label="Lesson transcript" aria-relevant="additions" className="space-y-4">
-        {finished.map((turn) => (
-          <li
-            key={turn.id}
-            className={cn(
-              "max-w-[85%] space-y-1 rounded-2xl px-4 py-3 text-sm",
-              turn.role === "teacher"
-                ? "bg-muted text-foreground"
-                : "ml-auto bg-primary text-primary-foreground",
-            )}
-          >
-            <p
+      <div role="log" aria-label="Lesson transcript" aria-relevant="additions">
+        <ol className="space-y-4">
+          {finished.map((turn) => (
+            <li
+              key={turn.id}
               className={cn(
-                "text-xs font-medium",
-                turn.role === "teacher" ? "text-muted-foreground" : "text-primary-foreground/75",
+                "max-w-[85%] space-y-1 rounded-2xl px-4 py-3 text-sm",
+                turn.role === "teacher"
+                  ? "bg-muted text-foreground"
+                  : "ml-auto bg-primary text-primary-foreground",
               )}
             >
-              {speakerLabel(turn)}
-              {turn.status === "interrupted" ? " · interrupted" : null}
-            </p>
-            {turn.status === "failed" ? (
-              <p className="italic opacity-80">Couldn’t transcribe this turn.</p>
-            ) : (
-              <TurnText turn={turn} />
-            )}
-          </li>
-        ))}
-      </ol>
+              <p
+                className={cn(
+                  "text-xs font-medium",
+                  turn.role === "teacher" ? "text-muted-foreground" : "text-primary-foreground/75",
+                )}
+              >
+                {speakerLabel(turn)}
+                {turn.status === "interrupted" ? " · interrupted" : null}
+              </p>
+              {turn.status === "failed" ? (
+                <p className="italic opacity-80">Couldn’t transcribe this turn.</p>
+              ) : (
+                <TurnText turn={turn} />
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
       {streaming.map((turn) => (
         <div
           key={turn.id}

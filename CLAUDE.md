@@ -72,6 +72,7 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   `.reveal` class (scroll-driven animation), not JS.
 - Accessibility: semantic HTML, labelled controls, focus-visible styles, respect
   `prefers-reduced-motion`, 16px mobile gutter (`container-page`), no horizontal scroll.
+  `tests/e2e/a11y.spec.ts` (axe-core, WCAG 2.1 AA) must stay green; extend it for new screens.
 - Tests live next to code (`*.test.ts(x)`); `server-only` is stubbed in Vitest.
 - Shared vocabulary (CEFR levels, modes, objectives) comes from `src/domain/*` and must
   stay in sync with the database enums.
@@ -123,6 +124,8 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - The classroom (`src/features/classroom`) starts transcript sync only after the session
   is confirmed `active`; with `store_transcripts` off it sends nothing. Ended sessions
   render inside the same `<Classroom>` component so `refresh()` keeps client state.
+- The camera is a local self-view (`useCamera`): never add video tracks to the
+  realtime connection, never upload frames. Camera off must never affect the voice.
 - E2E never calls OpenAI: `playwright.config.ts` points `OPENAI_BASE_URL` at the local
   stand-in and specs intercept `api.openai.com` (see `tests/e2e/classroom.spec.ts`).
   Never set `OPENAI_BASE_URL` in production.
