@@ -159,6 +159,14 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
   endpoint; requests without our Origin get `403`, signed-out ones `401`. The stand-in keeps
   users' rows apart the way RLS does; the policies themselves are pgTAP-tested.
 
+### Local demo
+
+- `npm run demo` (`scripts/demo.mjs`) starts the same stand-in and `next dev` with
+  `NEXT_PUBLIC_DEMO_MODE=1`. It seeds a sample account: SYNTHETIC sessions, mistakes and
+  admin access.
+- The stand-in's `get_dashboard_stats` mirrors the SQL function over the caller's stored
+  rows, using UTC days.
+
 ### Production mode, browsers, performance
 
 - `npm run test:e2e:prod` builds and serves the app (`E2E_PRODUCTION=1`): no `'unsafe-eval'`,

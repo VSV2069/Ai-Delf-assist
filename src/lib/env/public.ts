@@ -32,6 +32,13 @@ export function readPublicEnv(): PublicEnv {
 
 export const publicEnv: PublicEnv = readPublicEnv();
 
+/**
+ * Local demo (`npm run demo`): the app runs against the in-memory test
+ * stand-in with a seeded sample account. Only changes labelling — every page
+ * then says the data is simulated. Never set it on a deployment.
+ */
+export const isDemoMode: boolean = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
+
 export function isSupabaseConfigured(env: PublicEnv = publicEnv): boolean {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }

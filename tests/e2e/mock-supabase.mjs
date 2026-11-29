@@ -1018,16 +1018,46 @@ const server = createServer(async (req, res) => {
       }
 
       case "POST /rest/v1/rpc/get_dashboard_stats": {
+        // Mirrors public.get_dashboard_stats() over the caller's rows (UTC days).
+        const { user } = bearerUser(req);
+        const state = user ? stateFor(user) : null;
+        const done = (state?.sessions ?? []).filter((s) => s.status === "completed");
+        const finished = (s) => s.ended_at ?? s.updated_at ?? s.created_at;
+        const day = (iso) => iso.slice(0, 10);
+        const days = [...new Set(done.map((s) => day(finished(s))))].sort().reverse();
+        const today = new Date();
+        const yesterday = new Date(Date.now() - 86_400_000);
+        let streak = 0;
+        if (days[0] === day(today.toISOString()) || days[0] === day(yesterday.toISOString())) {
+          let cursor = Date.parse(`${days[0]}T00:00:00Z`);
+          for (const d of days) {
+            if (Date.parse(`${d}T00:00:00Z`) !== cursor) break;
+            streak += 1;
+            cursor -= 86_400_000;
+          }
+        }
+        const weekStart = new Date(today);
+        weekStart.setUTCHours(0, 0, 0, 0);
+        weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+        const ids = new Set(done.map((s) => s.id));
+        const speakingMs = (state?.analytics ?? [])
+          .filter((a) => ids.has(a.session_id))
+          .reduce((sum, a) => sum + (a.student_speaking_ms ?? 0), 0);
+        const seconds = (list) => list.reduce((sum, s) => sum + (s.duration_seconds ?? 0), 0);
         return send(res, 200, [
           {
-            current_streak_days: 0,
-            completed_sessions: 0,
-            completed_lessons: 0,
-            completed_exams: 0,
-            total_session_seconds: 0,
-            total_speaking_seconds: 0,
-            last_session_at: null,
-            week_session_seconds: 0,
+            current_streak_days: streak,
+            completed_sessions: done.length,
+            completed_lessons: done.filter((s) =>
+              ["lesson", "practice", "placement"].includes(s.kind),
+            ).length,
+            completed_exams: done.filter((s) => s.kind === "exam").length,
+            total_session_seconds: seconds(done),
+            total_speaking_seconds: Math.floor(speakingMs / 1000),
+            last_session_at: done.length ? done.map(finished).sort().at(-1) : null,
+            week_session_seconds: seconds(
+              done.filter((s) => Date.parse(finished(s)) >= weekStart.getTime()),
+            ),
           },
         ]);
       }

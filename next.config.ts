@@ -10,8 +10,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   poweredByHeader: false,
-  // The dev-only route indicator can cover controls on phone-sized E2E runs.
-  devIndicators: process.env.PLAYWRIGHT === "1" ? false : { position: "bottom-left" },
+  // The dev-only route indicator can cover controls on phone-sized E2E runs, and
+  // is not part of the product in the local demo.
+  devIndicators:
+    process.env.PLAYWRIGHT === "1" || process.env.NEXT_PUBLIC_DEMO_MODE === "1"
+      ? false
+      : { position: "bottom-left" },
   partialPrefetching: true,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

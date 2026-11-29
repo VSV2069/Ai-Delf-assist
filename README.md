@@ -21,6 +21,27 @@ DELF/DALF speaking-exam simulator with evidence-based reports.
 > See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
+## Try it locally (demo, no keys needed)
+
+```bash
+git clone https://github.com/vsv2069/ai-delf-assist.git
+cd ai-delf-assist
+git checkout claude/gifted-dirac-o1c04o   # until it is merged
+npm install
+npm run demo
+```
+
+Open http://localhost:3000 and sign in with **demo@example.com** / **DemoFrancais2026**.
+You can also create new accounts; no email is sent.
+
+- The demo runs the real app against the in-memory test stand-in, with a sample learner:
+  history, mistakes, progress charts and admin access.
+- Every page shows a **Demo mode** banner: the data is simulated, and nothing is stored after
+  you stop it (Ctrl+C).
+- Joining a live lesson needs a real OpenAI key. In the demo, the classroom explains this
+  instead of faking a teacher.
+- Needs Node.js ≥ 20.9. The first run downloads the on-device camera model, about 4 MB.
+
 ## Requirements
 
 - Node.js ≥ 20.9 (developed on 22.x), npm 10+
