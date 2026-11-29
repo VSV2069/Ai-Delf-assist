@@ -118,7 +118,7 @@ async function DashboardContent() {
         <RecentSessions sessions={data.recentSessions} />
         <div className="space-y-6">
           <WeaknessesCard weaknesses={data.weaknesses} />
-          <PerformanceCard />
+          <PerformanceCard latest={data.latestSkills} />
         </div>
       </div>
     </div>

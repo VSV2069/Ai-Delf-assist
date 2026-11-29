@@ -16,6 +16,21 @@ export type TokenLogprob = z.infer<typeof logprobSchema>;
 const responseSchema = z.object({
   id: z.string().optional(),
   status: z.enum(["completed", "cancelled", "failed", "incomplete", "in_progress"]).optional(),
+  /** Null for out-of-band responses (`conversation: "none"`). */
+  conversation_id: z.string().nullish(),
+  /** Echo of the `metadata` sent with `response.create` (identifies our out-of-band requests). */
+  metadata: z.record(z.string(), z.string()).nullish(),
+  /** Output items; only text content is read (out-of-band text responses). */
+  output: z
+    .array(
+      z.object({
+        type: z.string(),
+        content: z
+          .array(z.object({ text: z.string().nullish(), transcript: z.string().nullish() }))
+          .nullish(),
+      }),
+    )
+    .nullish(),
 });
 
 export const realtimeEventSchema = z.discriminatedUnion("type", [

@@ -93,6 +93,14 @@ unaffected. `/__seed-mistakes` stores SYNTHETIC past mistakes for the tracker.
 `tests/e2e/live-notes.spec.ts` and `tests/e2e/mistakes.spec.ts` cover them. Axe audits
 wait for the streamed page title first (otherwise `document-title` flakes).
 
+### Pronunciation and progress
+
+The loopback provider answers out-of-band `response.create` (`conversation: "none"`) with
+`response.created` + `response.done` carrying `outOfBandReply` text, and never treats it
+as a spoken turn. `/__seed-progress` stores SYNTHETIC finished sessions with analytics and
+reports. Specs: `pronunciation.spec.ts`, `progress.spec.ts`. The stand-in applies
+PostgREST `order` and `limit` (needed by `.limit(1).maybeSingle()` queries).
+
 ### Text-to-speech stand-in
 
 `POST /openai/v1/audio/speech` records the request (`/__speech-requests`) and returns a

@@ -307,11 +307,8 @@ reasoning: { effort: "minimal" } (in the SDK's `ReasoningEffort`), max_output_to
   vocabulary only, validated in the schema and the DB); the engine composes a
   `rule_practice` activity — questions that elicit the structure, recasts, one tip, no
   lecture.
-- **Pronunciation:** text transcripts cannot judge pronunciation. Options evaluated
-  for Day 17: (a) the realtime model's own audio perception for in-session remarks,
-  labelled as the teacher's impression; (b) an audio-scoring service such as Azure AI
-  Speech Pronunciation Assessment (phoneme-level, fr-FR to verify) on short,
-  consented recordings. Until one ships, the report says pronunciation was not scored.
+- **Pronunciation:** text transcripts cannot judge pronunciation (reports keep
+  `pronunciation: "not_assessed"`). See §4.3 for the audio-aware impressions.
 
 ---
 
@@ -356,6 +353,27 @@ The browser receives audio only, never the script; the UI labels it "AI voice ·
 practice script — not an official recording". The client fetches once per session
 (deduplicated) and plays it from the start each time, without pause or seek. The
 examiner instructions include the script so the compte rendu can be followed.
+
+### 4.3 Pronunciation impressions (Day 17) — provider decision
+
+- **Decision:** use the realtime model's own audio perception (it hears the learner in
+  the WebRTC session), on request, out of band. Rejected for now: a scored phoneme-level
+  service (e.g. Azure Pronunciation Assessment) — it needs raw audio on our server (the
+  browser streams audio directly to OpenAI today), a new provider key and consent flow,
+  and could not be verified here. Recorded in TECHNICAL_ARCHITECTURE §11.
+- **Call (verified in `resources/realtime/realtime.d.ts`, `RealtimeResponseCreateParams`):**
+  `response.create` with `conversation: "none"` (out-of-band, adds nothing to the
+  conversation), `output_modalities: ["text"]`, `metadata: { purpose:
+"pronunciation_review" }`, `instructions` (this response only — the teacher's spoken
+  turns keep the session instructions), `max_output_tokens: 600`; no `input`, so the
+  default conversation (including the learner's audio) is the context. The reply is read
+  from `response.done` → `response.output[].content[].text`; `RealtimeResponse` documents
+  `metadata` and a null `conversation_id` for out-of-band responses.
+- **Validation** (`src/ai/analysis/pronunciation.ts`, `PRONUNCIATION_VERSION`): JSON only;
+  ≤ 3 observations, each about a word that appears in the learner's transcript; focus from
+  a fixed list; no scores; otherwise "couldn't give feedback". Shown labelled as the
+  teacher's impression, not stored, never in exams. **Not verified live:** how reliable the
+  model's judgement is.
 
 ### 5.1 Learning feedback v1 (Day 9)
 

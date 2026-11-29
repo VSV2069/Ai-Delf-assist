@@ -20,6 +20,7 @@ import { TranscriptPanel } from "./transcript-panel";
 import { useCamera } from "./use-camera";
 import { useClassroomShortcuts, type Shortcut } from "./use-classroom-shortcuts";
 import { useLiveNotes } from "./use-live-notes";
+import { PRONUNCIATION_PURPOSE } from "@/ai/analysis/pronunciation";
 
 export type TeacherControl = "repeat_question" | "slow_down" | "explain";
 type PanelTab = "transcript" | "assistant";
@@ -39,6 +40,8 @@ export interface LiveClassroomProps {
   canExplain: boolean;
   /** Live notes after each turn (lessons only, never exams). */
   liveNotes: boolean;
+  /** Pronunciation impressions on request (lessons only, never exams). */
+  onPronunciationCheck?: () => void;
   onToggleMute: () => void;
   onInterrupt: () => void;
   onControl: (control: TeacherControl) => void;
@@ -175,6 +178,17 @@ export function LiveClassroom(props: LiveClassroomProps) {
                 pauses={snapshot.pause.metrics}
                 expressions={props.expressions}
                 live={props.liveNotes ? live : null}
+                pronunciation={
+                  props.onPronunciationCheck
+                    ? {
+                        state: snapshot.outOfBand[PRONUNCIATION_PURPOSE],
+                        canRequest:
+                          !snapshot.transcript.activeResponseId &&
+                          !snapshot.transcript.teacherSpeaking,
+                        request: props.onPronunciationCheck,
+                      }
+                    : null
+                }
               />
             </TabsContent>
           </div>

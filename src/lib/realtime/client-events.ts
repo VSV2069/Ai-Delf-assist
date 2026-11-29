@@ -20,6 +20,31 @@ export function createResponse(): ResponseCreateEvent {
 }
 
 /**
+ * An out-of-band, text-only response (`conversation: "none"`): the model
+ * answers from the conversation so far (including the learner's audio) without
+ * speaking and without adding anything to the conversation. Its own
+ * `instructions` are safe here — this is not the teacher's turn, so the
+ * session instructions stay untouched for every spoken reply. `metadata.purpose`
+ * lets the controller route its events away from the transcript.
+ */
+export function outOfBandTextResponse(
+  purpose: string,
+  instructions: string,
+  maxOutputTokens = 600,
+): ResponseCreateEvent {
+  return {
+    type: "response.create",
+    response: {
+      conversation: "none",
+      output_modalities: ["text"],
+      metadata: { purpose },
+      instructions,
+      max_output_tokens: maxOutputTokens,
+    },
+  };
+}
+
+/**
  * A one-off steering note for the teacher (repeat, slow down, explain, pause
  * help, wrap up — composed by `controlInstruction()` on the server side of
  * the engine). Sent as a system item so the session instructions stay intact.

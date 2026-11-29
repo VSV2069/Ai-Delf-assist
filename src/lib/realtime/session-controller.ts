@@ -14,6 +14,7 @@ import {
   interruptTeacher,
   RECONNECTED_NOTE,
   restoreHistory,
+  outOfBandTextResponse,
   steeringNote,
   type RealtimeClientEvent,
 } from "./client-events";
@@ -63,7 +64,15 @@ export interface ClassroomSnapshot {
   speechSpeed: number | null;
   /** The teacher's voice stream while connected (avatars read it; never recorded). */
   remoteStream: MediaStream | null;
+  /** Out-of-band text requests by purpose (e.g. pronunciation impressions). */
+  outOfBand: Readonly<Record<string, OutOfBandState>>;
 }
+
+export type OutOfBandState =
+  { status: "pending" } | { status: "done"; text: string } | { status: "failed" };
+
+/** An out-of-band answer that never arrives is reported as failed. */
+export const OUT_OF_BAND_TIMEOUT_MS = 30_000;
 
 /** Credential failures a retry cannot fix. */
 const PERMANENT_CREDENTIAL_CODES = new Set([
@@ -128,6 +137,7 @@ export class RealtimeSessionController {
     pause: initialPauseState(),
     speechSpeed: null,
     remoteStream: null,
+    outOfBand: {},
   };
   private teacherAudioMuted = false;
   private pauseTimer: ReturnType<typeof setInterval> | null = null;
@@ -136,6 +146,7 @@ export class RealtimeSessionController {
   /** Incremented on every (re)connect and on end(): stale callbacks are ignored. */
   private generation = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private outOfBandTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(options: SessionControllerOptions) {
     this.options = options;
@@ -189,6 +200,33 @@ export class RealtimeSessionController {
     return this.send(steeringNote(note)) && this.send(createResponse());
   }
 
+  /**
+   * Asks for an out-of-band text answer (nothing is spoken or added to the
+   * conversation). Only while live and while the teacher is not replying, so
+   * it never competes with a spoken response. One request per purpose at a time.
+   */
+  requestOutOfBand(purpose: string, instructions: string): boolean {
+    const { transcript, outOfBand } = this.snapshot;
+    if (transcript.activeResponseId || transcript.teacherSpeaking) return false;
+    if (outOfBand[purpose]?.status === "pending") return false;
+    if (!this.send(outOfBandTextResponse(purpose, instructions))) return false;
+    this.setOutOfBand(purpose, { status: "pending" });
+    clearTimeout(this.outOfBandTimers.get(purpose));
+    this.outOfBandTimers.set(
+      purpose,
+      setTimeout(() => {
+        if (this.snapshot.outOfBand[purpose]?.status === "pending") {
+          this.setOutOfBand(purpose, { status: "failed" });
+        }
+      }, OUT_OF_BAND_TIMEOUT_MS),
+    );
+    return true;
+  }
+
+  private setOutOfBand(purpose: string, state: OutOfBandState): void {
+    this.update({ outOfBand: { ...this.snapshot.outOfBand, [purpose]: state } });
+  }
+
   /** Stops the teacher mid-sentence (manual interrupt). */
   interrupt(): void {
     const responseId = this.snapshot.transcript.activeResponseId ?? undefined;
@@ -228,6 +266,8 @@ export class RealtimeSessionController {
     this.generation++;
     this.stopPauseTimer();
     this.clearReconnectTimer();
+    for (const timer of this.outOfBandTimers.values()) clearTimeout(timer);
+    this.outOfBandTimers.clear();
     this.connection?.close();
     this.connection = null;
     this.releaseMicrophone();
@@ -345,6 +385,28 @@ export class RealtimeSessionController {
     if (event.type === "error") {
       this.update({ providerErrors: this.snapshot.providerErrors + 1 });
       return;
+    }
+    // Out-of-band answers are not the teacher speaking: keep them out of the
+    // transcript, the active-response tracking and the pause monitor.
+    if (event.type === "response.created" || event.type === "response.done") {
+      const purpose = event.response.metadata?.purpose;
+      if (purpose && purpose in this.snapshot.outOfBand) {
+        if (event.type === "response.done") {
+          const text = (event.response.output ?? [])
+            .flatMap((item) => item.content ?? [])
+            .map((part) => part.text ?? part.transcript ?? "")
+            .join("")
+            .trim();
+          clearTimeout(this.outOfBandTimers.get(purpose));
+          this.setOutOfBand(
+            purpose,
+            event.response.status === "completed" && text
+              ? { status: "done", text }
+              : { status: "failed" },
+          );
+        }
+        return;
+      }
     }
     const signal = toPauseSignal(event, this.now());
     const pause = signal ? pauseReducer(this.snapshot.pause, signal) : this.snapshot.pause;

@@ -11,6 +11,11 @@ import {
 import Link from "next/link";
 
 import { EmptyState } from "@/components/feedback/empty-state";
+import {
+  FEEDBACK_DIMENSIONS,
+  type Band,
+  type FeedbackDimension,
+} from "@/ai/evaluation/learning-feedback";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -19,7 +24,7 @@ import type { Recommendation, Weakness } from "@/domain/recommendations";
 import { ruleDisplayLabel } from "@/domain/weaknesses";
 import { formatDuration, formatSessionDate, frenchTypography } from "@/lib/utils/format";
 import { StartSessionButton } from "@/features/classroom/start-session-button";
-import type { RecentSession } from "@/server/dashboard";
+import type { DashboardData, RecentSession } from "@/server/dashboard";
 
 export function WeeklyGoalCard({
   weekSeconds,
@@ -281,7 +286,25 @@ export function WeaknessesCard({ weaknesses }: { weaknesses: Weakness[] }) {
   );
 }
 
-export function PerformanceCard() {
+const PERFORMANCE_LABELS: Record<FeedbackDimension, string> = {
+  fluency: "Fluency",
+  grammar: "Grammar",
+  vocabulary: "Vocabulary",
+  coherence: "Coherence",
+  interaction: "Interaction",
+};
+
+const PERFORMANCE_BANDS: Record<
+  Band,
+  { label: string; variant: "success" | "brand" | "warning" | "outline" }
+> = {
+  above_level: { label: "Above your level", variant: "success" },
+  at_level: { label: "At your level", variant: "brand" },
+  below_level: { label: "Keep working on it", variant: "warning" },
+  insufficient_evidence: { label: "Not enough to judge", variant: "outline" },
+};
+
+export function PerformanceCard({ latest }: { latest: DashboardData["latestSkills"] }) {
   return (
     <Card>
       <CardHeader>
@@ -289,19 +312,50 @@ export function PerformanceCard() {
           <Gauge className="size-4 text-brand" aria-hidden="true" /> Performance
         </CardTitle>
         <CardDescription>
-          Fluency, grammar, vocabulary, pronunciation, coherence and interaction.
+          {latest
+            ? `From your latest lesson report (${formatSessionDate(latest.date)}).`
+            : "Fluency, grammar, vocabulary, coherence and interaction."}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="rounded-xl bg-surface-sunken px-4 py-6 text-center text-sm text-muted-foreground">
-          Your first learning report will set the baseline here — every point backed by quotes from
-          what you said.
-        </p>
-        <p className="mt-3 text-center text-xs">
-          <Link href="/settings#privacy" className="text-brand hover:underline">
-            Reports need transcripts — check your privacy settings
-          </Link>
-        </p>
+        {latest ? (
+          <>
+            <ul className="space-y-2.5">
+              {FEEDBACK_DIMENSIONS.map((key) => {
+                const band = PERFORMANCE_BANDS[latest.bands[key]];
+                return (
+                  <li key={key} className="flex items-center justify-between gap-3 text-sm">
+                    <span>{PERFORMANCE_LABELS[key]}</span>
+                    <Badge variant={band.variant}>{band.label}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Pronunciation isn’t scored from a transcript.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+              <Link href="/progress" className="text-brand hover:underline">
+                See your progress
+              </Link>
+              <Link href={`/reports/${latest.sessionId}`} className="text-brand hover:underline">
+                Open the report
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="rounded-xl bg-surface-sunken px-4 py-6 text-center text-sm text-muted-foreground">
+              Your first learning report will set the baseline here — every point backed by quotes
+              from what you said.
+            </p>
+            <p className="mt-3 text-center text-xs">
+              <Link href="/settings#privacy" className="text-brand hover:underline">
+                Reports need transcripts — check your privacy settings
+              </Link>
+            </p>
+          </>
+        )}
       </CardContent>
     </Card>
   );

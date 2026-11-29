@@ -33,7 +33,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ✅   |
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ✅   |
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ✅   |
-|  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ⬜   |
+|  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ✅   |
 |  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ⬜   |
 |  19 | Learning Center modules                           | 6 · Learn & launch |   ⬜   |
 |  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   ⬜   |
@@ -446,11 +446,35 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   width and scrolls on its own on narrower screens (never the page).
 - **Not verified here:** live analysis by the OpenAI model (key + network).
 
-### Day 17 — Speech analytics, pronunciation & progress charts
+### Day 17 — Speech analytics, pronunciation & progress charts ✅
 
-- WPM, pause metrics, response latency, speaking share.
-- Audio-aware pronunciation feedback (provider decision recorded in AI_SYSTEM.md).
-- Progress page charts from stored data only.
+- Speech analytics were measured and stored since Day 9 (WPM, pauses, response latency,
+  speaking time); Day 17 charts them.
+- **Pronunciation (provider decision, AI_SYSTEM §4.3):** the realtime model's own
+  listening, asked out of band on request — "How is my pronunciation?" in the
+  Assistant tab (lessons only). Up to three observations on words the learner actually
+  said, labelled "the teacher's impression from listening — not a measured score", not
+  stored. A scored, phoneme-level service (e.g. Azure Pronunciation Assessment) would
+  need raw audio on our server and a new provider; deferred, not faked.
+- Controller: generic out-of-band text requests (`requestOutOfBand`, `conversation:
+"none"`, `output_modalities: ["text"]`, `metadata.purpose`), routed away from the
+  transcript, the active-response tracking and the pause monitor; refused while the
+  teacher replies; 30 s timeout. Event schema extended with `conversation_id`,
+  `metadata`, `output` (compile-time SDK contract kept).
+- `/progress` (nav "Progress"): summary tiles, speaking time and mistakes per week
+  (columns), pace, time to answer and speaking share with a 60 % aim (lines), skills
+  across the last reports (table). Accessible `TrendChart`: single brand hue (validated
+  in light and dark with the dataviz validator), one tab stop with arrow-key reading
+  and a live region, hover tooltip, "Show as table" for every value. Dashboard
+  "Performance" card shows the latest report's skills and links to Progress.
+- Verified: **513 unit tests**, **94 Playwright E2E** (+6; 2 skipped by design) incl. pronunciation impressions in real
+  WebRTC (out-of-band request shape, invented word dropped, transcript unchanged) and the
+  progress page from seeded synthetic data (tiles, keyboard reading, table view, skills,
+  dashboard card, axe). Screenshot review found and fixed duplicate integer ticks,
+  colliding x labels and an overlapping target label.
+- **Not verified here:** how well the live realtime model judges pronunciation (key +
+  network). The app has no system-wide dark mode (opt-in `.dark` only); charts render
+  correctly under it.
 
 ### Day 18 — Computer vision
 
@@ -490,6 +514,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  17 | 2026-11-29 | Progress charts from stored data and on-request pronunciation impressions from the realtime model (labelled, not stored, no score). Live judging quality pending a key.                                                                                     |
 |  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                  |
 |  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                              |
 |  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                               |

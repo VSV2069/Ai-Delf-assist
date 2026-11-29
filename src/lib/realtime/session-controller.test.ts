@@ -387,6 +387,73 @@ describe("RealtimeSessionController", () => {
     ]);
   });
 
+  it("asks out-of-band questions without touching the teacher's turn or the transcript", async () => {
+    const classroom = controller();
+    await classroom.start();
+    connections[0]!.sent = [];
+    expect(classroom.requestOutOfBand("pronunciation_review", "Reply with JSON.")).toBe(true);
+    expect(connections[0]?.sent).toEqual([
+      {
+        type: "response.create",
+        response: {
+          conversation: "none",
+          output_modalities: ["text"],
+          metadata: { purpose: "pronunciation_review" },
+          instructions: "Reply with JSON.",
+          max_output_tokens: 600,
+        },
+      },
+    ]);
+    // A second request while one is pending is refused.
+    expect(classroom.requestOutOfBand("pronunciation_review", "Again")).toBe(false);
+    const before = classroom.getSnapshot();
+    connections[0]?.emit({
+      type: "response.created",
+      event_id: "o1",
+      response: {
+        id: "resp_oob",
+        conversation_id: null,
+        metadata: { purpose: "pronunciation_review" },
+      },
+    });
+    connections[0]?.emit({
+      type: "response.done",
+      event_id: "o2",
+      response: {
+        id: "resp_oob",
+        status: "completed",
+        conversation_id: null,
+        metadata: { purpose: "pronunciation_review" },
+        output: [
+          { type: "message", content: [{ type: "output_text", text: '{"observations":[]}' }] },
+        ],
+      },
+    });
+    const after = classroom.getSnapshot();
+    expect(after.outOfBand.pronunciation_review).toEqual({
+      status: "done",
+      text: '{"observations":[]}',
+    });
+    expect(after.transcript).toBe(before.transcript);
+    expect(after.pause).toBe(before.pause);
+  });
+
+  it("does not ask out of band while the teacher is replying, and times out", async () => {
+    vi.useFakeTimers();
+    const classroom = controller();
+    await classroom.start();
+    connections[0]?.emit(greetingEvents[1]); // response.created resp_1 (the teacher)
+    expect(classroom.requestOutOfBand("pronunciation_review", "x")).toBe(false);
+    connections[0]?.emit({
+      type: "response.done",
+      event_id: "d",
+      response: { id: "resp_1", status: "completed" },
+    });
+    expect(classroom.requestOutOfBand("pronunciation_review", "x")).toBe(true);
+    vi.advanceTimersByTime(30_001);
+    expect(classroom.getSnapshot().outOfBand.pronunciation_review).toEqual({ status: "failed" });
+  });
+
   it("notifies subscribers with immutable snapshots", async () => {
     const classroom = controller();
     const seen = new Set<unknown>();

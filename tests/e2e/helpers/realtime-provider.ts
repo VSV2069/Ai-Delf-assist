@@ -30,11 +30,14 @@ export async function installProvider(
     greeting: greetingEvents,
     learnerTurn: learnerTurnEvents,
   },
-  /** autoReply: answer every later response.create with a short teacher turn. */
-  options: { autoReply?: boolean } = {},
+  /**
+   * autoReply: answer every later (spoken) response.create with a short teacher turn.
+   * outOfBandReply: text answer to out-of-band requests (`conversation: "none"`).
+   */
+  options: { autoReply?: boolean; outOfBandReply?: string } = {},
 ) {
   await page.addInitScript(
-    ({ greeting, learnerTurn, autoReply }) => {
+    ({ greeting, learnerTurn, autoReply, outOfBandReply }) => {
       const win = window as unknown as ProviderWindow;
       // Record microphone streams to verify they are released.
       const streams: MediaStream[] = [];
@@ -87,6 +90,42 @@ export async function installProvider(
             channel.onmessage = (message) => {
               const event = JSON.parse(String(message.data));
               provider.received.push({ connection, event });
+              if (event.type === "response.create" && event.response?.conversation === "none") {
+                // Out-of-band text answer: never spoken, never part of the conversation.
+                const id = `resp_oob_${provider.received.length}`;
+                const response = {
+                  id,
+                  conversation_id: null,
+                  metadata: event.response.metadata ?? null,
+                };
+                channel.send(
+                  JSON.stringify({
+                    type: "response.created",
+                    event_id: `${id}_1`,
+                    response: { ...response, status: "in_progress" },
+                  }),
+                );
+                channel.send(
+                  JSON.stringify({
+                    type: "response.done",
+                    event_id: `${id}_2`,
+                    response: {
+                      ...response,
+                      status: outOfBandReply ? "completed" : "failed",
+                      output: outOfBandReply
+                        ? [
+                            {
+                              type: "message",
+                              role: "assistant",
+                              content: [{ type: "output_text", text: outOfBandReply }],
+                            },
+                          ]
+                        : [],
+                    },
+                  }),
+                );
+                return;
+              }
               if (event.type === "response.create" && (greeted || connection > 1) && autoReply) {
                 // Any later reply: one short synthetic teacher/examiner turn.
                 const n = ++replies;
@@ -139,7 +178,11 @@ export async function installProvider(
       };
       win.__provider = provider;
     },
-    { ...events, autoReply: options.autoReply ?? false },
+    {
+      ...events,
+      autoReply: options.autoReply ?? false,
+      outOfBandReply: options.outOfBandReply ?? "",
+    },
   );
 
   const sdpRequests: { authorization: string | null; contentType: string | null }[] = [];

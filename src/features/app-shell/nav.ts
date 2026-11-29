@@ -1,4 +1,11 @@
-import { ClipboardCheck, LayoutDashboard, type LucideIcon, Repeat2, Settings } from "lucide-react";
+import {
+  ClipboardCheck,
+  LayoutDashboard,
+  LineChart,
+  type LucideIcon,
+  Repeat2,
+  Settings,
+} from "lucide-react";
 
 export interface AppNavItem {
   label: string;
@@ -14,5 +21,6 @@ export const APP_NAV: AppNavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Exams", href: "/exams", icon: ClipboardCheck },
   { label: "Mistakes", href: "/mistakes", icon: Repeat2 },
+  { label: "Progress", href: "/progress", icon: LineChart },
   { label: "Settings", href: "/settings", icon: Settings },
 ];

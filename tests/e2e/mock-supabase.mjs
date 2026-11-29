@@ -98,6 +98,31 @@ function applyFilters(rows, searchParams) {
   );
 }
 
+/** PostgREST `order=col.desc,col2` and `limit=n`, applied after filtering. */
+function applyOrderAndLimit(rows, searchParams) {
+  let result = [...rows];
+  const order = searchParams.get("order");
+  if (order) {
+    const keys = order.split(",").map((part) => {
+      const [column, direction] = part.split(".");
+      return { column, descending: direction === "desc" };
+    });
+    result.sort((a, b) => {
+      for (const { column, descending } of keys) {
+        const left = a[column];
+        const right = b[column];
+        if (left === right) continue;
+        if (left === null || left === undefined) return 1;
+        if (right === null || right === undefined) return -1;
+        return (left < right ? -1 : 1) * (descending ? -1 : 1);
+      }
+      return 0;
+    });
+  }
+  const limit = Number(searchParams.get("limit"));
+  return Number.isInteger(limit) && limit > 0 ? result.slice(0, limit) : result;
+}
+
 const CATALOGUE = [
   {
     id: "00000000-0000-4000-8000-0000000000a1",
@@ -632,6 +657,75 @@ const server = createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
 
+      case "POST /__seed-progress": {
+        // SYNTHETIC finished sessions with their measured analytics and validated reports.
+        const body = await readJson(req);
+        const user = usersByEmail.get(String(body.email ?? "").toLowerCase());
+        if (!user) return send(res, 404, { message: "unknown user" });
+        const state = stateFor(user);
+        for (const item of body.sessions ?? []) {
+          const id = randomUUID();
+          const at = new Date(Date.now() - (item.days_ago ?? 0) * 86_400_000).toISOString();
+          state.sessions.push({
+            id,
+            kind: "practice",
+            mode: "friendly",
+            level: "B1",
+            status: "completed",
+            material_id: null,
+            topic: null,
+            focus_rule_key: null,
+            started_at: at,
+            ended_at: at,
+            duration_seconds: 600,
+            realtime_model: "gpt-realtime-2.1",
+            user_id: user.id,
+            created_at: at,
+            learning_materials: null,
+          });
+          state.analytics.push({
+            session_id: id,
+            user_id: user.id,
+            student_speaking_ms: item.student_ms,
+            teacher_speaking_ms: item.teacher_ms,
+            student_turns: 10,
+            words_spoken: 200,
+            words_per_minute: item.wpm ?? null,
+            long_pause_count: 1,
+            longest_pause_ms: 4000,
+            avg_response_latency_ms: item.latency_ms ?? null,
+            nudges_given: 0,
+          });
+          if (item.bands) {
+            const dimension = (band) => ({ band, comment: "", evidence: [] });
+            state.reports.push({
+              id: randomUUID(),
+              session_id: id,
+              user_id: user.id,
+              summary: "Synthetic report.",
+              strengths: [],
+              improvements: [],
+              recommended_next: null,
+              analysis_model: "gpt-5.5",
+              engine_version: "feedback-2026.11.2",
+              created_at: at,
+              metrics: {
+                version: 1,
+                dimensions: Object.fromEntries(
+                  Object.entries(item.bands).map(([key, band]) => [key, dimension(band)]),
+                ),
+                pronunciation: "not_assessed",
+                corrections: [],
+                vocabulary: [],
+                evidenceStored: true,
+                learnerWords: 200,
+              },
+            });
+          }
+        }
+        return send(res, 200, { ok: true });
+      }
+
       case "POST /__seed-mistakes": {
         // SYNTHETIC past mistakes, as validated reports would have stored them.
         const body = await readJson(req);
@@ -968,6 +1062,7 @@ const server = createServer(async (req, res) => {
               rows = applyFilters(state.examAttempts, url.searchParams);
             if (state && table === "exam_evaluations")
               rows = applyFilters(state.examEvaluations, url.searchParams);
+            rows = applyOrderAndLimit(rows, url.searchParams);
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1

@@ -19,6 +19,7 @@ import { ruleLabel } from "@/ai/evaluation/learning-feedback";
 import type { TranscriptTurn } from "@/lib/realtime/transcript";
 import { formatShortDuration } from "@/lib/utils/format";
 
+import { PronunciationSection, type PronunciationControl } from "./pronunciation-section";
 import type { LiveNotesState } from "./use-live-notes";
 
 function Section({
@@ -89,11 +90,14 @@ export function AssistantPanel({
   pauses,
   expressions,
   live = null,
+  pronunciation = null,
 }: {
   turns: readonly TranscriptTurn[];
   pauses: PauseMetrics;
   expressions: readonly Expression[];
   live?: LiveNotesState | null;
+  /** Lessons only (never exams). */
+  pronunciation?: PronunciationControl | null;
 }) {
   const learnerFinal = turns.filter((turn) => turn.role === "learner" && turn.status === "final");
   const metrics = useMemo(
@@ -127,6 +131,7 @@ export function AssistantPanel({
   return (
     <div className="space-y-7">
       {live ? <LiveNotesSection live={live} /> : null}
+      {pronunciation ? <PronunciationSection control={pronunciation} turns={turns} /> : null}
       <Section icon={Gauge} title="Your speaking (live)">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>

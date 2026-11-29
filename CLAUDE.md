@@ -116,7 +116,12 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - OpenAI request/event shapes are typed by the SDK (`openai/resources/realtime/*`);
   keep `events.test.ts`'s compatibility assertion and the `satisfies` fixtures compiling.
 - Steer the teacher with `steeringNote()` + `createResponse()`; never use
-  `response.instructions` (it replaces the session instructions).
+  `response.instructions` on a spoken reply (it replaces the session instructions).
+  Out-of-band text requests (`outOfBandTextResponse()`, `conversation: "none"`) may set
+  their own instructions; route them by `metadata.purpose` (`requestOutOfBand()`).
+- Pronunciation impressions are the realtime model's impression: labelled, ≤ 3, words the
+  learner said, no scores, not stored, never in exams. Charts use `TrendChart` (stored
+  data only, table view, keyboard reading).
 - Media is owned by `RealtimeSessionController`: every exit path calls `end()`, which
   stops the microphone. `RealtimeConnection` never stops tracks it did not create.
 - Low-confidence ASR spans (`overlapsLowConfidence`) and turns without logprobs are

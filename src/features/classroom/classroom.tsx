@@ -23,6 +23,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
 import type { Expression } from "@/ai/analysis/expressions";
 import type { AvatarKind } from "@/lib/avatar/types";
+import { PRONUNCIATION_PURPOSE, pronunciationInstructions } from "@/ai/analysis/pronunciation";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
 import { controlInstruction } from "@/ai/conversation/controls";
 import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
@@ -285,6 +286,15 @@ export function Classroom({
         subtitlesDefault={subtitlesEnabled}
         canExplain={session.mode !== "examiner"}
         liveNotes={session.kind !== "exam" && session.mode !== "examiner"}
+        onPronunciationCheck={
+          session.kind !== "exam" && session.mode !== "examiner"
+            ? () =>
+                controller.requestOutOfBand(
+                  PRONUNCIATION_PURPOSE,
+                  pronunciationInstructions(toLevel(session.level), supportLanguage),
+                )
+            : undefined
+        }
         onToggleMute={() => controller.setMuted(!snapshot.muted)}
         onInterrupt={() => controller.interrupt()}
         onControl={applyControl}

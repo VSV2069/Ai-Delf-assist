@@ -118,7 +118,9 @@ export function ReportView({
                 <Badge variant="outline">Not assessed</Badge>
               </div>
               <CardDescription>
-                A text transcript can’t judge pronunciation, so we don’t pretend to.
+                A text transcript can’t judge pronunciation, so we don’t pretend to. During a
+                lesson, ask “How is my pronunciation?” in the Assistant tab for the teacher’s
+                impression.
               </CardDescription>
             </CardHeader>
           </Card>

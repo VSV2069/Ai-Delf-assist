@@ -54,6 +54,7 @@ function snapshot(overrides: Partial<ClassroomSnapshot> = {}): ClassroomSnapshot
     pause: initialPauseState(),
     speechSpeed: 1,
     remoteStream: null,
+    outOfBand: {},
     ...overrides,
   };
 }

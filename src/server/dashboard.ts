@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  FEEDBACK_DIMENSIONS,
+  reportMetricsSchema,
+  type Band,
+  type FeedbackDimension,
+} from "@/ai/evaluation/learning-feedback";
 import type { CefrLevel } from "@/domain/cefr";
 import type { MainDifficulty } from "@/domain/learning";
 import {
@@ -32,6 +38,8 @@ export interface DashboardData {
   recentSessions: RecentSession[];
   weaknesses: Weakness[];
   recommendation: Recommendation | null;
+  /** Skill bands from the latest validated lesson report, if any. */
+  latestSkills: { sessionId: string; date: string; bands: Record<FeedbackDimension, Band> } | null;
 }
 
 const EMPTY_STATS: Stats = {
@@ -70,42 +78,56 @@ export async function getDashboardData(
   const supabase = await createSupabaseServerClient();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [statsResult, sessionsResult, completedResult, errorsResult, catalogueResult] =
-    await Promise.all([
-      supabase.rpc("get_dashboard_stats"),
-      supabase
-        .from("learning_sessions")
-        .select(
-          "id, kind, mode, level, status, topic, started_at, created_at, duration_seconds, learning_materials(title)",
-        )
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(5),
-      supabase
-        .from("learning_sessions")
-        .select("material_id")
-        .eq("user_id", user.id)
-        .eq("status", "completed")
-        .not("material_id", "is", null),
-      supabase
-        .from("grammar_errors")
-        .select("rule_key")
-        .eq("user_id", user.id)
-        .gte("created_at", since)
-        .limit(500),
-      supabase
-        .from("learning_materials")
-        .select("id, slug, kind, level, title, summary, estimated_minutes, content")
-        .in("kind", ["speaking_topic", "grammar_lesson"])
-        .eq("is_published", true),
-    ]);
+  const [
+    statsResult,
+    sessionsResult,
+    completedResult,
+    errorsResult,
+    catalogueResult,
+    reportResult,
+  ] = await Promise.all([
+    supabase.rpc("get_dashboard_stats"),
+    supabase
+      .from("learning_sessions")
+      .select(
+        "id, kind, mode, level, status, topic, started_at, created_at, duration_seconds, learning_materials(title)",
+      )
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("learning_sessions")
+      .select("material_id")
+      .eq("user_id", user.id)
+      .eq("status", "completed")
+      .not("material_id", "is", null),
+    supabase
+      .from("grammar_errors")
+      .select("rule_key")
+      .eq("user_id", user.id)
+      .gte("created_at", since)
+      .limit(500),
+    supabase
+      .from("learning_materials")
+      .select("id, slug, kind, level, title, summary, estimated_minutes, content")
+      .in("kind", ["speaking_topic", "grammar_lesson"])
+      .eq("is_published", true),
+    supabase
+      .from("session_reports")
+      .select("session_id, metrics, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   const firstError =
     statsResult.error ??
     sessionsResult.error ??
     completedResult.error ??
     errorsResult.error ??
-    catalogueResult.error;
+    catalogueResult.error ??
+    reportResult.error;
   if (firstError) throw new Error("Could not load your dashboard.", { cause: firstError });
 
   const recentSessions: RecentSession[] = (sessionsResult.data ?? []).map((session) => ({
@@ -144,10 +166,28 @@ export async function getDashboardData(
     catalogue,
   });
 
+  const metrics = reportResult.data
+    ? reportMetricsSchema.safeParse(reportResult.data.metrics)
+    : null;
+  const latestSkills =
+    reportResult.data && metrics?.success
+      ? {
+          sessionId: reportResult.data.session_id,
+          date: reportResult.data.created_at,
+          bands: Object.fromEntries(
+            FEEDBACK_DIMENSIONS.map((key) => [
+              key,
+              metrics.data.dimensions[key]?.band ?? "insufficient_evidence",
+            ]),
+          ) as Record<FeedbackDimension, Band>,
+        }
+      : null;
+
   return {
     stats: statsResult.data?.[0] ?? EMPTY_STATS,
     recentSessions,
     weaknesses,
     recommendation,
+    latestSkills,
   };
 }
