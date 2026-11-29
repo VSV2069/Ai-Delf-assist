@@ -126,6 +126,9 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   render inside the same `<Classroom>` component so `refresh()` keeps client state.
 - The camera is a local self-view (`useCamera`): never add video tracks to the
   realtime connection, never upload frames. Camera off must never affect the voice.
+- Avatars (`TeacherAvatar`, `src/lib/avatar`): keep the honest labels (`AVATAR_LABELS`)
+  and the fallback chain; Simli keys stay server-side (`/api/avatar/session`). The 3D
+  teacher is an original design — don't model it on an existing character.
 - E2E never calls OpenAI: `playwright.config.ts` points `OPENAI_BASE_URL` at the local
   stand-in and specs intercept `api.openai.com` (see `tests/e2e/classroom.spec.ts`).
   Never set `OPENAI_BASE_URL` in production.

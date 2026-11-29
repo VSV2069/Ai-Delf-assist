@@ -53,6 +53,7 @@ function snapshot(overrides: Partial<ClassroomSnapshot> = {}): ClassroomSnapshot
     providerErrors: 0,
     pause: initialPauseState(),
     speechSpeed: 1,
+    remoteStream: null,
     ...overrides,
   };
 }
@@ -170,6 +171,8 @@ describe("LiveClassroom", () => {
     render(
       <TooltipProvider>
         <LiveClassroom
+          sessionId="s-1"
+          avatar="three_d"
           snapshot={snapshot()}
           teacherName="Camille"
           syncLabel="Transcript saved"
@@ -205,6 +208,8 @@ describe("LiveClassroom", () => {
     render(
       <TooltipProvider>
         <LiveClassroom
+          sessionId="s-1"
+          avatar="three_d"
           snapshot={snapshot({ speechSpeed: 0.6 })}
           teacherName="Camille"
           syncLabel=""

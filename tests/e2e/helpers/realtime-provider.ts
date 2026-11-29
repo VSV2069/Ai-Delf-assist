@@ -53,7 +53,22 @@ export async function installProvider(
         const connection = ++provider.connections;
         const peer = new RTCPeerConnection();
         current = peer;
-        const tone = new AudioContext().createMediaStreamDestination();
+        // The "teacher's voice": a syllable-like pulsing tone, so lip-sync has something to follow.
+        const audio = new AudioContext();
+        const tone = audio.createMediaStreamDestination();
+        const oscillator = audio.createOscillator();
+        oscillator.frequency.value = 220;
+        const envelope = audio.createGain();
+        envelope.gain.value = 0;
+        const pulse = audio.createOscillator();
+        pulse.frequency.value = 3;
+        const depth = audio.createGain();
+        depth.gain.value = 0.35;
+        pulse.connect(depth).connect(envelope.gain);
+        oscillator.connect(envelope).connect(tone);
+        oscillator.start();
+        pulse.start();
+        void audio.resume();
         for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
         peer.ontrack = ({ track }) => provider.trackKinds.push(track.kind);
         peer.ondatachannel = ({ channel }) => {

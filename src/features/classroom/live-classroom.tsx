@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CAMERA_ERROR_MESSAGES } from "@/lib/media/camera";
+import type { AvatarKind } from "@/lib/avatar/types";
 import type { ClassroomSnapshot } from "@/lib/realtime/session-controller";
 import type { TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
 
@@ -25,6 +26,8 @@ type PanelTab = "transcript" | "assistant";
 const SWIPE_DISTANCE = 60;
 
 export interface LiveClassroomProps {
+  sessionId: string;
+  avatar: AvatarKind;
   snapshot: ClassroomSnapshot;
   teacherName: string;
   syncLabel: string;
@@ -37,6 +40,8 @@ export interface LiveClassroomProps {
   onInterrupt: () => void;
   onControl: (control: TeacherControl) => void;
   onEnd: () => void;
+  /** The avatar plays the voice itself (Simli): mute the other playback. */
+  onAvatarOwnsAudio?: (owns: boolean) => void;
 }
 
 /**
@@ -99,6 +104,9 @@ export function LiveClassroom(props: LiveClassroomProps) {
       <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="space-y-3">
           <TeacherStage
+            sessionId={props.sessionId}
+            avatar={props.avatar}
+            onAvatarOwnsAudio={props.onAvatarOwnsAudio}
             snapshot={snapshot}
             teacherName={props.teacherName}
             showSubtitles={subtitles}

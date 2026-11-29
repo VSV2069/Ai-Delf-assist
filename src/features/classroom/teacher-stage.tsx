@@ -1,14 +1,16 @@
 "use client";
 
 import { Mic, Video, WifiOff } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
+import { AVATAR_LABELS, type AvatarKind } from "@/lib/avatar/types";
 import type { ClassroomSnapshot } from "@/lib/realtime/session-controller";
 import { cn } from "@/lib/utils/cn";
+
+import { TeacherAvatar } from "./teacher-avatar";
 
 function SelfView({ stream }: { stream: MediaStream }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -39,18 +41,29 @@ export function currentCaption(snapshot: ClassroomSnapshot): string | null {
 }
 
 export function TeacherStage({
+  sessionId,
+  avatar,
   snapshot,
   teacherName,
   showSubtitles,
   cameraStream,
   warning,
+  onAvatarOwnsAudio,
 }: {
+  sessionId: string;
+  avatar: AvatarKind;
   snapshot: ClassroomSnapshot;
   teacherName: string;
   showSubtitles: boolean;
   cameraStream: MediaStream | null;
   warning: string | null;
+  onAvatarOwnsAudio?: (owns: boolean) => void;
 }) {
+  const [kind, setKind] = useState<AvatarKind>(avatar);
+  const label = AVATAR_LABELS[kind];
+  const interruptions = snapshot.transcript.turns.filter(
+    (turn) => turn.role === "teacher" && turn.status === "interrupted",
+  ).length;
   const { transcript, muted } = snapshot;
   const activity = transcript.learnerSpeaking
     ? "Listening to you…"
@@ -85,20 +98,27 @@ export function TeacherStage({
         </Alert>
       ) : null}
 
-      <TeacherPortrait speaking={transcript.teacherSpeaking} />
+      <TeacherAvatar
+        sessionId={sessionId}
+        preferred={avatar}
+        stream={snapshot.remoteStream}
+        speaking={transcript.teacherSpeaking}
+        listening={transcript.learnerSpeaking}
+        interruptions={interruptions}
+        onKindChange={setKind}
+        onOwnsAudioChange={onAvatarOwnsAudio}
+      />
       <div className="space-y-2 text-center">
         <p className="font-medium">
           {teacherName} <span className="text-muted-foreground">· AI teacher</span>
         </p>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Badge variant="outline" tabIndex={0}>
-              Illustrated teacher
+            <Badge variant="outline" tabIndex={0} data-testid="avatar-label">
+              {label.badge}
             </Badge>
           </TooltipTrigger>
-          <TooltipContent>
-            No video avatar is configured. {teacherName} is an AI voice, not a real person.
-          </TooltipContent>
+          <TooltipContent>{label.tooltip}</TooltipContent>
         </Tooltip>
       </div>
       <p

@@ -144,7 +144,7 @@ conversation engine is unit-testable and provider-independent.
 | `POST /api/realtime/client-secret` | 7     | Mint an OpenAI client secret for a session                       |
 | `POST /api/sessions/:id/messages`  | 8     | Idempotent batched transcript persistence                        |
 | `POST /api/sessions/:id/evaluate`  | 9     | Write the learning report once (validated, idempotent)           |
-| `POST /api/avatar/session`         | 11    | Mint avatar provider session token                               |
+| `POST /api/avatar/session`         | 11    | Mint a Simli session token (key stays on the server)             |
 | `POST /api/exams/attempts` …       | 13–14 | Exam lifecycle and evaluation                                    |
 
 ## 7. Realtime classroom data flow
@@ -273,3 +273,8 @@ configured; the UI uses it to show honest "not configured" states.
 | 60  | Single-key shortcuts with a help dialog, ignored while typing or with modifiers                                 | Fast for keyboard users without hijacking browser shortcuts.                                                                                          |
 | 61  | axe-core (WCAG 2.1 A/AA) in the E2E suite                                                                       | Accessibility regressions fail the build like any other bug.                                                                                          |
 | 62  | `*-soft-foreground` text tokens for soft status backgrounds                                                     | Badges meet 4.5:1 contrast in light and dark themes.                                                                                                  |
+| 63  | Built-in avatar drawn with Three.js from primitives, lazy-loaded                                                | No paid service, no external assets to license; the character is original.                                                                            |
+| 64  | Lip-sync from voice loudness (RMS), not visemes                                                                 | Works with any voice stream and needs no extra provider events; honest for a stylised face.                                                           |
+| 65  | Avatar fallback chain Simli → 3D → illustration, labelled at each step                                          | Learners always have a teacher face; nothing is passed off as more real than it is.                                                                   |
+| 66  | Simli REST calls made by our server, SDK used only in the browser                                               | The API key never leaves the server; mirrors the SDK's own helpers exactly.                                                                           |
+| 67  | When an avatar plays the voice itself, the controller mutes its own playback                                    | Lip-sync stays aligned and the learner never hears the voice twice.                                                                                   |

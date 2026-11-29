@@ -57,6 +57,7 @@ async function ClassroomContent({ params }: { params: Promise<{ sessionId: strin
       subtitlesEnabled={data.subtitlesEnabled}
       supportLanguage={data.supportLanguage}
       expressions={data.expressions}
+      avatar={data.avatar}
     />
   );
 }

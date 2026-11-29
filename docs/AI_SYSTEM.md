@@ -359,3 +359,28 @@ The OpenAI remote audio track is the single voice source. It plays through an
 
 When a realistic avatar renders its own audio, the `<audio>` element is muted to avoid
 double playback.
+
+### 6.1 Implementation (Day 11)
+
+| Renderer                          | When                                                             | Notes                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Animated 3D teacher** (default) | `AVATAR_PROVIDER=none` (or Simli not fully configured, or Tavus) | Original stylised character drawn with Three.js 0.187 in the browser (`src/lib/avatar/three-teacher.ts`), lazy-loaded. Mouth from the RMS loudness of the teacher's remote stream (Web Audio analyser, not connected to the speakers, nothing recorded), fast-attack/slow-release smoothing, natural blinks, gentle idle head motion disabled with `prefers-reduced-motion`. Labelled "Animated 3D teacher". |
+| **Illustration**                  | WebGL unavailable / renderer failure                             | `TeacherPortrait`, labelled "Illustrated teacher".                                                                                                                                                                                                                                                                                                                                                           |
+| **Simli**                         | `AVATAR_PROVIDER=simli` + `SIMLI_API_KEY` + `SIMLI_FACE_ID`      | Labelled "AI video avatar". Falls back to the 3D teacher on any failure or after 20 s without `start`.                                                                                                                                                                                                                                                                                                       |
+
+**Simli verification record (2026-11-29).** `docs.simli.com` and `api.simli.ai` are
+blocked in the build environment, so the facts below come from the official
+`simli-client@3.2.0` package (types and compiled source), not memory:
+`generateSimliSessionToken({ config, apiKey })` = `POST {base}/compose/token` with header
+`x-simli-api-key` and the config as JSON → `{ session_token, warnings }`;
+`generateIceServers(apiKey)` = `GET {base}/compose/ice` (falls back to Google STUN);
+`new SimliClient(session_token, videoEl, audioEl, iceServers, logLevel, "livekit")`,
+`start()`, `stop()`, `listenToMediastreamTrack(track)`, `ClearBuffer()`, events `start`,
+`error`, `startup_error`, `speaking`, `silent`. Base `https://api.simli.ai`. We call the two
+REST endpoints from our server (`POST /api/avatar/session`, rate-limited, own active
+session only), so the API key never reaches the browser; the browser SDK receives only the
+session token. The adapter is type-checked against the SDK class. **Not yet run live** — a
+real Simli key and network access are needed; until then it is "implemented, unverified".
+
+Tavus echo mode is **not implemented** (it needs the Daily SDK and audio re-encoding);
+`AVATAR_PROVIDER=tavus` uses the built-in teacher and `/setup` says so.

@@ -104,9 +104,10 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> — hosting of the web application.
           </li>
           <li>
-            <strong>Avatar provider</strong> — when a realistic video teacher is enabled, the
-            provider receives your teacher’s generated audio to animate the face. It does not
-            receive your voice or your camera.
+            <strong>Avatar provider</strong> — the default animated teacher is drawn in your browser
+            and sends nothing anywhere. When a realistic video teacher is enabled, the provider
+            receives your teacher’s generated audio to animate the face. It does not receive your
+            voice or your camera.
           </li>
         </ul>
       </section>

@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
 import type { Expression } from "@/ai/analysis/expressions";
+import type { AvatarKind } from "@/lib/avatar/types";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
 import { controlInstruction } from "@/ai/conversation/controls";
 import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
@@ -52,6 +53,8 @@ export interface ClassroomProps {
   supportLanguage: SupportLanguage;
   /** Expressions suggested by the lesson (empty for free practice). */
   expressions?: readonly Expression[];
+  /** Avatar chosen by the server for this deployment. */
+  avatar?: AvatarKind;
 }
 
 type FinishState =
@@ -103,6 +106,7 @@ export function Classroom({
   subtitlesEnabled,
   supportLanguage,
   expressions = [],
+  avatar = "three_d",
 }: ClassroomProps) {
   // Construction is pure (no browser APIs), so it is safe during render; the
   // audio element is created on first connect, after the learner clicked "Join".
@@ -282,6 +286,9 @@ export function Classroom({
   } else {
     body = (
       <LiveClassroom
+        sessionId={session.id}
+        avatar={avatar}
+        onAvatarOwnsAudio={(owns) => controller.setTeacherAudioMuted(owns)}
         snapshot={snapshot}
         teacherName={TEACHER_NAME}
         syncLabel={SYNC_LABELS[syncStatus]}

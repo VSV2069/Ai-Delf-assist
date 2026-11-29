@@ -27,7 +27,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ✅   |
 |   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ✅   |
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ✅   |
-|  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ⬜   |
+|  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ✅   |
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   ⬜   |
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ⬜   |
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ⬜   |
@@ -296,17 +296,24 @@ the app.
   camera on/off with the provider receiving audio only, blocked camera with voice
   continuing, shortcuts, swipe and the accessibility audit.
 
-### Day 11 — Avatar abstraction, fallback teacher & Simli
+### Day 11 — Avatar abstraction, 3D teacher & Simli ✅
 
-- `AvatarProvider` interface decoupled from the conversation engine.
-- Illustrated fallback teacher animated from the teacher audio level — labelled
-  "Illustrated teacher" (never presented as a realistic avatar).
-- Simli adapter (lip-sync from the OpenAI remote audio track); Tavus echo-mode adapter
-  evaluated behind the same interface. Provider tokens minted server-side.
-- **Owner decision (2026-11-29):** ship both — a browser-rendered 3D teacher (Three.js,
-  mouth driven by the teacher's audio level, works without any key, labelled as an
-  animated teacher) as the default, and Simli as the realistic option when
-  `SIMLI_API_KEY`/`SIMLI_FACE_ID` are set. Original character design only.
+- Owner decision (2026-11-29): a keyless animated 3D teacher by default plus Simli when
+  configured; original character design only.
+- Avatar abstraction (`src/lib/avatar/types.ts`, `TeacherAvatar`): the engine knows
+  nothing about avatars; the controller exposes the teacher's remote stream and can mute
+  its own playback when an avatar plays the voice. Fallback chain Simli → 3D →
+  illustration, each labelled ("AI video avatar" / "Animated 3D teacher" / "Illustrated
+  teacher") with a "not a real person" tooltip.
+- 3D teacher (Three.js 0.187, lazy-loaded, disposed on leave): lip-sync from the voice's
+  loudness, blinks, idle motion off with reduced motion, attentive tilt while you speak.
+- Simli: `POST /api/avatar/session` (key stays on the server; token + ICE as the SDK does),
+  browser adapter on `simli-client@3.2.0` (voice track streamed, `ClearBuffer()` on
+  barge-in, own audio → our playback muted, 20 s start timeout → 3D fallback).
+- Verified: **402 unit tests** (+17), **62 Playwright E2E** (desktop + mobile) incl. the 3D
+  teacher rendering with WebGL in Chromium and its mouth following the provider's pulsing
+  voice; the provider still receives audio only.
+- **Not verified here:** a live Simli session (key + network needed); Tavus not implemented.
 
 ## Phase 4 — DELF/DALF engine
 
@@ -387,6 +394,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                    |
 |  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                      |
 |   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                              |
 |   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                 |

@@ -61,6 +61,8 @@ export interface ClassroomSnapshot {
   pause: PauseState;
   /** Current teacher speed (plan value until "Slow down" is used). */
   speechSpeed: number | null;
+  /** The teacher's voice stream while connected (avatars read it; never recorded). */
+  remoteStream: MediaStream | null;
 }
 
 /** Credential failures a retry cannot fix. */
@@ -125,7 +127,9 @@ export class RealtimeSessionController {
     providerErrors: 0,
     pause: initialPauseState(),
     speechSpeed: null,
+    remoteStream: null,
   };
+  private teacherAudioMuted = false;
   private pauseTimer: ReturnType<typeof setInterval> | null = null;
   private microphone: MediaStream | null = null;
   private connection: Connection | null = null;
@@ -198,6 +202,17 @@ export class RealtimeSessionController {
     return sent;
   }
 
+  /**
+   * Silences our playback of the teacher's voice when an avatar plays it
+   * itself (in sync with its video), to avoid hearing it twice.
+   */
+  setTeacherAudioMuted(muted: boolean): void {
+    this.teacherAudioMuted = muted;
+    if (this.audio) this.audio.muted = muted;
+    const { audioElement } = this.options;
+    if (audioElement && typeof audioElement !== "function") audioElement.muted = muted;
+  }
+
   setMuted(muted: boolean): void {
     this.update({ muted });
     this.applyMute();
@@ -239,6 +254,10 @@ export class RealtimeSessionController {
     const connection = createConnection({
       stream: microphone,
       audioElement: this.resolveAudioElement(),
+      onRemoteStream: (stream) => {
+        if (generation === this.generation || stream === null)
+          this.update({ remoteStream: stream });
+      },
       getClientSecret: async (signal) => {
         const credentials = await fetchCredentials(this.options.sessionId, signal);
         if (generation === this.generation) {
@@ -382,6 +401,7 @@ export class RealtimeSessionController {
     if (!this.audio) {
       this.audio = new Audio();
       this.audio.autoplay = true;
+      this.audio.muted = this.teacherAudioMuted;
     }
     return this.audio;
   }

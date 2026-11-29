@@ -48,6 +48,8 @@ export interface RealtimeConnectionOptions {
   onStatusChange?: (status: ConnectionStatus, error?: RealtimeConnectionError) => void;
   /** Messages that failed validation (counted, never shown). */
   onInvalidMessage?: () => void;
+  /** The teacher's voice stream (for avatars: lip-sync and audio level). */
+  onRemoteStream?: (stream: MediaStream | null) => void;
   createPeerConnection?: () => RTCPeerConnection;
   fetch?: typeof fetch;
   baseUrl?: string;
@@ -129,6 +131,7 @@ export class RealtimeConnection {
       // Detached elements need an explicit play(); rejection (autoplay policy) is non-fatal.
       const playing: unknown = audio.play?.();
       if (playing instanceof Promise) playing.catch(() => {});
+      this.options.onRemoteStream?.(remote);
     };
     for (const track of this.options.stream.getAudioTracks()) {
       peer.addTrack(track, this.options.stream);
@@ -217,6 +220,7 @@ export class RealtimeConnection {
       peer.close();
     }
     this.options.audioElement.srcObject = null;
+    this.options.onRemoteStream?.(null);
   }
 
   private setStatus(status: ConnectionStatus, error?: RealtimeConnectionError): void {

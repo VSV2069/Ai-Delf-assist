@@ -41,6 +41,8 @@ const serverEnvSchema = z.object({
   ),
   SIMLI_API_KEY: optionalString,
   SIMLI_FACE_ID: optionalString,
+  // Testing / proxies only. Defaults to the SDK's https://api.simli.ai.
+  SIMLI_BASE_URL: optionalString.pipe(z.url().optional()),
   TAVUS_API_KEY: optionalString,
   TAVUS_REPLICA_ID: optionalString,
   TAVUS_PERSONA_ID: optionalString,
@@ -115,7 +117,11 @@ export function requireSimli(env: ServerEnv = getServerEnv()) {
   if (missing.length > 0) {
     throw new MissingConfigurationError("Simli avatar", missing);
   }
-  return { apiKey: env.SIMLI_API_KEY as string, faceId: env.SIMLI_FACE_ID as string };
+  return {
+    apiKey: env.SIMLI_API_KEY as string,
+    faceId: env.SIMLI_FACE_ID as string,
+    baseURL: env.SIMLI_BASE_URL ?? "https://api.simli.ai",
+  };
 }
 
 export function requireTavus(env: ServerEnv = getServerEnv()) {

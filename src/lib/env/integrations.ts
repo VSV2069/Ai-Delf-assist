@@ -28,13 +28,14 @@ export function getIntegrationStatuses(env: ServerEnv = getServerEnv()): Integra
   const avatarRequired = {
     none: [],
     simli: ["SIMLI_API_KEY", "SIMLI_FACE_ID"],
-    tavus: ["TAVUS_API_KEY", "TAVUS_REPLICA_ID"],
+    // Tavus is not supported yet: the built-in teacher is used whatever its keys.
+    tavus: [],
   } as const satisfies Record<ServerEnv["AVATAR_PROVIDER"], readonly (keyof ServerEnv)[]>;
   const avatarMissing = avatarRequired[env.AVATAR_PROVIDER].filter((key) => !env[key]);
   const avatarLabels: Record<ServerEnv["AVATAR_PROVIDER"], string> = {
-    none: "Avatar (built-in fallback)",
+    none: "Avatar (built-in animated 3D teacher)",
     simli: "Simli realistic avatar",
-    tavus: "Tavus realistic avatar",
+    tavus: "Tavus avatar (not supported yet)",
   };
 
   return [
@@ -64,7 +65,10 @@ export function getIntegrationStatuses(env: ServerEnv = getServerEnv()): Integra
       label: avatarLabels[env.AVATAR_PROVIDER],
       state: avatarMissing.length === 0 ? "configured" : "missing",
       missing: [...avatarMissing],
-      fallback: "A clearly labelled illustrated fallback teacher is used.",
+      fallback:
+        env.AVATAR_PROVIDER === "tavus"
+          ? "Tavus isn’t supported yet; the built-in animated 3D teacher is used."
+          : "The built-in animated 3D teacher is used (an illustration where WebGL is unavailable), clearly labelled.",
     },
   ];
 }
