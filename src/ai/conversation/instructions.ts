@@ -12,7 +12,7 @@ import { firstNameForPrompt, sanitizeForPrompt } from "./sanitize";
 import type { ConversationContext, SessionPlan } from "./types";
 
 /** Bump when the composed instructions change meaningfully (stored with sessions). */
-export const ENGINE_VERSION = "conv-2026.11.1";
+export const ENGINE_VERSION = "conv-2026.11.2";
 
 const MAX_RECURRING_ISSUES = 3;
 
@@ -100,6 +100,15 @@ function activityBlock(ctx: ConversationContext): string {
         ctx.learner.objective &&
           `Learner's goal: ${LEARNING_OBJECTIVE_LABELS[ctx.learner.objective]}.`,
         `Preferred register: ${CONVERSATION_STYLE_LABELS[ctx.style]}.`,
+      ]);
+    case "rule_practice":
+      return section(`Activity: targeted practice — ${activity.ruleLabel}`, [
+        `The learner chose to practise « ${activity.ruleLabel} » (a ${activity.ruleLevel} point) because it came up in their recent mistakes.`,
+        "Keep it a real conversation: ask everyday questions whose natural answers need this structure, one at a time.",
+        "When the learner gets it wrong, recast the sentence correctly in your reply; after a few answers, give one short, simple tip on this point.",
+        "Never turn it into a grammar lecture or a drill list.",
+        ctx.learner.objective &&
+          `Learner's goal: ${LEARNING_OBJECTIVE_LABELS[ctx.learner.objective]}.`,
       ]);
     case "placement":
       return section("Activity: placement conversation", [

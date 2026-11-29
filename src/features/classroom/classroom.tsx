@@ -284,6 +284,7 @@ export function Classroom({
         expressions={expressions}
         subtitlesDefault={subtitlesEnabled}
         canExplain={session.mode !== "examiner"}
+        liveNotes={session.kind !== "exam" && session.mode !== "examiner"}
         onToggleMute={() => controller.setMuted(!snapshot.muted)}
         onInterrupt={() => controller.interrupt()}
         onControl={applyControl}

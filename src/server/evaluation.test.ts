@@ -102,6 +102,24 @@ afterEach(() => {
 const deps = () => ({ generate: () => generate as never });
 
 describe("evaluateSession", () => {
+  it("never stores a mistake from a turn without recognition confidence", async () => {
+    arrange({
+      messages: [
+        storedMessages[0],
+        { ...storedMessages[1], low_confidence_spans: null }, // no logprobs: unknown
+      ],
+    });
+    await evaluateSession(user, SESSION_ID, {}, deps());
+    const request = generate.mock.calls[0]?.[0] as { input: string };
+    expect(request.input).toContain(`L1 [unverified]: ${learnerText}`);
+    expect(admin.calls.some((call) => call.table === "grammar_errors")).toBe(false);
+    // Still quotable as evidence.
+    const report = admin.calls.find((call) => call.table === "session_reports");
+    expect(report?.payload).toMatchObject({
+      metrics: { dimensions: { grammar: { evidence: ["j'ai resté à la maison"] } } },
+    });
+  });
+
   it("writes a validated report and the clearly heard mistakes with the secret-key client", async () => {
     arrange();
     await expect(evaluateSession(user, SESSION_ID, {}, deps())).resolves.toEqual({ created: true });

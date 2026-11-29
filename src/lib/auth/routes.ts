@@ -14,6 +14,7 @@ export const PROTECTED_PREFIXES = [
   "/exam",
   "/exams",
   "/learn",
+  "/mistakes",
   "/progress",
   "/reports",
   "/settings",

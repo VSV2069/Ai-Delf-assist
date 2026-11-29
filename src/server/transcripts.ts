@@ -69,7 +69,8 @@ export interface StoredTurn {
   role: "learner" | "teacher";
   text: string;
   sequence: number;
-  lowConfidenceSpans: { start: number; end: number }[];
+  /** Null when the recogniser gave no confidence (learner) or for teacher turns. */
+  lowConfidenceSpans: { start: number; end: number }[] | null;
 }
 
 /** The session's stored transcript, in order (empty if none or storage off). */
@@ -101,6 +102,6 @@ export async function loadStoredTurns(
         ? (row.low_confidence_spans as { start: number; end: number }[]).filter(
             (span) => typeof span?.start === "number" && typeof span?.end === "number",
           )
-        : [],
+        : null,
     }));
 }

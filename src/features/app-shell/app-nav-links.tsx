@@ -22,17 +22,24 @@ export function AppNavList({
   pathname,
 }: AppNavLinksProps & { pathname: string | null }) {
   return (
-    <ul className={cn("flex gap-1", orientation === "vertical" ? "flex-col" : "flex-row")}>
+    <ul
+      className={cn(
+        "flex gap-1",
+        // Phones: fit the row, or scroll it on its own on narrow screens — never the page.
+        orientation === "vertical" ? "flex-col" : "-mx-1 flex-row overflow-x-auto px-1",
+      )}
+    >
       {APP_NAV.map((item) => {
         const active =
           pathname !== null && (pathname === item.href || pathname.startsWith(`${item.href}/`));
         return (
-          <li key={item.href}>
+          <li key={item.href} className={orientation === "horizontal" ? "shrink-0" : undefined}>
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center rounded-lg py-2 text-sm font-medium whitespace-nowrap transition-colors",
+                orientation === "vertical" ? "gap-3 px-3" : "gap-2 px-2.5",
                 active
                   ? "bg-card text-foreground shadow-xs ring-1 ring-border"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",

@@ -3,6 +3,7 @@ import "server-only";
 import {
   grammarFocusActivity,
   freePracticeActivity,
+  rulePracticeActivity,
   placementActivity,
   topicActivity,
 } from "@/ai/conversation/activities";
@@ -81,6 +82,8 @@ export async function buildConversationContext(
         : grammarFocusActivity(materialResult.data.title, content.data);
   } else if (session.materialId) {
     throw new ApiError("NOT_FOUND", "This lesson is not available.");
+  } else if (session.focusRuleKey && isLanguageRuleKey(session.focusRuleKey)) {
+    activity = rulePracticeActivity(session.focusRuleKey);
   } else {
     activity = freePracticeActivity(session.topic);
   }

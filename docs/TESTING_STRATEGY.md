@@ -85,6 +85,14 @@ name is `exam_evaluation`, and stores `exam_evaluations` only for secret-key req
 `__provider.emit()` and checks segmentation, the dropped invented quote and
 pronunciation rating, the partial estimate, axe on the report and the history links.
 
+### Live notes and mistakes
+
+`/openai/v1/responses` answers `turn_analysis` requests with `/__turn-output` (default:
+no issues) and logs them separately (`/__turn-requests`), so report assertions are
+unaffected. `/__seed-mistakes` stores SYNTHETIC past mistakes for the tracker.
+`tests/e2e/live-notes.spec.ts` and `tests/e2e/mistakes.spec.ts` cover them. Axe audits
+wait for the streamed page title first (otherwise `document-title` flakes).
+
 ### Text-to-speech stand-in
 
 `POST /openai/v1/audio/speech` records the request (`/__speech-requests`) and returns a

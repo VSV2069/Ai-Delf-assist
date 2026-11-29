@@ -6,7 +6,7 @@ import type { SupportLanguage, TeacherMode } from "@/domain/learning";
 
 import {
   clip,
-  isClearlyHeard,
+  isSafeToCorrect,
   isLearnerQuote,
   learnerTexts,
   normalizeForMatch,
@@ -22,7 +22,7 @@ import {
  * point at text that was heard clearly, unknown rule keys are normalised.
  * Practice feedback only: never an exam score, never "official".
  */
-export const FEEDBACK_ENGINE_VERSION = "feedback-2026.11.1";
+export const FEEDBACK_ENGINE_VERSION = "feedback-2026.11.2";
 
 /** Below this many learner words there is too little to evaluate. */
 export const MIN_WORDS_FOR_FEEDBACK = 15;
@@ -54,8 +54,8 @@ export type IssueCategory = (typeof ISSUE_CATEGORIES)[number];
 export interface FeedbackTurn {
   role: "learner" | "teacher";
   text: string;
-  /** Character spans the speech recogniser was unsure about (learner turns). */
-  lowConfidenceSpans?: readonly { start: number; end: number }[];
+  /** Unclear spans (learner turns); null/absent = recognition confidence unknown. */
+  lowConfidenceSpans?: readonly { start: number; end: number }[] | null;
 }
 
 export interface FeedbackInput {
@@ -170,6 +170,7 @@ export function buildFeedbackRequest(input: FeedbackInput): {
     "- Evaluate only the learner's turns (L1, L2…). Teacher turns are context.",
     "- Evidence and corrections must quote the learner exactly: copy a short excerpt (max 120 characters) character for character from one learner turn, without the ⟦ ⟧ markers.",
     "- Text inside ⟦ ⟧ was not heard clearly by speech recognition. Never correct it and never use it as evidence.",
+    "- Turns marked [unverified] have no recognition confidence and may be misheard: never correct them (they can still be quoted as evidence).",
     "- Speech recognition may have normalised spelling and punctuation: do not correct spelling, accents, capitals or punctuation.",
     "- Pronunciation cannot be judged from text: do not comment on it.",
     "- For each dimension give a band: below_level, at_level, above_level, or insufficient_evidence when the transcript does not show enough. Every band other than insufficient_evidence needs 1–3 evidence quotes.",
@@ -183,7 +184,9 @@ export function buildFeedbackRequest(input: FeedbackInput): {
 
   let learnerIndex = 0;
   const lines = input.turns.map((turn) =>
-    turn.role === "teacher" ? `T: ${turn.text}` : `L${++learnerIndex}: ${withUnclearMarkers(turn)}`,
+    turn.role === "teacher"
+      ? `T: ${turn.text}`
+      : `L${++learnerIndex}${Array.isArray(turn.lowConfidenceSpans) ? "" : " [unverified]"}: ${withUnclearMarkers(turn)}`,
   );
   const body = [
     `Activity: ${input.activityTitle}`,
@@ -269,8 +272,8 @@ export function validateFeedback(
     if (correction.confidence < MIN_CORRECTION_CONFIDENCE) continue;
     if (!original || !corrected || normalizeForMatch(original) === normalizeForMatch(corrected))
       continue;
-    // Never report text the recogniser was unsure about as a learner mistake.
-    if (!isClearlyHeard(original, texts)) continue;
+    // Never report text the recogniser was unsure about — or gave no confidence for — as a mistake.
+    if (!isSafeToCorrect(original, texts)) continue;
     const key = normalizeForMatch(original);
     if (seen.has(key)) continue;
     seen.add(key);

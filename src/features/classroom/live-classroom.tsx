@@ -19,6 +19,7 @@ import { TeacherStage } from "./teacher-stage";
 import { TranscriptPanel } from "./transcript-panel";
 import { useCamera } from "./use-camera";
 import { useClassroomShortcuts, type Shortcut } from "./use-classroom-shortcuts";
+import { useLiveNotes } from "./use-live-notes";
 
 export type TeacherControl = "repeat_question" | "slow_down" | "explain";
 type PanelTab = "transcript" | "assistant";
@@ -36,6 +37,8 @@ export interface LiveClassroomProps {
   expressions: readonly Expression[];
   subtitlesDefault: boolean;
   canExplain: boolean;
+  /** Live notes after each turn (lessons only, never exams). */
+  liveNotes: boolean;
   onToggleMute: () => void;
   onInterrupt: () => void;
   onControl: (control: TeacherControl) => void;
@@ -52,6 +55,7 @@ export interface LiveClassroomProps {
 export function LiveClassroom(props: LiveClassroomProps) {
   const { snapshot } = props;
   const camera = useCamera();
+  const live = useLiveNotes(props.sessionId, snapshot.transcript.turns, props.liveNotes);
   const [tab, setTab] = useState<PanelTab>("transcript");
   const [subtitles, setSubtitles] = useState(props.subtitlesDefault);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -138,6 +142,12 @@ export function LiveClassroom(props: LiveClassroomProps) {
               </TabsTrigger>
               <TabsTrigger value="assistant">
                 <Sparkles /> Assistant
+                {live.notes.length > 0 ? (
+                  <span className="tabular rounded-full bg-brand-soft px-1.5 text-xs text-brand-soft-foreground">
+                    {live.notes.length}
+                    <span className="sr-only"> live notes</span>
+                  </span>
+                ) : null}
               </TabsTrigger>
             </TabsList>
             <span className="text-xs text-muted-foreground">{props.syncLabel}</span>
@@ -164,6 +174,7 @@ export function LiveClassroom(props: LiveClassroomProps) {
                 turns={snapshot.transcript.turns}
                 pauses={snapshot.pause.metrics}
                 expressions={props.expressions}
+                live={props.liveNotes ? live : null}
               />
             </TabsContent>
           </div>

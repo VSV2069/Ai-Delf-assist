@@ -12,6 +12,7 @@ const baseEnv: ServerEnv = {
   OPENAI_TRANSCRIPTION_MODEL: undefined,
   OPENAI_ANALYSIS_MODEL: undefined,
   OPENAI_TTS_MODEL: undefined,
+  OPENAI_LIVE_ANALYSIS_MODEL: undefined,
   AVATAR_PROVIDER: "none",
   SIMLI_API_KEY: undefined,
   SIMLI_FACE_ID: undefined,

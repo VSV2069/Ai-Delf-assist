@@ -14,9 +14,9 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { isLanguageRuleKey, LANGUAGE_RULES } from "@/domain/language-rules";
 import { TEACHER_MODE_INFO } from "@/domain/learning";
 import type { Recommendation, Weakness } from "@/domain/recommendations";
+import { ruleDisplayLabel } from "@/domain/weaknesses";
 import { formatDuration, formatSessionDate, frenchTypography } from "@/lib/utils/format";
 import { StartSessionButton } from "@/features/classroom/start-session-button";
 import type { RecentSession } from "@/server/dashboard";
@@ -101,14 +101,6 @@ export function RecommendationCard({
   );
 }
 
-const UPCOMING_ACTIONS = [
-  {
-    icon: Repeat2,
-    title: "Review mistakes",
-    description: "Targeted practice on recurring errors.",
-  },
-] as const;
-
 /** Free practice is live; areas that haven't shipped are labelled as upcoming. */
 export function QuickActions({ classroomAvailable }: { classroomAvailable: boolean }) {
   return (
@@ -152,23 +144,22 @@ export function QuickActions({ classroomAvailable }: { classroomAvailable: boole
             </Link>
           </span>
         </li>
-        {UPCOMING_ACTIONS.map((action) => (
-          <li
-            key={action.title}
-            className="flex items-start gap-3 rounded-2xl border border-dashed bg-card/60 p-4"
-          >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
-              <action.icon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 space-y-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{action.title}</span>
-                <Badge variant="secondary">Coming soon</Badge>
+        <li className="flex items-start gap-3 rounded-2xl border bg-card p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft">
+            <Repeat2 className="size-4 text-brand" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 space-y-2">
+            <span className="block space-y-1">
+              <span className="block text-sm font-medium">Review mistakes</span>
+              <span className="block text-xs text-muted-foreground">
+                What keeps coming back, and targeted practice for it.
               </span>
-              <span className="block text-xs text-muted-foreground">{action.description}</span>
             </span>
-          </li>
-        ))}
+            <Link href="/mistakes" className="text-sm font-medium text-brand hover:underline">
+              Review your mistakes
+            </Link>
+          </span>
+        </li>
       </ul>
     </section>
   );
@@ -271,16 +262,20 @@ export function WeaknessesCard({ weaknesses }: { weaknesses: Weakness[] }) {
                 key={weakness.ruleKey}
                 className="flex items-center justify-between gap-3 text-sm"
               >
-                <span>
-                  {isLanguageRuleKey(weakness.ruleKey)
-                    ? LANGUAGE_RULES[weakness.ruleKey].label
-                    : weakness.ruleKey}
-                </span>
+                <span>{ruleDisplayLabel(weakness.ruleKey)}</span>
                 <Badge variant="warning">{weakness.count}×</Badge>
               </li>
             ))}
           </ul>
         )}
+        {weaknesses.length > 0 ? (
+          <Link
+            href="/mistakes"
+            className="mt-4 inline-block text-sm font-medium text-brand hover:underline"
+          >
+            Review all mistakes
+          </Link>
+        ) : null}
       </CardContent>
     </Card>
   );

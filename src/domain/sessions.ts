@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isLanguageRuleKey } from "./language-rules";
+
 import { TEACHER_MODES } from "./learning";
 
 export type SessionStatus = "created" | "active" | "completed" | "abandoned" | "failed";
@@ -36,11 +38,17 @@ export const createSessionSchema = z
     materialId: z.uuid().optional(),
     topic: z.string().trim().min(1).max(120).optional(),
     mode: z.enum(TEACHER_MODES).optional(),
+    /** Targeted practice: a rule key from the controlled vocabulary (practice only). */
+    focusRuleKey: z.string().refine(isLanguageRuleKey, "Unknown language rule.").optional(),
   })
   .refine((body) => !(body.materialId && body.topic), {
     message: "Choose a lesson or a free topic, not both.",
     path: ["topic"],
-  });
+  })
+  .refine(
+    (body) => !body.focusRuleKey || (body.kind === "practice" && !body.materialId && !body.topic),
+    { message: "A focused practice is a conversation on its own.", path: ["focusRuleKey"] },
+  );
 
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 
@@ -53,6 +61,8 @@ export interface SessionDto {
   status: SessionStatus;
   materialId: string | null;
   topic: string | null;
+  /** Rule a targeted practice works on (null otherwise). */
+  focusRuleKey: string | null;
   startedAt: string | null;
   endedAt: string | null;
   durationSeconds: number | null;

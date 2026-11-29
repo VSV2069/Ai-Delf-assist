@@ -104,20 +104,21 @@ RLS: `select` for `authenticated` where `is_published`; writes via migrations/se
 
 ### `learning_sessions`
 
-| Column                                                      | Type                             | Notes                            |
-| ----------------------------------------------------------- | -------------------------------- | -------------------------------- |
-| `id`                                                        | uuid PK                          |                                  |
-| `user_id`                                                   | uuid → auth.users                |                                  |
-| `kind`                                                      | session_kind                     |                                  |
-| `mode`                                                      | teacher_mode                     |                                  |
-| `level`                                                     | cefr_level                       | level the teacher adapted to     |
-| `material_id`                                               | uuid null → learning_materials   | topic / lesson                   |
-| `topic`                                                     | text null                        | free-text topic when no material |
-| `status`                                                    | session_status default 'created' |                                  |
-| `started_at`, `ended_at`                                    | timestamptz null                 |                                  |
-| `duration_seconds`                                          | integer null                     |                                  |
-| `realtime_model`, `avatar_provider`                         | text null                        | provenance for reports           |
-| timestamps                                                  |                                  |                                  |
+| Column                                                      | Type                             | Notes                                                  |
+| ----------------------------------------------------------- | -------------------------------- | ------------------------------------------------------ |
+| `id`                                                        | uuid PK                          |                                                        |
+| `user_id`                                                   | uuid → auth.users                |                                                        |
+| `kind`                                                      | session_kind                     |                                                        |
+| `mode`                                                      | teacher_mode                     |                                                        |
+| `level`                                                     | cefr_level                       | level the teacher adapted to                           |
+| `material_id`                                               | uuid null → learning_materials   | topic / lesson                                         |
+| `topic`                                                     | text null                        | free-text topic when no material                       |
+| `focus_rule_key`                                            | text null                        | Day 16: targeted practice rule (controlled vocabulary) |
+| `status`                                                    | session_status default 'created' |                                                        |
+| `started_at`, `ended_at`                                    | timestamptz null                 |                                                        |
+| `duration_seconds`                                          | integer null                     |                                                        |
+| `realtime_model`, `avatar_provider`                         | text null                        | provenance for reports                                 |
+| timestamps                                                  |                                  |                                                        |
 | Indexes: `(user_id, created_at desc)`, `(user_id, status)`. |
 
 ### `conversations`

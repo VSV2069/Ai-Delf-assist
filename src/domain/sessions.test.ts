@@ -39,6 +39,14 @@ describe("createSessionSchema", () => {
     expect(createSessionSchema.safeParse({ kind: "placement" }).success).toBe(true);
   });
 
+  it("accepts a focused practice on a known rule only, as a conversation of its own", () => {
+    const ok = { kind: "practice", focusRuleKey: "passe_compose.auxiliary_etre" };
+    expect(createSessionSchema.safeParse(ok).success).toBe(true);
+    expect(createSessionSchema.safeParse({ ...ok, focusRuleKey: "made.up" }).success).toBe(false);
+    expect(createSessionSchema.safeParse({ ...ok, kind: "lesson" }).success).toBe(false);
+    expect(createSessionSchema.safeParse({ ...ok, topic: "le cinéma" }).success).toBe(false);
+  });
+
   it("rejects exams, unknown modes and ambiguous requests", () => {
     expect(createSessionSchema.safeParse({ kind: "exam" }).success).toBe(false);
     expect(createSessionSchema.safeParse({ kind: "practice", mode: "chaotic" }).success).toBe(

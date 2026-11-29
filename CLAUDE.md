@@ -120,7 +120,12 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Media is owned by `RealtimeSessionController`: every exit path calls `end()`, which
   stops the microphone. `RealtimeConnection` never stops tracks it did not create.
 - Low-confidence ASR spans (`overlapsLowConfidence`) and turns without logprobs are
-  never reported as learner mistakes. Fixtures are synthetic and labelled as such.
+  never reported as learner mistakes: unknown confidence is `lowConfidenceSpans: null`
+  (never `[]`), and corrections go through `isSafeToCorrect()`. Fixtures are synthetic
+  and labelled as such; give "clearly heard" fixture turns synthetic logprobs.
+- Live notes (`/api/sessions/:id/analyze-turn`) are lessons-only, shown not stored, and
+  only for turns with known confidence. Focused practice uses controlled-vocabulary
+  `focus_rule_key`s, never free text.
 - The classroom (`src/features/classroom`) starts transcript sync only after the session
   is confirmed `active`; with `store_transcripts` off it sends nothing. Ended sessions
   render inside the same `<Classroom>` component so `refresh()` keeps client state.

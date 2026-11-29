@@ -32,7 +32,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ✅   |
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ✅   |
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ✅   |
-|  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ⬜   |
+|  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ✅   |
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ⬜   |
 |  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ⬜   |
 |  19 | Learning Center modules                           | 6 · Learn & launch |   ⬜   |
@@ -414,11 +414,37 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
 
 ## Phase 5 — Intelligence
 
-### Day 16 — Language analysis & weakness tracker
+### Day 16 — Language analysis & weakness tracker ✅
 
-- Post-turn grammar/vocabulary analysis with transcription-uncertainty guard.
-- `grammar_errors` persistence, rule-level aggregation, weakness tracker,
-  "Review mistakes" page, targeted practice recommendations.
+- **Fix (pre-existing):** a learner turn without logprobs was loaded as "no unclear
+  spans", so the lesson report could store a mistake from a turn whose recognition
+  confidence was unknown. Now `null` spans = unknown; corrections require
+  `isSafeToCorrect()` (clearly heard in a turn with known confidence); such turns stay
+  quotable as evidence and are marked `[unverified]` for the model
+  (`FEEDBACK_ENGINE_VERSION` 2026.11.2). The report E2E had asserted the wrong behaviour;
+  its fixture now has synthetic logprobs and checks that the unknown turn yields no mistake.
+- Live notes (`src/ai/analysis/turn-analysis.ts`, `POST /api/sessions/:id/analyze-turn`):
+  each finished learner turn with known confidence and ≥ 4 words is analysed once (one
+  request at a time, `reasoning: minimal`, `store: false`), at most two notes, confidence
+  ≥ 0.7, clearly heard words only; never in exams; not stored (the validated report stays
+  the record). The assistant tab shows them with a count, and says how many turns were
+  not checked for lack of confidence. Rate limit `turnAnalysis` 240/h.
+- Weakness tracker (`src/domain/weaknesses.ts`): mistakes by rule over 90 days, last two
+  weeks vs the two before → keeps coming back / new / now and then / getting better /
+  not seen recently, deduplicated examples linking to their report.
+- `/mistakes` page (nav "Mistakes", dashboard quick action and "Review all" link):
+  grouped sections, per-rule practice — the matching grammar lesson, or a **focused
+  practice conversation** (`learning_sessions.focus_rule_key`, migration
+  `20261129100000`, controlled-vocabulary keys only; engine `rule_practice` activity,
+  `ENGINE_VERSION` conv-2026.11.2).
+- Verified: **500 unit tests** (+17), **151 pgTAP** (+4), **88 Playwright E2E** (+6; 2 skipped by design) incl. live notes
+  in real WebRTC (note shown, unclear-word note dropped, unverified turn never sent) and
+  the tracker (grouping, trends, lesson + focused practice reaching the server-composed
+  instructions, axe on empty and populated pages). Fixed a latent axe flake (audits ran
+  before the streamed title) in three specs. The fourth nav item made the phone nav row
+  16 px wider than the screen and broke taps in two specs; the row now fits at phone
+  width and scrolls on its own on narrower screens (never the page).
+- **Not verified here:** live analysis by the OpenAI model (key + network).
 
 ### Day 17 — Speech analytics, pronunciation & progress charts
 
@@ -464,6 +490,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                  |
 |  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                              |
 |  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                               |
 |  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                               |

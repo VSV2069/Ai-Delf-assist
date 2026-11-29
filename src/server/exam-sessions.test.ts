@@ -113,6 +113,7 @@ describe("exam realtime plan", () => {
       status: "created",
       materialId: null,
       topic: null,
+      focusRuleKey: null,
       startedAt: null,
       endedAt: null,
       durationSeconds: null,

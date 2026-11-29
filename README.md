@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 15 complete** — vertical slice, premium classroom, 3D teacher, Exam Center and a full timed **DELF B1** simulation with a neutral AI examiner, rated against the grid with validated evidence (practice estimate; official FEI grids still to be re-verified). All six levels (A1–C2) run, including the C2 audio document. Next: Day 16 — language analysis & weakness tracker. Live voice and ratings need `OPENAI_API_KEY`.
+> Status: **Day 16 complete** — vertical slice, premium classroom, 3D teacher, Exam Center and a full timed **DELF B1** simulation with a neutral AI examiner, rated against the grid with validated evidence (practice estimate; official FEI grids still to be re-verified). All six levels (A1–C2) run, including the C2 audio document. Live notes during lessons and a weakness tracker with targeted practice. Next: Day 17 — speech analytics, pronunciation & progress charts. Live voice and ratings need `OPENAI_API_KEY`.
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 

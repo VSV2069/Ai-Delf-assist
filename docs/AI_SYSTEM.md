@@ -287,13 +287,26 @@ original question. Metrics → `computeSpeechMetrics()` → `speech_analytics` o
 
 - Source text = final learner transcripts. Each transcript carries ASR confidence when
   available (logprobs). **Low-confidence spans are excluded from error detection** and
-  shown as "we may have misheard this" — never as a mistake.
-- Analysis runs after each learner turn (lessons, async, out-of-band) or after the
-  session (exams — nothing is shown during the exam).
-- Output (Zod-validated): `{ issues: [{ category, ruleKey, original, corrected,
-explanation, severity, confidence }], vocabularySuggestions: [...] }`.
-  Issues below a confidence threshold are dropped. `ruleKey` uses a controlled
-  vocabulary (`src/ai/analysis/rules.ts`) so the weakness tracker can aggregate.
+  shown as "we may have misheard this" — never as a mistake. **Turns without logprobs
+  have unknown confidence** (`lowConfidenceSpans: null`): they can be quoted as evidence
+  but never produce a mistake (`isSafeToCorrect()` in `src/ai/evaluation/quotes.ts`),
+  live or in the report.
+- **Live notes (Day 16):** `src/ai/analysis/turn-analysis.ts` (`TURN_ANALYSIS_VERSION`).
+  After each finished learner turn with known confidence (≥ 4 words) the classroom posts
+  it once to `/api/sessions/:id/analyze-turn` (lessons only — 409 for exams/examiner
+  mode; rate limit 240/h). Call: `responses.parse({ model: OPENAI_LIVE_ANALYSIS_MODEL ??
+analysis model, text.format: zodTextFormat(turnAnalysisModelSchema, "turn_analysis"),
+reasoning: { effort: "minimal" } (in the SDK's `ReasoningEffort`), max_output_tokens:
+800, store: false })`. Validation keeps ≤ 2 notes with confidence ≥ 0.7 whose original
+  words are clearly heard; rule keys normalised to the controlled vocabulary
+  (`src/domain/language-rules.ts`). Notes are shown, not stored.
+- **Stored mistakes** come only from the validated end-of-lesson report (§5.1) into
+  `grammar_errors`, which feeds the weakness tracker (`src/domain/weaknesses.ts`) and the
+  teacher's memory of recurring issues.
+- **Targeted practice:** a practice session may carry `focus_rule_key` (controlled
+  vocabulary only, validated in the schema and the DB); the engine composes a
+  `rule_practice` activity — questions that elicit the structure, recasts, one tip, no
+  lecture.
 - **Pronunciation:** text transcripts cannot judge pronunciation. Options evaluated
   for Day 17: (a) the realtime model's own audio perception for in-session remarks,
   labelled as the teacher's impression; (b) an audio-scoring service such as Azure AI

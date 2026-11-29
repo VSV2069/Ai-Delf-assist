@@ -27,7 +27,12 @@ const input: FeedbackInput = {
       lowConfidenceSpans: [{ start: 20, end: 22 }], // "au"
     },
     { role: "teacher", text: "Et dimanche ?" },
-    { role: "learner", text: "Dimanche j’ai resté à la maison parce que il pleuvait." },
+    // Confidence known, nothing unclear.
+    {
+      role: "learner",
+      text: "Dimanche j’ai resté à la maison parce que il pleuvait.",
+      lowConfidenceSpans: [],
+    },
   ],
 };
 
@@ -214,5 +219,20 @@ describe("helpers", () => {
   it("labels rule keys", () => {
     expect(ruleLabel("passe_compose.auxiliary_etre")).toBe("Passé composé — être or avoir");
     expect(ruleLabel("other.grammar")).toBe("Grammar");
+  });
+});
+
+describe("unknown recognition confidence", () => {
+  it("never turns a turn without logprobs into a mistake, but keeps it as evidence", () => {
+    const unknown: FeedbackInput = {
+      ...input,
+      turns: input.turns.map((turn, index) =>
+        index === 3 ? { role: "learner", text: turn.text } : turn,
+      ),
+    };
+    expect(buildFeedbackRequest(unknown).input).toContain("L2 [unverified]: Dimanche");
+    const report = validateFeedback(output(), unknown, { evidenceStored: true });
+    expect(report.corrections).toEqual([]);
+    expect(report.metrics.dimensions.grammar.evidence).toEqual(["j'ai resté à la maison"]);
   });
 });

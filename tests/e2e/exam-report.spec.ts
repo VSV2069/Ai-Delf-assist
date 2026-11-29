@@ -41,6 +41,8 @@ const speak = (page: Page, key: keyof typeof EXAM_TURNS, n: number) =>
   );
 
 async function audit(page: Page, label: string) {
+  // Metadata streams in after navigation; audit once the real title is there.
+  await expect(page).toHaveTitle(/Report/);
   const { default: AxeBuilder } = await import("@axe-core/playwright");
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

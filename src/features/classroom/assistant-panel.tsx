@@ -1,13 +1,25 @@
 "use client";
 
-import { CheckCircle2, Circle, EarOff, Gauge, Lightbulb, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  EarOff,
+  Gauge,
+  Lightbulb,
+  PenLine,
+  Sparkles,
+} from "lucide-react";
 import { useMemo } from "react";
 
 import { usedExpressions, type Expression } from "@/ai/analysis/expressions";
 import type { PauseMetrics } from "@/ai/analysis/pause-monitor";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
+import { ruleLabel } from "@/ai/evaluation/learning-feedback";
 import type { TranscriptTurn } from "@/lib/realtime/transcript";
 import { formatShortDuration } from "@/lib/utils/format";
+
+import type { LiveNotesState } from "./use-live-notes";
 
 function Section({
   icon: Icon,
@@ -28,19 +40,60 @@ function Section({
   );
 }
 
+function LiveNotesSection({ live }: { live: LiveNotesState }) {
+  return (
+    <Section icon={PenLine} title="Live notes">
+      {live.unavailable ? (
+        <p className="text-sm text-muted-foreground">{live.unavailable}</p>
+      ) : live.notes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {live.checked > 0
+            ? `Nothing to correct in the ${live.checked} ${live.checked === 1 ? "sentence" : "sentences"} checked so far.`
+            : "After each sentence, notes on clear mistakes appear here."}
+        </p>
+      ) : (
+        <ul className="space-y-3" aria-label="Live notes, newest first">
+          {live.notes.map((note) => (
+            <li key={`${note.turnId}:${note.original}`} className="space-y-1 text-sm">
+              <p className="flex flex-wrap items-center gap-1.5" lang="fr">
+                <span className="text-muted-foreground line-through decoration-destructive/60">
+                  {note.original}
+                </span>
+                <ArrowRight className="size-3.5 text-muted-foreground" aria-label="becomes" />
+                <span className="font-medium">{note.corrected}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {note.explanation} · {ruleLabel(note.ruleKey)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Only words heard clearly are checked; notes aren’t saved. Your report after the lesson keeps
+        the mistakes that matter.
+        {live.unverified > 0
+          ? ` ${live.unverified} ${live.unverified === 1 ? "sentence wasn’t" : "sentences weren’t"} checked: the speech recognition gave no confidence for ${live.unverified === 1 ? "it" : "them"}.`
+          : ""}
+      </p>
+    </Section>
+  );
+}
+
 /**
- * Live learning assistant: what can be measured honestly during the lesson.
- * Corrections are written after the lesson (validated report); live
- * corrections arrive with post-turn language analysis (roadmap Day 16).
+ * Live learning assistant: what can be measured honestly during the lesson,
+ * and live notes on clearly heard mistakes (lessons only, not stored).
  */
 export function AssistantPanel({
   turns,
   pauses,
   expressions,
+  live = null,
 }: {
   turns: readonly TranscriptTurn[];
   pauses: PauseMetrics;
   expressions: readonly Expression[];
+  live?: LiveNotesState | null;
 }) {
   const learnerFinal = turns.filter((turn) => turn.role === "learner" && turn.status === "final");
   const metrics = useMemo(
@@ -73,6 +126,7 @@ export function AssistantPanel({
 
   return (
     <div className="space-y-7">
+      {live ? <LiveNotesSection live={live} /> : null}
       <Section icon={Gauge} title="Your speaking (live)">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>

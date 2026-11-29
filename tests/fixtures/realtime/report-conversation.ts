@@ -10,6 +10,15 @@ export const REPORT_TURN_2 = "Dimanche j’ai resté à la maison parce que il p
 
 const usage = { type: "duration", seconds: 4 } as const;
 
+/** SYNTHETIC, uniformly confident logprobs (one token per word) for a transcript. */
+function confidentLogprobs(text: string) {
+  return text.split(/(?=\s)/).map((token) => ({
+    token,
+    logprob: -0.02,
+    bytes: [...new TextEncoder().encode(token)],
+  }));
+}
+
 export const reportLearnerEvents = [
   {
     type: "input_audio_buffer.speech_started",
@@ -49,6 +58,9 @@ export const reportLearnerEvents = [
     item_id: "item_r2",
     content_index: 0,
     transcript: REPORT_TURN_2,
+    // Turn 2 has recognition confidence; turn 1 has none (unknown), so it can be
+    // quoted as evidence but never reported as a mistake.
+    logprobs: confidentLogprobs(REPORT_TURN_2),
     usage,
   },
 ] satisfies RealtimeServerEvent[];
@@ -90,6 +102,16 @@ export const reportFeedbackOutput = {
       ruleKey: "passe_compose.auxiliary_etre",
       severity: 2,
       confidence: 0.95,
+    },
+    {
+      // Real words from turn 1, but turn 1 has no recognition confidence: dropped.
+      original: "nous avons acheté des légumes frais",
+      corrected: "nous avons acheté des légumes très frais",
+      explanation: "Unknown recognition confidence — must be dropped.",
+      category: "vocabulary",
+      ruleKey: "other",
+      severity: 1,
+      confidence: 0.9,
     },
     {
       original: "je mange des pommes",

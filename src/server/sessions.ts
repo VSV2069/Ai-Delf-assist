@@ -24,13 +24,14 @@ type SessionRow = Pick<
   | "status"
   | "material_id"
   | "topic"
+  | "focus_rule_key"
   | "started_at"
   | "ended_at"
   | "duration_seconds"
 >;
 
 const SESSION_COLUMNS =
-  "id, kind, mode, level, status, material_id, topic, started_at, ended_at, duration_seconds";
+  "id, kind, mode, level, status, material_id, topic, focus_rule_key, started_at, ended_at, duration_seconds";
 
 export function toSessionDto(row: SessionRow): SessionDto {
   return {
@@ -41,6 +42,7 @@ export function toSessionDto(row: SessionRow): SessionDto {
     status: row.status,
     materialId: row.material_id,
     topic: row.topic,
+    focusRuleKey: row.focus_rule_key ?? null,
     startedAt: row.started_at,
     endedAt: row.ended_at,
     durationSeconds: row.duration_seconds,
@@ -85,6 +87,7 @@ export async function createLearningSession(
       level,
       material_id: input.materialId ?? null,
       topic: input.topic ?? null,
+      focus_rule_key: input.focusRuleKey ?? null,
     })
     .select(SESSION_COLUMNS)
     .single();

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isLanguageRuleKey, LANGUAGE_RULES } from "@/domain/language-rules";
+
 import { z } from "zod";
 
 import type { Expression } from "@/ai/analysis/expressions";
@@ -67,8 +69,20 @@ export async function loadClassroom(
       : Promise.resolve(null),
   ]);
 
-  const title = material?.title ?? (session.topic ? session.topic : KIND_LABELS[session.kind]);
-  const subtitle = material?.summary ?? (session.topic ? KIND_LABELS[session.kind] : "");
+  const focus =
+    session.focusRuleKey && isLanguageRuleKey(session.focusRuleKey)
+      ? LANGUAGE_RULES[session.focusRuleKey].label
+      : null;
+  const title =
+    material?.title ??
+    (focus ? `Practice: ${focus}` : session.topic ? session.topic : KIND_LABELS[session.kind]);
+  const subtitle =
+    material?.summary ??
+    (focus
+      ? "A conversation that works on a point from your mistakes"
+      : session.topic
+        ? KIND_LABELS[session.kind]
+        : "");
   return {
     session,
     title,

@@ -45,6 +45,9 @@ let feedbackRequests = [];
 let feedbackOutput = null;
 /** What the exam-evaluation stand-in answers (set per test via /__exam-output). */
 let examOutput = null;
+/** Live-notes stand-in: answer for "turn_analysis" requests, and the requests received. */
+let turnOutput = null;
+let turnRequests = [];
 /** Text-to-speech requests received (the C2 audio document). */
 let speechRequests = [];
 
@@ -327,7 +330,16 @@ const server = createServer(async (req, res) => {
         feedbackOutput = null;
         examOutput = null;
         speechRequests = [];
+        turnOutput = null;
+        turnRequests = [];
         return send(res, 200, { ok: true });
+
+      case "POST /__turn-output":
+        turnOutput = await readJson(req);
+        return send(res, 200, { ok: true });
+
+      case "GET /__turn-requests":
+        return send(res, 200, turnRequests);
 
       case "GET /__speech-requests":
         return send(res, 200, speechRequests);
@@ -364,9 +376,16 @@ const server = createServer(async (req, res) => {
           });
         }
         const body = await readJson(req);
-        feedbackRequests.push(body);
-        // The structured-output format name tells lesson feedback and exam ratings apart.
-        const output = body?.text?.format?.name === "exam_evaluation" ? examOutput : feedbackOutput;
+        // The structured-output format name tells live notes, exam ratings and reports apart.
+        const format = body?.text?.format?.name;
+        if (format === "turn_analysis") turnRequests.push(body);
+        else feedbackRequests.push(body);
+        const output =
+          format === "turn_analysis"
+            ? (turnOutput ?? { issues: [] })
+            : format === "exam_evaluation"
+              ? examOutput
+              : feedbackOutput;
         if (!output) return send(res, 500, { error: { message: "no feedback configured" } });
         return send(res, 200, {
           id: `resp_${randomBytes(6).toString("hex")}`,
@@ -613,6 +632,30 @@ const server = createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
 
+      case "POST /__seed-mistakes": {
+        // SYNTHETIC past mistakes, as validated reports would have stored them.
+        const body = await readJson(req);
+        const user = usersByEmail.get(String(body.email ?? "").toLowerCase());
+        if (!user) return send(res, 404, { message: "unknown user" });
+        const state = stateFor(user);
+        for (const item of body.mistakes ?? []) {
+          state.grammarErrors.push({
+            id: randomUUID(),
+            user_id: user.id,
+            session_id: item.session_id ?? randomUUID(),
+            category: item.category ?? "grammar",
+            rule_key: item.rule_key,
+            original_text: item.original_text,
+            corrected_text: item.corrected_text,
+            explanation: item.explanation ?? "",
+            severity: item.severity ?? 2,
+            confidence: 0.9,
+            created_at: new Date(Date.now() - (item.days_ago ?? 0) * 86_400_000).toISOString(),
+          });
+        }
+        return send(res, 200, { ok: true });
+      }
+
       case "GET /__state": {
         const user = usersByEmail.get(String(url.searchParams.get("email") ?? "").toLowerCase());
         if (!user) return send(res, 200, { exists: false });
@@ -844,6 +887,13 @@ const server = createServer(async (req, res) => {
         if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
         const body = await readJson(req);
         const input = Array.isArray(body) ? body[0] : body;
+        // Mirrors the database check on focus_rule_key.
+        if (
+          input.focus_rule_key != null &&
+          !/^[a-z0-9_]+(\.[a-z0-9_]+)*$/.test(String(input.focus_rule_key))
+        ) {
+          return send(res, 400, { code: "23514", message: "check constraint" });
+        }
         const row = {
           id: randomUUID(),
           kind: input.kind,
@@ -852,6 +902,7 @@ const server = createServer(async (req, res) => {
           status: "created",
           material_id: input.material_id ?? null,
           topic: input.topic ?? null,
+          focus_rule_key: input.focus_rule_key ?? null,
           started_at: null,
           ended_at: null,
           duration_seconds: null,

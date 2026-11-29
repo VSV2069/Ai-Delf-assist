@@ -52,6 +52,8 @@ export type ActivityBrief =
       examples: readonly { fr: string; en: string }[];
     }
   | { kind: "free_practice"; topicHint: string | null }
+  /** Targeted practice of one rule from the learner's mistakes (controlled vocabulary). */
+  | { kind: "rule_practice"; ruleLabel: string; ruleLevel: CefrLevel }
   | { kind: "placement" };
 
 /** Provider-independent plan for one realtime session. */

@@ -31,6 +31,7 @@ const serverEnvSchema = z.object({
   OPENAI_TRANSCRIPTION_MODEL: optionalString,
   OPENAI_ANALYSIS_MODEL: optionalString,
   OPENAI_TTS_MODEL: optionalString,
+  OPENAI_LIVE_ANALYSIS_MODEL: optionalString,
   // Testing / proxies only: points the server SDK at another OpenAI-compatible
   // base URL (the E2E suite uses a local stand-in). Unset in production.
   OPENAI_BASE_URL: optionalString.pipe(z.url().optional()),
@@ -110,6 +111,9 @@ export function requireOpenAI(env: ServerEnv = getServerEnv()) {
     transcriptionModel: env.OPENAI_TRANSCRIPTION_MODEL ?? REALTIME_DEFAULTS.transcriptionModel,
     analysisModel: env.OPENAI_ANALYSIS_MODEL ?? ANALYSIS_DEFAULT_MODEL,
     ttsModel: env.OPENAI_TTS_MODEL ?? TTS_DEFAULTS.model,
+    /** Live notes after each turn; defaults to the analysis model. */
+    liveAnalysisModel:
+      env.OPENAI_LIVE_ANALYSIS_MODEL ?? env.OPENAI_ANALYSIS_MODEL ?? ANALYSIS_DEFAULT_MODEL,
     baseURL: env.OPENAI_BASE_URL,
   };
 }

@@ -181,6 +181,7 @@ describe("LiveClassroom", () => {
           expressions={[]}
           subtitlesDefault
           canExplain={false}
+          liveNotes={false}
           onToggleMute={onToggleMute}
           onInterrupt={vi.fn()}
           onControl={onControl}
@@ -218,6 +219,7 @@ describe("LiveClassroom", () => {
           expressions={[]}
           subtitlesDefault={false}
           canExplain
+          liveNotes={false}
           onToggleMute={vi.fn()}
           onInterrupt={vi.fn()}
           onControl={vi.fn()}

@@ -123,7 +123,8 @@ export async function evaluateExam(
             role: turn.role,
             text: turn.text,
             sequence: turn.sequence ?? index,
-            lowConfidenceSpans: turn.lowConfidenceSpans ?? [],
+            // Absent = confidence unknown (kept as such).
+            lowConfidenceSpans: turn.lowConfidenceSpans ?? null,
           }))
         : [];
 

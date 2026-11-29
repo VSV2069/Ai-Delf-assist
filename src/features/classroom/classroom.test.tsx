@@ -24,6 +24,7 @@ const session = {
   status: "created" as const,
   materialId: null,
   topic: null,
+  focusRuleKey: null,
   startedAt: null,
   endedAt: null,
   durationSeconds: null,

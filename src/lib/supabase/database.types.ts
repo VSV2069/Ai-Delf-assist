@@ -473,6 +473,7 @@ export type Database = {
           avatar_provider: string | null;
           created_at: string;
           updated_at: string;
+          focus_rule_key: string | null;
         };
         Insert: {
           id?: string;
@@ -490,6 +491,7 @@ export type Database = {
           avatar_provider?: string | null;
           created_at?: string;
           updated_at?: string;
+          focus_rule_key?: string | null;
         };
         Update: {
           id?: string;
@@ -507,6 +509,7 @@ export type Database = {
           avatar_provider?: string | null;
           created_at?: string;
           updated_at?: string;
+          focus_rule_key?: string | null;
         };
         Relationships: [
           {

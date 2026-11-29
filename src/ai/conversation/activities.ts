@@ -1,4 +1,4 @@
-import { LANGUAGE_RULES, isLanguageRuleKey } from "@/domain/language-rules";
+import { LANGUAGE_RULES, isLanguageRuleKey, type LanguageRuleKey } from "@/domain/language-rules";
 import type { GrammarLessonContent, SpeakingTopicContent } from "@/domain/materials";
 
 import { sanitizeForPrompt } from "./sanitize";
@@ -36,6 +36,12 @@ export function grammarFocusActivity(title: string, content: GrammarLessonConten
 /** Open conversation, optionally on a topic the learner typed (untrusted). */
 export function freePracticeActivity(topicHint?: string | null): ActivityBrief {
   return { kind: "free_practice", topicHint: sanitizeForPrompt(topicHint, 120) };
+}
+
+/** Targeted practice of a rule key from the controlled vocabulary (never free text). */
+export function rulePracticeActivity(ruleKey: LanguageRuleKey): ActivityBrief {
+  const rule = LANGUAGE_RULES[ruleKey];
+  return { kind: "rule_practice", ruleLabel: rule.label, ruleLevel: rule.level };
 }
 
 export function placementActivity(): ActivityBrief {
