@@ -152,6 +152,11 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Scenarios are original texts labelled "Original practice text…" — never copy exam papers
   or commercial material. Don't invent points: unknown → `scoring: "levels_only"`.
 
+- The exam runner imports `@/exams/catalog` only; scenarios (examiner-only material) stay
+  in server/pure code and reach the browser through `candidateMaterial()`.
+- Examiner prompts: change `src/ai/exam/instructions.ts` with `EXAM_ENGINE_VERSION` and
+  review the snapshot. The examiner never corrects, hints or scores live.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

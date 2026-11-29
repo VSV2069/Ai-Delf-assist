@@ -28,76 +28,112 @@ export async function installProvider(
     greeting: greetingEvents,
     learnerTurn: learnerTurnEvents,
   },
+  /** autoReply: answer every later response.create with a short teacher turn. */
+  options: { autoReply?: boolean } = {},
 ) {
-  await page.addInitScript(({ greeting, learnerTurn }) => {
-    const win = window as unknown as ProviderWindow;
-    // Record microphone streams to verify they are released.
-    const streams: MediaStream[] = [];
-    win.__streams = streams;
-    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async (constraints) => {
-      const stream = await original(constraints);
-      streams.push(stream);
-      return stream;
-    };
+  await page.addInitScript(
+    ({ greeting, learnerTurn, autoReply }) => {
+      const win = window as unknown as ProviderWindow;
+      // Record microphone streams to verify they are released.
+      const streams: MediaStream[] = [];
+      win.__streams = streams;
+      const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        const stream = await original(constraints);
+        streams.push(stream);
+        return stream;
+      };
 
-    let current: RTCPeerConnection | null = null;
-    const provider: ProviderWindow["__provider"] = {
-      received: [],
-      trackKinds: [],
-      connections: 0,
-      drop() {
-        current?.close();
-      },
-      async answer(offer: string) {
-        const connection = ++provider.connections;
-        const peer = new RTCPeerConnection();
-        current = peer;
-        // The "teacher's voice": a syllable-like pulsing tone, so lip-sync has something to follow.
-        const audio = new AudioContext();
-        const tone = audio.createMediaStreamDestination();
-        const oscillator = audio.createOscillator();
-        oscillator.frequency.value = 220;
-        const envelope = audio.createGain();
-        envelope.gain.value = 0;
-        const pulse = audio.createOscillator();
-        pulse.frequency.value = 3;
-        const depth = audio.createGain();
-        depth.gain.value = 0.35;
-        pulse.connect(depth).connect(envelope.gain);
-        oscillator.connect(envelope).connect(tone);
-        oscillator.start();
-        pulse.start();
-        void audio.resume();
-        for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
-        peer.ontrack = ({ track }) => provider.trackKinds.push(track.kind);
-        peer.ondatachannel = ({ channel }) => {
-          let greeted = false;
-          channel.onmessage = (message) => {
-            const event = JSON.parse(String(message.data));
-            provider.received.push({ connection, event });
-            if (event.type === "response.create" && !greeted && connection === 1) {
-              greeted = true;
-              for (const item of greeting) channel.send(JSON.stringify(item));
-              setTimeout(() => {
-                for (const item of learnerTurn) channel.send(JSON.stringify(item));
-              }, 300);
-            }
+      let current: RTCPeerConnection | null = null;
+      const provider: ProviderWindow["__provider"] = {
+        received: [],
+        trackKinds: [],
+        connections: 0,
+        drop() {
+          current?.close();
+        },
+        async answer(offer: string) {
+          const connection = ++provider.connections;
+          const peer = new RTCPeerConnection();
+          current = peer;
+          // The "teacher's voice": a syllable-like pulsing tone, so lip-sync has something to follow.
+          const audio = new AudioContext();
+          const tone = audio.createMediaStreamDestination();
+          const oscillator = audio.createOscillator();
+          oscillator.frequency.value = 220;
+          const envelope = audio.createGain();
+          envelope.gain.value = 0;
+          const pulse = audio.createOscillator();
+          pulse.frequency.value = 3;
+          const depth = audio.createGain();
+          depth.gain.value = 0.35;
+          pulse.connect(depth).connect(envelope.gain);
+          oscillator.connect(envelope).connect(tone);
+          oscillator.start();
+          pulse.start();
+          void audio.resume();
+          for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
+          peer.ontrack = ({ track }) => provider.trackKinds.push(track.kind);
+          peer.ondatachannel = ({ channel }) => {
+            let greeted = false;
+            let replies = 0;
+            channel.onmessage = (message) => {
+              const event = JSON.parse(String(message.data));
+              provider.received.push({ connection, event });
+              if (event.type === "response.create" && (greeted || connection > 1) && autoReply) {
+                // Any later reply: one short synthetic teacher/examiner turn.
+                const n = ++replies;
+                const id = `resp_auto_${connection}_${n}`;
+                const item = `item_auto_${connection}_${n}`;
+                const replyEvents = [
+                  {
+                    type: "response.created",
+                    event_id: `${id}_1`,
+                    response: { id, status: "in_progress" },
+                  },
+                  { type: "output_audio_buffer.started", event_id: `${id}_2`, response_id: id },
+                  {
+                    type: "response.output_audio_transcript.done",
+                    event_id: `${id}_3`,
+                    response_id: id,
+                    item_id: item,
+                    output_index: 0,
+                    content_index: 0,
+                    transcript: `Merci. (réponse ${n})`,
+                  },
+                  {
+                    type: "response.done",
+                    event_id: `${id}_4`,
+                    response: { id, status: "completed" },
+                  },
+                  { type: "output_audio_buffer.stopped", event_id: `${id}_5`, response_id: id },
+                ];
+                for (const reply of replyEvents) channel.send(JSON.stringify(reply));
+              }
+              if (event.type === "response.create" && !greeted && connection === 1) {
+                greeted = true;
+                for (const item of greeting) channel.send(JSON.stringify(item));
+                setTimeout(() => {
+                  for (const item of learnerTurn) channel.send(JSON.stringify(item));
+                }, 300);
+              }
+            };
           };
-        };
-        await peer.setRemoteDescription({ type: "offer", sdp: offer });
-        await peer.setLocalDescription(await peer.createAnswer());
-        await new Promise<void>((resolve) => {
-          if (peer.iceGatheringState === "complete") return resolve();
-          peer.onicegatheringstatechange = () => {
-            if (peer.iceGatheringState === "complete") resolve();
-          };
-        });
-        return peer.localDescription!.sdp;
-      },
-    };
-    win.__provider = provider;
-  }, events);
+          await peer.setRemoteDescription({ type: "offer", sdp: offer });
+          await peer.setLocalDescription(await peer.createAnswer());
+          await new Promise<void>((resolve) => {
+            if (peer.iceGatheringState === "complete") return resolve();
+            peer.onicegatheringstatechange = () => {
+              if (peer.iceGatheringState === "complete") resolve();
+            };
+          });
+          return peer.localDescription!.sdp;
+        },
+      };
+      win.__provider = provider;
+    },
+    { ...events, autoReply: options.autoReply ?? false },
+  );
 
   const sdpRequests: { authorization: string | null; contentType: string | null }[] = [];
   await page.route("https://api.openai.com/**", async (route) => {

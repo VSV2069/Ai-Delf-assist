@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ExamDefinition } from "@/exams";
+import type { ExamDefinition } from "@/exams/catalog";
 import { cn } from "@/lib/utils/cn";
 
 import { formatMinuteRange } from "./format";

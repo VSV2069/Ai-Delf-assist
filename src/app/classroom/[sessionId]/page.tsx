@@ -1,6 +1,6 @@
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -48,6 +48,7 @@ async function ClassroomContent({ params }: { params: Promise<{ sessionId: strin
   // finishing keeps the client state (the lesson summary) instead of
   // swapping the component.
   const { session } = data;
+  if (session.kind === "exam") redirect(`/exam/${session.id}`);
   return (
     <Classroom
       session={session}

@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+
+import { getExam, getScenarios } from "@/exams";
+
+import {
+  examClock,
+  finishExam,
+  finishPreparation,
+  formatClock,
+  initialExamState,
+  nextStage,
+  startExam,
+} from "./exam-machine";
+import {
+  buildExamPlan,
+  composeExamInstructions,
+  EXAM_END_NOTE,
+  EXAM_ENGINE_VERSION,
+  stageStartNote,
+} from "./instructions";
+
+const b1 = getExam("delf_b1");
+const scenario = getScenarios("delf_b1")[0]!;
+const MIN = 60_000;
+
+describe("examiner instructions", () => {
+  const instructions = composeExamInstructions(b1, scenario, "Marie Dupont");
+
+  it("matches the reviewed reference prompt (DELF B1, first scenario)", () => {
+    expect(instructions).toMatchSnapshot();
+  });
+
+  it("keeps the examiner neutral: no praise, corrections or hints", () => {
+    expect(instructions).toContain("Never praise");
+    expect(instructions).toContain("Never correct mistakes");
+    expect(instructions).toContain("Never give hints");
+    expect(instructions).toContain("not an official France Éducation international examiner");
+    expect(instructions).toContain("Never announce a score");
+  });
+
+  it("contains each task with its material", () => {
+    expect(instructions).toContain("Task 1 — Entretien dirigé (2–3 min)");
+    expect(instructions).toContain("Task 2 — Exercice en interaction");
+    expect(instructions).toContain("The flatmate, who really wants the dog");
+    expect(instructions).toContain("Le télétravail : liberté ou isolement ?");
+    expect(instructions).toContain("« Marie »");
+  });
+
+  it("works for every level and scenario", () => {
+    for (const code of [
+      "delf_a1",
+      "delf_a2",
+      "delf_b1",
+      "delf_b2",
+      "dalf_c1",
+      "dalf_c2",
+    ] as const) {
+      for (const item of getScenarios(code)) {
+        const text = composeExamInstructions(getExam(code), item);
+        expect(text.length, `${code}/${item.key}`).toBeGreaterThan(1000);
+        expect(text).not.toContain("undefined");
+      }
+    }
+  });
+
+  it("announces tasks 2 and 3 neutrally and ends without comment", () => {
+    expect(stageStartNote(b1, 0)).toBeNull();
+    expect(stageStartNote(b1, 1)).toContain("« Merci. Passons à la deuxième partie. »");
+    expect(stageStartNote(b1, 1)).toContain("start playing your role");
+    expect(stageStartNote(b1, 2)).toContain("listen without interrupting");
+    expect(stageStartNote(b1, 3)).toBeNull();
+    expect(EXAM_END_NOTE).toContain("Do not comment on their performance");
+  });
+
+  it("builds a patient examiner plan", () => {
+    const plan = buildExamPlan(b1, scenario, { pauses: { nudgeSeconds: 8, helpSeconds: 20 } });
+    expect(plan).toMatchObject({
+      language: "fr",
+      turnDetection: { type: "semantic", eagerness: "low" },
+      pauses: { nudgeSeconds: 10, helpSeconds: 25 },
+      engineVersion: EXAM_ENGINE_VERSION,
+    });
+  });
+});
+
+describe("exam machine", () => {
+  it("runs briefing → preparation → three tasks → finished and records timings", () => {
+    let state = startExam(initialExamState, b1, 0);
+    expect(state.phase).toEqual({ kind: "preparation", startedAt: 0 });
+    expect(examClock(state, b1, 4 * MIN).preparationRemainingMs).toBe(6 * MIN);
+    expect(examClock(state, b1, 10 * MIN).mustAdvance).toBe(true);
+
+    state = finishPreparation(state, b1, 9 * MIN);
+    expect(state.phase).toEqual({ kind: "stage", index: 0, startedAt: 9 * MIN });
+    const clock = examClock(state, b1, 9 * MIN + 1 * MIN);
+    expect(clock).toMatchObject({ canAdvance: false, mustAdvance: false });
+    expect(examClock(state, b1, 9 * MIN + 2 * MIN).canAdvance).toBe(true);
+    expect(examClock(state, b1, 9 * MIN + 3 * MIN).mustAdvance).toBe(true);
+
+    state = nextStage(state, b1, 12 * MIN);
+    state = nextStage(state, b1, 16 * MIN);
+    expect(state.phase).toMatchObject({ kind: "stage", index: 2 });
+    state = nextStage(state, b1, 22 * MIN);
+    expect(state.phase).toEqual({ kind: "finished", at: 22 * MIN });
+    expect(state.preparation).toEqual({
+      startedAt: new Date(0).toISOString(),
+      endedAt: new Date(9 * MIN).toISOString(),
+    });
+    expect(state.stageTimings.map((timing) => [timing.stageKey, timing.endedAt !== null])).toEqual([
+      ["entretien_dirige", true],
+      ["exercice_interaction", true],
+      ["point_de_vue", true],
+    ]);
+  });
+
+  it("can finish early and closes the open stage", () => {
+    let state = finishPreparation(startExam(initialExamState, b1, 0), b1, 1000);
+    state = finishExam(state, 5000);
+    expect(state.phase.kind).toBe("finished");
+    expect(state.stageTimings[0]?.endedAt).toBe(new Date(5000).toISOString());
+    expect(finishExam(state, 9000)).toBe(state);
+  });
+
+  it("ignores transitions that don't apply", () => {
+    expect(nextStage(initialExamState, b1, 0)).toBe(initialExamState);
+    expect(finishPreparation(initialExamState, b1, 0)).toBe(initialExamState);
+  });
+
+  it("reports progress across tasks", () => {
+    const state = nextStage(
+      finishPreparation(startExam(initialExamState, b1, 0), b1, 0),
+      b1,
+      3 * MIN,
+    );
+    // Task 1 (3 min max) done of 14 min planned, plus 1 min into task 2.
+    expect(examClock(state, b1, 4 * MIN).progress).toBeCloseTo(4 / 14);
+  });
+
+  it("formats clocks", () => {
+    expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(9 * MIN + 5000)).toBe("09:05");
+  });
+});

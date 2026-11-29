@@ -29,7 +29,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ✅   |
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ✅   |
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   🟡   |
-|  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ⬜   |
+|  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ✅   |
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ⬜   |
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ⬜   |
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ⬜   |
@@ -339,11 +339,30 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   which caught two real issues, fixed: link names losing a space at an `sr-only`
   boundary ("formatof"), and a non-focusable scrollable table on phones.
 
-### Day 13 — Exam runner (DELF B1 end-to-end)
+### Day 13 — Exam runner (DELF B1 end-to-end) ✅
 
-- Exam state machine: briefing → preparation → task 1 → task 2 → task 3 → done.
-- Timers (preparation, remaining, current task, progress), examiner behaviour per stage
-  (neutral, no hints, no corrections), stage-specific realtime instructions.
+- Pure exam engine (`src/ai/exam`): examiner instructions with a reviewed snapshot (neutral:
+  no praise, corrections, hints or teaching; neutral silence phrases; repeat verbatim;
+  role-play and documents from the scenario; tasks only change on a system note), stage
+  start notes, end note, patient examiner plan (low eagerness, later neutral nudges);
+  state machine briefing → preparation → tasks → finished with stage timings and a clock
+  (preparation countdown, task min/max, progress).
+- Server (`src/server/exam-sessions.ts`): start (B1 only, least-used scenario, examiner
+  session + `exam_attempts`, rollback if the attempt fails), exam realtime plan branch in
+  `mintRealtimeCredentials`, candidate-only material (`src/exams/candidate.ts` — the
+  examiner's questions, hidden role and stance never reach the browser; scenarios are
+  split from the client-safe catalogue), finish (completed / abandoned, timings, metrics).
+- Runner `/exam/[sessionId]` (focused shell): briefing, preparation with the document and
+  device-only notes, connection when ready, three timed tasks (auto-advance at max,
+  "Finish this task" after min), role-play card / document per task, ask to repeat,
+  subtitles, end early with confirmation, goodbye, summary; reload mid-exam closes the
+  attempt honestly; exam sessions opened in `/classroom` redirect here.
+- Verified: **448 unit tests** (+25), **70 Playwright E2E** incl. a full B1 run in real
+  Chromium WebRTC with fast-forwarded time (manual and automatic advance, neutral notes,
+  stored attempt and timings, microphone released), ending early, and axe on briefing,
+  preparation and task screens. The dev-only Next.js indicator covered a button on phones
+  in E2E; it is now disabled when `PLAYWRIGHT=1`.
+- **Not verified here:** a real examiner conversation with OpenAI (key + network).
 
 ### Day 14 — Exam evaluation & report
 
@@ -408,6 +427,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                               |
 |  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                  |
 |  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                    |
 |  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                      |

@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getExam, getScenarios, isExamCode } from "@/exams";
 import { ExamRubric, ExamStages, VerificationNotice } from "@/features/exams/exam-format";
+import { StartExamButton } from "@/features/exam-runner/start-exam-button";
 import { formatMinuteRange } from "@/features/exams/format";
+import { getServerEnv } from "@/lib/env/server";
+import { RUNNABLE_EXAMS } from "@/server/exam-sessions";
 import { requireOnboardedLearner } from "@/server/learner";
 
 export async function generateMetadata({ params }: PageProps<"/exams/[code]">): Promise<Metadata> {
@@ -63,13 +66,24 @@ async function ExamFormatContent({ params }: { params: Promise<{ code: string }>
       <ExamRubric exam={exam} />
 
       <section className="space-y-2 rounded-2xl border bg-card p-5">
-        <Button disabled>
-          <Lock /> Start the simulation
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          The timed AI examiner opens in the next update — DELF B1 first, then the other levels. You
-          can already practise speaking in the classroom.
-        </p>
+        {RUNNABLE_EXAMS.includes(exam.code) ? (
+          <>
+            <StartExamButton code={exam.code} available={Boolean(getServerEnv().OPENAI_API_KEY)} />
+            <p className="text-sm text-muted-foreground">
+              About {exam.preparation.minutes + exam.speakingTime.max} minutes with preparation. Use
+              headphones and a quiet room.
+            </p>
+          </>
+        ) : (
+          <>
+            <Button disabled>
+              <Lock /> Start the simulation
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              The {exam.name} simulation opens in a later update; DELF B1 is available now.
+            </p>
+          </>
+        )}
       </section>
     </div>
   );

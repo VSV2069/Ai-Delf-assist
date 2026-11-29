@@ -3,7 +3,7 @@ import { ClipboardCheck } from "lucide-react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getExam } from "@/exams";
+import { getExam } from "@/exams/catalog";
 import { formatSessionDate } from "@/lib/utils/format";
 import type { ExamAttemptSummary } from "@/server/exams";
 

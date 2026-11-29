@@ -136,6 +136,7 @@ function stateFor(user) {
       messages: new Map(),
       reports: [],
       grammarErrors: [],
+      examAttempts: [],
       analytics: [],
     });
   }
@@ -361,6 +362,26 @@ const server = createServer(async (req, res) => {
             });
           }
         }
+        res.writeHead(201);
+        return res.end();
+      }
+
+      case "POST /rest/v1/exam_attempts": {
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const input = await readJson(req);
+        if (input.user_id !== user.id) return send(res, 403, { code: "42501", message: "rls" });
+        const now = new Date().toISOString();
+        stateFor(user).examAttempts.push({
+          id: randomUUID(),
+          status: "in_progress",
+          current_stage_key: null,
+          stage_timings: [],
+          started_at: now,
+          completed_at: null,
+          created_at: now,
+          ...input,
+        });
         res.writeHead(201);
         return res.end();
       }
@@ -820,6 +841,8 @@ const server = createServer(async (req, res) => {
               rows = applyFilters(state.grammarErrors, url.searchParams);
             if (state && table === "speech_analytics")
               rows = applyFilters(state.analytics, url.searchParams);
+            if (state && table === "exam_attempts")
+              rows = applyFilters(state.examAttempts, url.searchParams);
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1
@@ -835,6 +858,11 @@ const server = createServer(async (req, res) => {
             const patch = await readJson(req);
             if (table === "user_preferences") Object.assign(state.preferences, patch);
             if (table === "profiles") Object.assign(state.profile, patch);
+            if (table === "exam_attempts") {
+              for (const row of applyFilters(state.examAttempts, url.searchParams)) {
+                Object.assign(row, patch);
+              }
+            }
             if (table === "learning_sessions") {
               const matched = applyFilters(state.sessions, url.searchParams);
               for (const row of matched) Object.assign(row, patch);

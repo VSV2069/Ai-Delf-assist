@@ -34,7 +34,7 @@ test("the Exam Center lists every level, explains the B1 format and stays access
   await expect(page.getByText("Task 3 — Expressing a point of view")).toBeVisible();
   await expect(page.getByText(/not yet checked against the official documents/)).toBeVisible();
   await expect(page.getByRole("table", { name: /Scoring criteria/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start the simulation" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start the simulation" })).toBeEnabled();
   await expect(page).toHaveTitle(/DELF B1 speaking test/);
 
   const formatResults = await new AxeBuilder({ page })

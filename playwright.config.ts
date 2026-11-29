@@ -47,6 +47,7 @@ export default defineConfig({
         OPENAI_API_KEY: "sk-e2e-mock",
         OPENAI_BASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}/openai/v1`,
         NEXT_TELEMETRY_DISABLED: "1",
+        PLAYWRIGHT: "1",
       },
     },
   ],

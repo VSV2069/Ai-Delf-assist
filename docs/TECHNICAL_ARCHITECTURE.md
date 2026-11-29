@@ -67,6 +67,7 @@ src/
     (app)/                  Authenticated area: dashboard, exams, learn,
                             progress, settings                         [Day 4+]
     classroom/[sessionId]/  Focused classroom shell (no sidebar)       [Day 8]
+    exam/[sessionId]/       Focused exam runner (no sidebar)           [Day 13]
     api/                    Route handlers (realtime secret, sessions…)
     design-system/          Internal showcase (dev only)
   components/
@@ -283,3 +284,9 @@ configured; the UI uses it to show honest "not configured" states.
 | 70  | C2 rubric `scoring: "levels_only"`                                                                              | Its criterion points are unknown; performance levels only, no invented totals.                                                                        |
 | 71  | Exam content in `src/exams` (pure), history via `src/server/exams.ts` under RLS                                 | Same layering as the conversation engine; attempts store `definition_version` and `scenario_key`.                                                     |
 | 72  | Accessible names via `aria-label` instead of `sr-only` spans with leading spaces                                | The accessible-name algorithm drops the space at the span boundary.                                                                                   |
+| 73  | One realtime session per exam; tasks change through system notes driven by client timers                        | No reconnects between tasks; the examiner never moves on by itself.                                                                                   |
+| 74  | Preparation runs offline (no realtime connection)                                                               | No provider cost or microphone while the candidate prepares.                                                                                          |
+| 75  | `src/exams/catalog` (client-safe) vs `src/exams/scenarios` (server/pure) + `candidateMaterial()`                | The browser never receives the examiner's questions, hidden role or stance.                                                                           |
+| 76  | A reloaded timed exam is closed, not resumed                                                                    | Resuming would hide lost time and misrepresent the simulation.                                                                                        |
+| 77  | Ended-early attempts are stored as `abandoned` and never scored                                                 | Partial performances aren't compared with full grids.                                                                                                 |
+| 78  | Dev route indicator disabled under Playwright (`PLAYWRIGHT=1`)                                                  | It overlays controls on phone-sized E2E runs; production is unaffected.                                                                               |

@@ -10,6 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
 import { buildConversationContext } from "./conversation-context";
+import { buildExamSessionPlan } from "./exam-sessions";
 import { ApiError } from "./http";
 import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
@@ -60,8 +61,10 @@ export async function mintRealtimeCredentials(
   const supabase = await createSupabaseServerClient();
   await enforceRateLimit(supabase, "realtimeSecret");
 
-  const context = await buildConversationContext(user, session);
-  const plan = buildSessionPlan(context);
+  const plan =
+    session.kind === "exam"
+      ? await buildExamSessionPlan(user, session)
+      : buildSessionPlan(await buildConversationContext(user, session));
   const request = toOpenAIClientSecretRequest(plan, {
     model: openai.realtimeModel,
     voice: openai.voice,

@@ -3,7 +3,7 @@ import { Info, MessagesSquare, Swords, UserRound } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ExamDefinition } from "@/exams";
+import type { ExamDefinition } from "@/exams/catalog";
 
 import { formatMinuteRange } from "./format";
 
