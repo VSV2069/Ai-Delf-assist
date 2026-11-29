@@ -92,7 +92,7 @@ async function ExamFormatContent({ params }: { params: Promise<{ code: string }>
 
 function FormatSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading exam format">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading exam format">
       <Skeleton className="h-12 w-2/3" />
       <Skeleton className="h-24 rounded-2xl" />
       <Skeleton className="h-64 rounded-2xl" />

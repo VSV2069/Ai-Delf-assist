@@ -8,7 +8,7 @@ import { greetingEvents, learnerTurnEvents } from "../../fixtures/realtime/conve
  * events over the real data channel) plus sign-up and mock-state helpers.
  */
 export const MOCK = "http://127.0.0.1:54399";
-const PASSWORD = "Bonjour2026";
+export const PASSWORD = "Bonjour2026";
 
 export type ProviderWindow = Window & {
   __provider: {

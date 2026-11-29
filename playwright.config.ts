@@ -3,6 +3,17 @@ import { defineConfig, devices } from "@playwright/test";
 const APP_PORT = 3300;
 const MOCK_SUPABASE_PORT = 54399;
 
+/** E2E_PRODUCTION=1 runs the suite against `next build && next start` (production CSP). */
+const PRODUCTION = process.env.E2E_PRODUCTION === "1";
+/** E2E_ALL_BROWSERS=1 adds Firefox and WebKit (installed by `npx playwright install`, e.g. in CI). */
+const ALL_BROWSERS = process.env.E2E_ALL_BROWSERS === "1";
+/**
+ * Specs that need no Chromium-only switches (fake media devices, WebGL,
+ * the WebRTC loopback peer) and therefore run in every engine.
+ */
+const PORTABLE_SPECS =
+  /(auth|onboarding-settings|exams|progress|admin|security|data-isolation)\.spec\.ts$/;
+
 /**
  * End-to-end tests run the real app (next dev) against an in-memory Supabase
  * Auth/PostgREST stand-in (tests/e2e/mock-supabase.mjs), so auth flows,
@@ -23,6 +34,21 @@ export default defineConfig({
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    ...(ALL_BROWSERS
+      ? [
+          {
+            name: "desktop-firefox",
+            use: { ...devices["Desktop Firefox"] },
+            testMatch: PORTABLE_SPECS,
+          },
+          {
+            name: "desktop-webkit",
+            use: { ...devices["Desktop Safari"] },
+            testMatch: PORTABLE_SPECS,
+          },
+          { name: "mobile-webkit", use: { ...devices["iPhone 14"] }, testMatch: PORTABLE_SPECS },
+        ]
+      : []),
   ],
   webServer: [
     {
@@ -32,10 +58,12 @@ export default defineConfig({
       env: { MOCK_SUPABASE_PORT: String(MOCK_SUPABASE_PORT) },
     },
     {
-      command: `node scripts/vendor-mediapipe.mjs && npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
+      command: PRODUCTION
+        ? `node scripts/vendor-mediapipe.mjs && npx next build && npx next start --port ${APP_PORT} --hostname 127.0.0.1`
+        : `node scripts/vendor-mediapipe.mjs && npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${APP_PORT}/`,
       reuseExistingServer: false,
-      timeout: 180_000,
+      timeout: PRODUCTION ? 600_000 : 180_000,
       env: {
         NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${APP_PORT}`,
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}`,

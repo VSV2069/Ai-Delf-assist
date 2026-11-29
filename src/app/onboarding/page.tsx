@@ -24,7 +24,7 @@ async function OnboardingGate() {
 
 function WizardSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading">
       <Skeleton className="h-2 w-full" />
       <Skeleton className="h-9 w-3/4" />
       <div className="grid gap-3 sm:grid-cols-2">

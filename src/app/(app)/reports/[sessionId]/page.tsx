@@ -167,7 +167,7 @@ function LessonReportContent({ data }: { data: SessionReportData }) {
 
 function ReportSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading report">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading report">
       <Skeleton className="h-10 w-2/3" />
       <Skeleton className="h-32 rounded-2xl" />
       <div className="grid gap-4 md:grid-cols-2">

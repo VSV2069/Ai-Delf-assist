@@ -21,6 +21,8 @@
     "db:seed:generate": "tsx scripts/db/generate-seed.ts",
     "db:types": "tsx scripts/db/generate-types.ts && prettier --write src/lib/supabase/database.types.ts",
     "test:e2e": "playwright test",
+    "test:e2e:prod": "E2E_PRODUCTION=1 playwright test",
+    "test:e2e:all-browsers": "E2E_ALL_BROWSERS=1 playwright test",
     "vendor:mediapipe": "node scripts/vendor-mediapipe.mjs",
     "predev": "node scripts/vendor-mediapipe.mjs",
     "prebuild": "node scripts/vendor-mediapipe.mjs"

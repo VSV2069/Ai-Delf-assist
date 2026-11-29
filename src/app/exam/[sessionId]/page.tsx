@@ -28,7 +28,12 @@ export default function ExamPage({ params }: PageProps<"/exam/[sessionId]">) {
   return (
     <Suspense
       fallback={
-        <div className="container-page space-y-6 py-6" aria-busy="true" aria-label="Loading exam">
+        <div
+          className="container-page space-y-6 py-6"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading exam"
+        >
           <Skeleton className="h-10 w-2/3 max-w-md" />
           <Skeleton className="mx-auto h-80 w-full max-w-xl rounded-2xl" />
         </div>

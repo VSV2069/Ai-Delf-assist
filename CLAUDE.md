@@ -211,6 +211,20 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   `npm run db:seed:generate`.
 - `scripts/db/supabase-shim.sql` is for the local test cluster only.
 
+## Security rules (Day 20)
+
+- Security headers and the CSP live in `src/lib/security/headers.ts` (pure, no `@/` imports;
+  loaded by `next.config.ts`). A new browser-side host means a reviewed change there plus
+  its unit test — never a wildcard. Extra hosts only via `CSP_CONNECT_SRC_EXTRA` (validated).
+- No nonces (Cache Components prerenders shells); keep scripts same-origin, no `eval` in
+  production (Zod runs `jitless` from `src/instrumentation-client.ts`).
+- E2E specs import `test`/`expect` from `tests/e2e/helpers/fixtures.ts`: any CSP violation
+  fails the test. Run `npm run test:e2e:prod` when touching headers, workers, Wasm or media.
+- `src/server/route-conventions.test.ts` scans every Route Handler and Server Action; new
+  provider endpoints get a rate limit and an entry there.
+- Retention depends on the pg_cron job (`schedule_retention_purge()`); the launch checklist
+  is in `docs/DEPLOYMENT.md`.
+
 ## Privacy & safety invariants
 
 - No raw audio/video persisted by default; transcripts only if `store_transcripts`.

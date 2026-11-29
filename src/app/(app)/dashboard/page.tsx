@@ -127,7 +127,7 @@ async function DashboardContent() {
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-8" aria-busy="true" aria-label="Loading your dashboard">
+    <div className="space-y-8" role="status" aria-busy="true" aria-label="Loading your dashboard">
       <div className="space-y-3">
         <Skeleton className="h-4 w-16" />
         <Skeleton className="h-10 w-56" />

@@ -1011,6 +1011,10 @@ export type Database = {
         Args: never;
         Returns: number;
       };
+      schedule_retention_purge: {
+        Args: never;
+        Returns: string;
+      };
     };
     Enums: {
       admin_action:

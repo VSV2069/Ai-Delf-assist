@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./helpers/fixtures";
 
 import { greetingEvents } from "../fixtures/realtime/conversation";
 import {
@@ -7,7 +7,7 @@ import {
   reportLearnerEvents,
 } from "../fixtures/realtime/report-conversation";
 
-import { installProvider, MOCK, signUpOnboarded } from "./helpers/realtime-provider";
+import { installProvider, MOCK, PASSWORD, signUpOnboarded } from "./helpers/realtime-provider";
 
 /** Automated WCAG 2.1 A/AA checks (axe-core) on the main learner screens. */
 test.use({
@@ -70,4 +70,56 @@ test("dashboard, classroom (pre-join, live, assistant) and report have no WCAG A
   // Metadata streams in after navigation; the page must end up with a real title.
   await expect(page).toHaveTitle(/Report/);
   await expectAccessible(page, "report");
+});
+
+test("public, sign-in and error screens have no WCAG A/AA violations", async ({ page }) => {
+  const screens: [string, RegExp][] = [
+    ["/", /DELF/],
+    ["/privacy", /Privacy/],
+    ["/terms", /Terms/],
+    ["/sign-in", /Sign in/],
+    ["/sign-up", /Create/],
+    ["/forgot-password", /password/i],
+    ["/this-page-does-not-exist", /not found/i],
+  ];
+  for (const [path, title] of screens) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(title);
+    await expectAccessible(page, path);
+  }
+});
+
+test("onboarding and settings have no WCAG A/AA violations", async ({ page, request }) => {
+  const email = `a11y-${Date.now()}@example.test`;
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Ada");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Create my account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveTitle(/./);
+  await expectAccessible(page, "onboarding");
+
+  await request.post(`${MOCK}/__onboard`, { data: { email } });
+  await page.goto("/settings");
+  await expect(page).toHaveTitle(/Settings/);
+  await expectAccessible(page, "settings");
+});
+
+test("the admin console has no WCAG A/AA violations", async ({ page, context, request }) => {
+  const email = await signUpOnboarded(page, "Admin");
+  await request.post(`${MOCK}/__make-admin`, { data: { email } });
+  // The admin claim arrives with a fresh session.
+  await context.clearCookies();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  for (const path of ["/admin", "/admin/users", "/admin/content", "/admin/audit"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+    await expect(page, path).toHaveTitle(/Admin/);
+    await expectAccessible(page, path);
+  }
 });

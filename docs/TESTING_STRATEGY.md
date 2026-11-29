@@ -2,27 +2,30 @@
 
 ## Commands
 
-| Command                 | What it runs                                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`     | `next typegen` + `tsc --noEmit` (strict)                                                              |
-| `npm run lint`          | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings                                 |
-| `npm run test`          | Vitest unit & component tests (jsdom)                                                                 |
-| `npm run test:coverage` | Same with V8 coverage                                                                                 |
-| `npm run check`         | typecheck → lint → test                                                                               |
-| `npm run build`         | Production build (must pass before a segment is marked done)                                          |
-| `npm run test:e2e`      | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
-| `npm run test:db`       | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (135 assertions)                        |
+| Command                         | What it runs                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`             | `next typegen` + `tsc --noEmit` (strict)                                                              |
+| `npm run lint`                  | ESLint flat config (Next core-web-vitals + TypeScript), zero warnings                                 |
+| `npm run test`                  | Vitest unit & component tests (jsdom)                                                                 |
+| `npm run test:coverage`         | Same with V8 coverage                                                                                 |
+| `npm run check`                 | typecheck → lint → test                                                                               |
+| `npm run build`                 | Production build (must pass before a segment is marked done)                                          |
+| `npm run test:e2e`              | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
+| `npm run test:e2e:prod`         | The same suite against `next build && next start` (production CSP) + performance budgets              |
+| `npm run test:e2e:all-browsers` | Adds Firefox, WebKit and iPhone (WebKit) projects for the portable specs (CI installs them)           |
+| `npm run test:db`               | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (155 assertions)                        |
 
 ## Test layers
 
-| Layer                      | Tool                                                 | Scope                                                                                                                         | Location                                                        |
-| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Unit                       | Vitest                                               | Pure logic: domain, AI engine (instruction composition, level profiles, pause monitor, scoring math), validators, env parsing | `src/**/*.test.ts` next to the code                             |
-| Component                  | Vitest + Testing Library                             | UI states (empty / error / loading), forms, permission prompts, classroom controls                                            | `src/**/*.test.tsx`                                             |
-| Route / action integration | Vitest                                               | Route handlers & server actions with a mocked Supabase client and mocked `fetch` to OpenAI                                    | `tests/unit/api/**`                                             |
-| Provider adapters          | Vitest                                               | Realtime event parsing/reducer against **recorded event fixtures**; avatar adapters against fakes                             | `src/lib/realtime/*.test.ts`, `tests/fixtures/realtime/*.jsonl` |
-| Database policies          | SQL tests (pgTAP-style assertions) on local Postgres | RLS isolation, triggers, functions                                                                                            | `supabase/tests/*.sql`                                          |
-| End-to-end                 | Playwright (Chromium, WebKit, mobile emulation)      | User journeys with fake media devices                                                                                         | `tests/e2e/**`                                                  |
+| Layer                      | Tool                                                                    | Scope                                                                                                                         | Location                                                        |
+| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Unit                       | Vitest                                                                  | Pure logic: domain, AI engine (instruction composition, level profiles, pause monitor, scoring math), validators, env parsing | `src/**/*.test.ts` next to the code                             |
+| Component                  | Vitest + Testing Library                                                | UI states (empty / error / loading), forms, permission prompts, classroom controls                                            | `src/**/*.test.tsx`                                             |
+| Route / action integration | Vitest                                                                  | Route handlers & server actions with a mocked Supabase client and mocked `fetch` to OpenAI                                    | `tests/unit/api/**`                                             |
+| Provider adapters          | Vitest                                                                  | Realtime event parsing/reducer against **recorded event fixtures**; avatar adapters against fakes                             | `src/lib/realtime/*.test.ts`, `tests/fixtures/realtime/*.jsonl` |
+| Database policies          | SQL tests (pgTAP-style assertions) on local Postgres                    | RLS isolation, triggers, functions                                                                                            | `supabase/tests/*.sql`                                          |
+| End-to-end                 | Playwright (Chromium desktop + Pixel 7; Firefox, WebKit, iPhone opt-in) | User journeys with fake media devices, under the real CSP                                                                     | `tests/e2e/**`                                                  |
+| Guardrails                 | Vitest (source scan)                                                    | Route/Server Action conventions: origin check, identity, body order, rate limits                                              | `src/server/route-conventions.test.ts`                          |
 
 ## Principles
 
@@ -123,10 +126,16 @@ listening phase and runs A1 end to end plus A2/B2/C1 to their first task.
 
 ### Accessibility
 
-`tests/e2e/a11y.spec.ts` and `tests/e2e/exams.spec.ts` run axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,
-`wcag21a`, `wcag21aa`) on the dashboard, the classroom before joining, live with the
-camera on, the assistant tab and the report, on desktop and Pixel 7. Any violation fails
-the test with the rule id and the affected selectors.
+axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) runs on
+desktop and Pixel 7 over every screen: landing, privacy, terms, sign-in, sign-up, forgot
+password, 404, onboarding, settings, dashboard, classroom (pre-join, live with camera,
+assistant), report, Exam Center, exam runner and report, Learning Center areas, mistakes,
+progress and the admin console (`a11y.spec.ts` plus the feature specs). Any violation fails
+the test with the rule id and the affected selectors. Audits wait for the streamed
+`<title>` first. Day 20 found and fixed three issues this way: loading skeletons put
+`aria-label` on a role-less `div` (now `role="status"`); the light `--success` text colour
+was 4.05:1 (now ≥ 4.5:1 on every light surface); legal-page links were distinguished by
+colour only (now underlined).
 
 ### WebRTC loopback
 
@@ -137,6 +146,38 @@ events and an audio track. This verifies the browser transport (SDP exchange req
 data channel, event parsing, remote audio, teardown) end to end. It does not contact
 OpenAI; live calls need a real key (see the roadmap's external blockers).
 
+### Security (Day 20)
+
+- **CSP guard.** Every spec imports `test`/`expect` from `tests/e2e/helpers/fixtures.ts`,
+  whose auto fixture fails the test on any `securitypolicyviolation` (page, across
+  navigations) or browser "Content Security Policy" console error (workers included). A test
+  that provokes a violation on purpose adds the `EXPECTED_CSP_VIOLATION` annotation.
+- `tests/e2e/security.spec.ts`: headers on pages, API errors, static files and 404s; a
+  `fetch` to a foreign host is refused (`connect-src`); another origin cannot frame the app.
+- `tests/e2e/data-isolation.spec.ts` (scenario #12): a second learner gets the 404 page for
+  someone else's classroom, report and exam pages, and `404 NOT_FOUND` from every session
+  endpoint; requests without our Origin get `403`, signed-out ones `401`. The stand-in keeps
+  users' rows apart the way RLS does; the policies themselves are pgTAP-tested.
+
+### Production mode, browsers, performance
+
+- `npm run test:e2e:prod` builds and serves the app (`E2E_PRODUCTION=1`): no `'unsafe-eval'`,
+  minified bundles, the real worker/Wasm pipeline. The whole suite must pass there too.
+- `npm run test:e2e:all-browsers` (`E2E_ALL_BROWSERS=1`) adds Firefox, WebKit and iPhone
+  projects running the portable specs (no Chromium-only fake media, WebGL or WebRTC
+  loopback). Only Chromium is installed in the build sandbox, so these run in CI
+  (`.github/workflows/ci.yml`).
+- `tests/e2e/performance.spec.ts` (production mode, phone profile): CDP throttling
+  (150 ms RTT, 1.6 Mbps, 4× CPU), cold cache; budgets LCP ≤ 2.5 s and ≤ 320 KB compressed JS
+  per screen for landing, sign-in, dashboard, learn, exams and classroom. Lab numbers, not
+  field data.
+
+### Troubleshooting
+
+- A design-token change in `src/app/globals.css` not showing up after restarting `next dev`
+  (seen on Day 20: axe still measured the old colour): Turbopack's persistent dev cache
+  served the stale stylesheet. Delete `.next/dev` and restart.
+
 ## Required scenario matrix
 
 | #   | Scenario                            | Layer                                                                                                                                                                | Planned day |
@@ -144,7 +185,7 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 | 1   | New user registration               | E2E ✅ (mock auth) + action unit tests ✅                                                                                                                            | 4           |
 | 2   | Existing user login                 | E2E ✅ (mock auth) + action unit tests ✅                                                                                                                            | 4           |
 | 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                                                                                       | 5           |
-| 4   | AI session creation                 | route integration ✅ + service unit tests ✅                                                                                                                         | 6           |
+| 4   | AI session creation                 | route integration ✅ + service unit tests ✅ + E2E ✅ (dashboard → classroom in every lesson spec)                                                                   | 6           |
 | 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                                                                                            | 7           |
 | 6   | Camera permission denied            | unit ✅ (mapping, `useCamera`) + E2E ✅ (blocked camera explained, voice continues; camera never sent to the provider)                                               | 10          |
 | 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                                                                                     | 7           |
@@ -152,7 +193,7 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 | 9   | Session completion                  | E2E ✅ (start → talk → end → completed, summary kept after refresh) + action unit tests ✅                                                                           | 8           |
 | 10  | Evaluation generation               | engine unit ✅ (evidence validation, misheard/invented corrections dropped, prompt snapshot) + service ✅ + route ✅ + E2E ✅ (validated report rendered and stored) | 9           |
 | 11  | Saving session history              | pgTAP ✅ (`06_classroom.sql`: one conversation, idempotent upsert, storage-off refused) + route/service ✅ + E2E ✅ (stored rows; nothing sent when off)             | 8           |
-| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route/service tests ✅ (sessions scoped by `user_id`, 404 otherwise)                                                                    | 3 / 6       |
+| 12  | Accessing another user's data       | DB policy tests ✅ (Day 3) + route/service tests ✅ + E2E ✅ (`data-isolation.spec.ts`: pages 404, APIs 404/403/401)                                                 | 3 / 6       |
 
 ## Definition of green (per segment)
 

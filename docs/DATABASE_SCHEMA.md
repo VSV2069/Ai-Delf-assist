@@ -1,7 +1,7 @@
 # Database Schema (Supabase Postgres)
 
 Status: **implemented (Day 3)** — `supabase/migrations/` is the source of truth;
-keep this document in sync. Verified by 135 pgTAP assertions in `supabase/tests/`.
+keep this document in sync. Verified by 155 pgTAP assertions in `supabase/tests/`.
 
 | Migration                                     | Contents                                                                                                    |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -10,7 +10,11 @@ keep this document in sync. Verified by 135 pgTAP assertions in `supabase/tests/
 | `20261128100200_functions.sql`                | `handle_new_user`, `consume_rate_limit`, `get_dashboard_stats`, `purge_expired_user_data`                   |
 | `20261128100300_onboarding_and_dashboard.sql` | `complete_onboarding`, `delete_my_learning_data`, `get_dashboard_stats` v2 (weekly seconds)                 |
 | `20261128100400_admin_console.sql`            | `is_admin`, `admin_audit_log`, admin overview / users / user detail / materials / publish / audit functions |
-| `supabase/seed.sql` (generated)               | 24 learning materials (18 speaking topics, 6 grammar lessons), 48 vocabulary items                          |
+| `20261128100500_classroom.sql`                | one conversation per (session, stage), `ensure_conversation()`, transcript storage policies                 |
+| `20261129100000_session_focus_rule.sql`       | `learning_sessions.focus_rule_key` (targeted practice, controlled vocabulary)                               |
+| `20261129100100_pronunciation_materials.sql`  | `pronunciation` material kind                                                                               |
+| `20261129100200_retention_schedule.sql`       | `schedule_retention_purge()` (pg_cron daily job for `purge_expired_user_data`)                              |
+| `supabase/seed.sql` (generated)               | 36 learning materials (18 speaking, 6 grammar, 3 each listening/reading/writing/pronunciation), 48 words    |
 
 ## Conventions
 
@@ -247,19 +251,19 @@ the audited functions.
 
 ## Functions
 
-| Function                                                                                                                                                                                                                  | Purpose                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set_updated_at()`                                                                                                                                                                                                        | trigger for `updated_at`                                                                                                                                                         |
-| `handle_new_user()`                                                                                                                                                                                                       | create `profiles` + `user_preferences` on sign-up                                                                                                                                |
-| `consume_rate_limit(bucket, limit, window)`                                                                                                                                                                               | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                          |
-| `get_dashboard_stats()`                                                                                                                                                                                                   | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                              |
-| `purge_expired_user_data()`                                                                                                                                                                                               | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only (scheduled via pg_cron on Day 20) |
-| `is_valid_timezone(tz)`                                                                                                                                                                                                   | validates `profiles.timezone`                                                                                                                                                    |
-| `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)`                                                                                                                        | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                             |
-| `delete_my_learning_data()`                                                                                                                                                                                               | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                             |
-| `ensure_conversation(session_id, stage_key?)`                                                                                                                                                                             | security invoker (Day 8): returns the caller's conversation for a session/stage, creating it once (`on conflict do nothing`); `P0002` for sessions that are not the caller's     |
-| `is_admin()`                                                                                                                                                                                                              | security definer: `auth.users.raw_app_meta_data ->> 'role' = 'admin'` for the caller, read fresh on every call                                                                   |
-| `admin_overview()`, `admin_list_users(search, filter, limit, offset)`, `admin_get_user(id)`, `admin_list_materials()`, `admin_set_material_published(id, published)`, `admin_list_audit(limit)`, `admin_record_action(…)` | security definer, refuse non-admins (42501); metadata and aggregates only; views and changes are written to `admin_audit_log`                                                    |
+| Function                                                                                                                                                                                                                  | Purpose                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_updated_at()`                                                                                                                                                                                                        | trigger for `updated_at`                                                                                                                                                                                            |
+| `handle_new_user()`                                                                                                                                                                                                       | create `profiles` + `user_preferences` on sign-up                                                                                                                                                                   |
+| `consume_rate_limit(bucket, limit, window)`                                                                                                                                                                               | atomic fixed-window counter, returns `{ allowed, remaining, reset_at }`                                                                                                                                             |
+| `get_dashboard_stats()`                                                                                                                                                                                                   | security invoker: streak (user timezone), total speaking seconds, completed lessons                                                                                                                                 |
+| `purge_expired_user_data()`                                                                                                                                                                                               | retention: deletes **transcripts** (`conversation_messages`) older than `data_retention_days` plus stale rate-limit windows; service role only; run daily by pg_cron once `schedule_retention_purge()` has been run |
+| `is_valid_timezone(tz)`                                                                                                                                                                                                   | validates `profiles.timezone`                                                                                                                                                                                       |
+| `complete_onboarding(levels, objective, intensity, difficulty, style, weekly minutes, exam date?)`                                                                                                                        | security invoker: atomically updates profile + preferences, replaces the active goal                                                                                                                                |
+| `delete_my_learning_data()`                                                                                                                                                                                               | security invoker: deletes the caller's sessions (cascading), vocabulary progress and own vocabulary items; keeps account and profile                                                                                |
+| `ensure_conversation(session_id, stage_key?)`                                                                                                                                                                             | security invoker (Day 8): returns the caller's conversation for a session/stage, creating it once (`on conflict do nothing`); `P0002` for sessions that are not the caller's                                        |
+| `is_admin()`                                                                                                                                                                                                              | security definer: `auth.users.raw_app_meta_data ->> 'role' = 'admin'` for the caller, read fresh on every call                                                                                                      |
+| `admin_overview()`, `admin_list_users(search, filter, limit, offset)`, `admin_get_user(id)`, `admin_list_materials()`, `admin_set_material_published(id, published)`, `admin_list_audit(limit)`, `admin_record_action(…)` | security definer, refuse non-admins (42501); metadata and aggregates only; views and changes are written to `admin_audit_log`                                                                                       |
 
 ## Relationships
 
@@ -300,3 +304,19 @@ For every user-owned table, with two users A and B:
 A can `select/insert/update/delete` own rows · A cannot `select` B's rows (0 rows) ·
 A cannot `insert` a row with `user_id = B` (violates policy) · A cannot `update` a row to
 `user_id = B` · anon sees nothing · catalogue tables are read-only to A.
+
+## Retention schedule (Day 20)
+
+`schedule_retention_purge()` (operator/service role only) unschedules any previous
+`purge-expired-user-data` job and schedules `select public.purge_expired_user_data()` daily
+at 03:17 UTC with `cron.schedule(job_name, schedule, command)`. Without pg_cron it raises
+`feature_not_supported` with instructions instead of pretending. The migration calls it only
+when the `pg_cron` extension is already enabled and never creates the extension itself.
+
+- Verified: the pg_cron API (`cron.schedule(job_name text, schedule text, command text)`,
+  `cron.unschedule(job_id bigint)`, jobs run in the calling database as the calling role)
+  from the official README (github.com/citusdata/pg_cron, read 2026-11-29).
+- Verified locally (pgTAP `08_retention_schedule.sql`): grants, and the refusal without pg_cron.
+- **Not verified:** the scheduling branch itself, and how hosted Supabase enables pg_cron
+  (supabase.com is blocked from the build sandbox; the local cluster has no pg_cron). The
+  deployment guide makes it a launch step with a check query.

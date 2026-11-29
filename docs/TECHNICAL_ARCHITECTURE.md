@@ -199,8 +199,21 @@ directly (`listenToMediastreamTrack`), which keeps OpenAI as the single voice so
 - RLS everywhere; no service-role usage in request paths except account deletion.
 - No raw audio/video persisted by default; transcripts optional; camera metrics are
   aggregated neutral counts and stored only with consent.
-- Security headers + CSP (Day 20): `connect-src` limited to self, Supabase, OpenAI,
-  configured avatar provider; `media-src` blob/mediastream; `frame-ancestors 'none'`.
+- Security headers + CSP (Day 20, `src/lib/security/headers.ts`, applied to every response
+  by `next.config.ts`): `default-src 'self'`; scripts from our origin only (+ inline and
+  `'wasm-unsafe-eval'`, see #100); `connect-src` = self + `https://api.openai.com` (SDP) +
+  Simli when configured + validated `CSP_CONNECT_SRC_EXTRA` — the browser never talks to
+  Supabase; `worker-src`/`media-src` self + blob; `frame-ancestors`/`frame-src`/`object-src`
+  `'none'`; `form-action`/`base-uri` self; nosniff, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, COOP same-origin, a Permissions-Policy
+  allowing camera/microphone for our origin only, HSTS on HTTPS. Every E2E test fails on a
+  CSP violation (`tests/e2e/helpers/fixtures.ts`).
+- Guardrail tests read the source: every Route Handler uses `handleRoute` +
+  `assertSameOrigin` → `requireApi*` → `parseJsonBody` in that order, every provider endpoint
+  reaches its rate limit, every non-auth Server Action establishes identity
+  (`src/server/route-conventions.test.ts`).
+- Retention: `purge_expired_user_data()` runs daily from pg_cron once
+  `schedule_retention_purge()` has been run (docs/DEPLOYMENT.md §2).
 - Data deletion: all user rows cascade from `auth.users`; account deletion endpoint.
 
 ## 10. Environments & configuration
@@ -311,3 +324,11 @@ configured; the UI uses it to show honest "not configured" states.
 | 97  | Writing feedback validated and never stored                                                                     | Same honesty rules as reports; learners' texts don't accumulate on our side.                                                                          |
 | 98  | TTS on request (button), one synthesis per material per visit                                                   | Bounded cost; no audio generated for pages merely viewed.                                                                                             |
 | 99  | Pronunciation self-recording stays in memory (MediaRecorder)                                                    | Learners can compare with the model without any audio leaving the device.                                                                             |
+| 100 | CSP without nonces: inline scripts allowed, everything else strict                                              | Cache Components prerenders static shells with Next's inline bootstrap; the Next 16 guide says nonces are incompatible with partial prerendering.     |
+| 101 | Security headers from `next.config.ts` `headers()` (computed at build), on every path                           | Covers pages, API, static files and 404s alike; deterministic. Cost: rebuild after changing Simli/CSP variables.                                      |
+| 102 | `connect-src` = self + OpenAI SDP (+ Simli when configured, + validated extras); invalid extras fail the build  | The browser never needs Supabase; Simli's LiveKit host is assigned at runtime, so it is opt-in by env instead of a wildcard.                          |
+| 103 | Zod `jitless` on the client (`src/instrumentation-client.ts`)                                                   | Zod's `new Function` probe is reported as a CSP violation without `'unsafe-eval'`; results are identical.                                             |
+| 104 | Every E2E test fails on a CSP violation (auto fixture); suite also runs against `next build && next start`      | The policy is proven against real flows (WebRTC, worker + Wasm, TTS blobs, recording), not just asserted.                                             |
+| 105 | Retention purge scheduled by an idempotent operator function; the migration never creates pg_cron itself        | Enabling pg_cron on hosted Supabase could not be verified here; a failing `db push` would be worse than an explicit launch step.                      |
+| 106 | Source-scanning guardrail tests for routes and Server Actions                                                   | Cheap, fast, and stop a new endpoint from skipping origin/identity/rate-limit checks.                                                                 |
+| 107 | CI on pull requests and manual dispatch only                                                                    | Full E2E in three engines costs Actions minutes; no surprise runs on every push.                                                                      |

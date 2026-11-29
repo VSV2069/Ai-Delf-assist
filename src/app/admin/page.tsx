@@ -19,7 +19,8 @@ import { SignupsChart } from "@/features/admin/signups-chart";
 import { StatTile } from "@/features/dashboard/stat-tile";
 import { getAdminOverview, requireAdmin } from "@/server/admin";
 
-export const metadata: Metadata = { title: "Overview" };
+// The admin layout's title template applies to child segments only, not to this page.
+export const metadata: Metadata = { title: "Admin overview" };
 
 function percent(part: number, whole: number) {
   return whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`;
@@ -109,7 +110,12 @@ async function OverviewContent() {
 
 function OverviewSkeleton() {
   return (
-    <div className="space-y-8" aria-busy="true">
+    <div
+      className="space-y-8"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading the admin overview"
+    >
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {Array.from({ length: 8 }, (_, index) => (
           <Skeleton key={index} className="h-28 rounded-2xl" />

@@ -1,0 +1,71 @@
+# Quality gate for pull requests (and on demand). Mirrors the local
+# "definition of green": format, typecheck, lint, unit tests, build, pgTAP and
+# Playwright. No secrets are used: E2E talks to the in-memory Supabase and
+# OpenAI stand-ins (tests/e2e/mock-supabase.mjs), never to real providers.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, lint, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm run build
+
+  database:
+    name: Database (pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pgTAP and pg_prove for the preinstalled PostgreSQL
+        run: |
+          sudo apt-get update
+          version=$(ls /usr/lib/postgresql | sort -V | tail -1)
+          sudo apt-get install -y "postgresql-${version}-pgtap" libtap-parser-sourcehandler-pgtap-perl
+      - run: npm run test:db
+
+  e2e:
+    name: E2E (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Chromium desktop + phone, plus Firefox, WebKit and iPhone for portable specs.
+          - mode: all-browsers
+            browsers: chromium firefox webkit
+            script: test:e2e:all-browsers
+          # The production build: production CSP (no 'unsafe-eval'), no dev tooling.
+          - mode: production
+            browsers: chromium
+            script: test:e2e:prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - run: npm run ${{ matrix.script }}

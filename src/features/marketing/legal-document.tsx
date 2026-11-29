@@ -18,7 +18,7 @@ export function LegalDocument({ title, updated, intro, children }: LegalDocument
           <p className="text-sm text-muted-foreground">Last updated {updated}</p>
           <div className="text-lg text-pretty text-muted-foreground">{intro}</div>
         </header>
-        <div className="space-y-10 pt-10 text-[0.9375rem] leading-relaxed [&_a]:text-brand [&_a]:underline-offset-4 hover:[&_a]:underline [&_h2]:font-display [&_h2]:text-display-md [&_li]:pl-1 [&_p]:text-pretty [&_section]:space-y-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_ul]:marker:text-muted-foreground">
+        <div className="space-y-10 pt-10 text-[0.9375rem] leading-relaxed [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:decoration-2 [&_h2]:font-display [&_h2]:text-display-md [&_li]:pl-1 [&_p]:text-pretty [&_section]:space-y-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_ul]:marker:text-muted-foreground">
           {children}
         </div>
       </article>

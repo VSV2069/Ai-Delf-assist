@@ -119,7 +119,12 @@ async function MistakesContent() {
 
 function MistakesSkeleton() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading mistakes">
+    <div
+      className="grid gap-4 lg:grid-cols-2"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading mistakes"
+    >
       {Array.from({ length: 4 }, (_, index) => (
         <Skeleton key={index} className="h-56 rounded-2xl" />
       ))}

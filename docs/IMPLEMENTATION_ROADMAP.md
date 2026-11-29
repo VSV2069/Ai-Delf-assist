@@ -36,7 +36,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ✅   |
 |  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ✅   |
 |  19 | Learning Center modules                           | 6 · Learn & launch |   ✅   |
-|  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   ⬜   |
+|  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   🟡   |
 
 ---
 
@@ -501,7 +501,7 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   Chromium's fake camera (synthetic pattern, no face → honest "outside the frame"), off
   switch, stored shares only, camera never sent to the provider, no consent → self-view only.
 - **Not verified here:** accuracy on real faces (no face video in the sandbox); an app-wide
-  Content-Security-Policy (`connect-src`) is planned for Day 20.
+  Content-Security-Policy (`connect-src`): done on Day 20.
 
 ## Phase 6 — Learning Center & launch
 
@@ -533,11 +533,86 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   validation, pronunciation recording never uploaded and microphone released, axe).
 - **Not verified here:** live TTS and writing feedback (key + network).
 
-### Day 20 — QA, security audit & launch readiness
+### Day 20 — QA, security audit & launch readiness 🟡
 
-- Playwright E2E for the 12 required scenarios, cross-browser + mobile emulation.
-- Security audit: RLS review, headers/CSP, rate limits, secrets scan, dependency audit.
-- Performance (bundle, LCP), accessibility, deployment guide, final feature/status table.
+- **Security headers + CSP** on every response (`src/lib/security/headers.ts` via
+  `next.config.ts`):
+  - `connect-src` is our origin + OpenAI's SDP endpoint only. The browser never talks to
+    Supabase. Simli is added only when configured, and extra hosts only through the
+    validated `CSP_CONNECT_SRC_EXTRA`.
+  - Framing, plugins and foreign form targets are blocked.
+  - HSTS is sent on HTTPS; Permissions-Policy allows camera and microphone for our origin
+    only.
+  - No nonces (incompatible with Cache Components shells, decision #100).
+  - Zod runs `jitless` on the client, so there is no `eval` in production.
+- **Every E2E test fails on a CSP violation** (auto fixture). The full suite also runs
+  against `next build && next start`. The MediaPipe worker + Wasm, real WebRTC, TTS blobs
+  and local recording all work under the production policy.
+- **Security audit**:
+  - RLS on all 16 tables; `anon` has no table grants and can execute no function.
+  - Every write policy pins ownership in `WITH CHECK`.
+  - The admin role lives in `app_metadata`, which learners can't write.
+  - Every SECURITY DEFINER function has `search_path=''`.
+  - Route Handlers and Server Actions are checked by a source-scanning guardrail test
+    (origin → identity → body, rate limits before provider calls).
+  - Secrets scan of the tree and git history: clean. `npm audit`: 0 vulnerabilities.
+  - Production client bundle: no secret values, prompts or examiner material.
+  - Known, accepted limitation: practice estimates are computed from transcripts the
+    learner's own browser sends, so they can't prove a level. They are already labelled
+    "not official".
+- **Found and fixed**:
+  - the retention purge was never scheduled → migration `20261129100200`
+    (`schedule_retention_purge()`, pg_cron) plus a launch step;
+  - three accessibility issues: role-less `aria-label` on loading skeletons, light
+    `--success` text at 4.05:1, legal links marked by colour only;
+  - the admin overview's title missed "Admin";
+  - README env table said the secret key was only for deletion.
+- **Scenario #12 in the browser** (`data-isolation.spec.ts`). **axe on every screen**:
+  public, auth, 404, onboarding, settings and admin were added.
+- **Performance** (production, phone, Slow-4G + 4× CPU, cold cache):
+  - LCP 1.0–1.6 s on landing, sign-in, dashboard, learn, exams and classroom.
+  - 229–280 KB compressed JS per screen.
+  - Budgets: 2.5 s and 320 KB.
+- **Launch docs**: `docs/DEPLOYMENT.md` covers Supabase, Vercel, environment variables, the
+  CSP, smoke tests, limits, rollback and the launch checklist. CI workflow
+  `.github/workflows/ci.yml` runs check, build, pgTAP, E2E in all engines and production
+  E2E, on PRs and manual dispatch.
+- Verified:
+  - **592 unit tests** (+53);
+  - **155 pgTAP** (+4);
+  - **E2E: 122 passed on the production build and the full suite in dev** (desktop +
+    Pixel 7), plus the performance run;
+  - build green.
+- **Remaining (why 🟡):**
+  - Firefox / WebKit / iPhone projects are configured but **not run**: only Chromium is
+    installed in the build sandbox. They run in CI.
+  - The pg_cron scheduling branch has not run (no pg_cron locally; Supabase docs
+    unreachable).
+  - The first live provider runs (table below).
+
+## Final feature status (2026-11-29)
+
+"Local" means exercised end-to-end against the local stand-ins (Supabase Auth/PostgREST,
+OpenAI Realtime/Responses/TTS); "live" means against the real hosted service.
+
+| Feature                                                   | Built | Verified locally                                 | Live verified | Before launch                                |
+| --------------------------------------------------------- | :---: | ------------------------------------------------ | :-----------: | -------------------------------------------- |
+| Landing, privacy, terms                                   |  ✅   | E2E + axe                                        |       —       | legal review of privacy page                 |
+| Sign-up / sign-in / reset, onboarding, settings, deletion |  ✅   | E2E (stand-in), pgTAP                            |      ⬜       | email templates + SMTP, smoke test           |
+| Admin console                                             |  ✅   | E2E + axe, pgTAP                                 |      ⬜       | promote the owner account                    |
+| Voice classroom (Realtime over WebRTC), controls, pauses  |  ✅   | real Chromium WebRTC vs loopback peer, E2E       |      ⬜       | key + smoke test; barge-in tuning            |
+| Transcripts (opt-in) and retention                        |  ✅   | E2E, pgTAP                                       |      ⬜       | **schedule the retention purge (pg_cron)**   |
+| Learning reports, live notes, weakness tracker            |  ✅   | validation unit tests, E2E with synthetic output |      ⬜       | review real model output quality             |
+| 3D teacher (built-in)                                     |  ✅   | WebGL E2E (mouth follows the voice)              |       —       | —                                            |
+| Simli avatar                                              |  ✅   | unit tests with the SDK mocked                   |      ⬜       | key, LiveKit host in `CSP_CONNECT_SRC_EXTRA` |
+| DELF/DALF A1–C2 simulations + exam reports                |  ✅   | E2E per level, evaluator unit tests              |      ⬜       | **FEI grids re-verified** (Day 12 🟡)        |
+| C2 audio document, Learning Center TTS                    |  ✅   | E2E with TTS stand-in                            |      ⬜       | key + listen-through                         |
+| Writing feedback                                          |  ✅   | validation unit tests, E2E                       |      ⬜       | review real model output                     |
+| Pronunciation impressions, progress charts                |  ✅   | E2E                                              |      ⬜       | —                                            |
+| Camera observations (MediaPipe, on device, consent)       |  ✅   | E2E in dev and production (fake camera)          |      ⬜       | accuracy check on real faces                 |
+| Learning Center (7 areas, SM-2 flashcards)                |  ✅   | E2E per area + axe                               |      ⬜       | —                                            |
+| Security headers / CSP                                    |  ✅   | E2E in dev + production, unit tests              |      ⬜       | `curl` check on the deployed URL             |
+| Cross-browser (Firefox, WebKit, iPhone)                   |  ✅   | configured, **not run here**                     |      ⬜       | green CI run                                 |
 
 ---
 
@@ -553,28 +628,32 @@ These are tracked so nothing is reported as done while unverified.
 | `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                             |
 | Supabase project credentials                                                                        | Day 4–5            | pending user      | Create a Supabase project, `npx supabase link`, `npx supabase db push`, then fill `.env.local` (see README).                                          |
 | Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                  |
+| Firefox / WebKit browsers not installed in the build environment (only Chromium)                    | Day 20             | pending CI        | Projects configured (`npm run test:e2e:all-browsers`); `.github/workflows/ci.yml` installs and runs them on a PR or manual dispatch.                  |
+| pg_cron on hosted Supabase (docs at `supabase.com` unreachable; no pg_cron locally)                 | Day 20 retention   | pending user      | Enable pg_cron, run `select public.schedule_retention_purge();`, check `cron.job` (docs/DEPLOYMENT.md §2.6).                                          |
+| Simli's LiveKit host is assigned at runtime                                                         | Simli in prod      | pending staging   | Read the blocked host from the CSP report on staging, add it to `CSP_CONNECT_SRC_EXTRA`, redeploy (docs/DEPLOYMENT.md §5).                            |
 
 ## Session log
 
-| Day | Date       | Notes                                                                                                                                                                                                                                                       |
-| --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|  19 | 2026-11-29 | Learning Center: seven areas with original content, SM-2 flashcards, TTS listening/pronunciation, local recording, validated writing feedback. Live provider runs pending a key.                                                                            |
-|  18 | 2026-11-29 | On-device camera observations with MediaPipe, consent-only, aggregate shares only. Found MediaPipe's own telemetry and blocked it in the worker.                                                                                                            |
-|  17 | 2026-11-29 | Progress charts from stored data and on-request pronunciation impressions from the realtime model (labelled, not stored, no score). Live judging quality pending a key.                                                                                     |
-|  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                  |
-|  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                              |
-|  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                               |
-|  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                               |
-|  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                  |
-|  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                    |
-|  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                      |
-|   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                              |
-|   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                 |
-|   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.          |
-|   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                   |
-|  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                |
-|   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP. |
-|   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                            |
-|   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                                                                  |
-|   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch.                                                  |
-|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                         |
+| Day | Date       | Notes                                                                                                                                                                                                                                                                                                                              |
+| --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  20 | 2026-11-29 | CSP and security headers, enforced across the whole E2E suite in dev and production; security audit; scenario #12 in the browser; axe on every screen; performance budgets; deployment guide and CI. Found and fixed the unscheduled retention purge and three accessibility issues. Cross-browser and live provider runs pending. |
+|  19 | 2026-11-29 | Learning Center: seven areas with original content, SM-2 flashcards, TTS listening/pronunciation, local recording, validated writing feedback. Live provider runs pending a key.                                                                                                                                                   |
+|  18 | 2026-11-29 | On-device camera observations with MediaPipe, consent-only, aggregate shares only. Found MediaPipe's own telemetry and blocked it in the worker.                                                                                                                                                                                   |
+|  17 | 2026-11-29 | Progress charts from stored data and on-request pronunciation impressions from the realtime model (labelled, not stored, no score). Live judging quality pending a key.                                                                                                                                                            |
+|  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                                                                                         |
+|  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                                                                                                     |
+|  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                                                                                                      |
+|  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                                                                                                      |
+|  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                                                                                         |
+|  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                                                                                           |
+|  10 | 2026-11-29 | Premium classroom with local camera self-view, assistant panel, shortcuts and swipe. axe-core audit added to E2E; two real accessibility issues fixed.                                                                                                                                                                             |
+|   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                                                                                                     |
+|   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                                                                                        |
+|   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.                                                                                 |
+|   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                                                                                          |
+|  5b | 2026-11-28 | Admin console complete. Owner becomes admin with one SQL statement (README).                                                                                                                                                                                                                                                       |
+|   5 | 2026-11-28 | Onboarding, settings and dashboard v1 complete. Product owner requested an admin console → added as Day 5b. Running a downloaded PostgREST binary was blocked by policy, so E2E data calls use the in-memory stand-in; DB behaviour stays covered by pgTAP.                                                                        |
+|   4 | 2026-11-28 | Auth complete. Fixed a Cache Components prerender error (time-dependent token check) with `connection()` in the DAL. Real Supabase email delivery still unverified (no project).                                                                                                                                                   |
+|   3 | 2026-11-28 | Database complete; 91 pgTAP assertions pass on PostgreSQL 16 with the Supabase shim. Not yet applied to a hosted project (no credentials).                                                                                                                                                                                         |
+|   2 | 2026-11-28 | Landing page, privacy/terms, 404 complete. Fixed a hydration mismatch (reduced-motion) found during screenshot review. Legal pages need review by counsel and a legal entity/contact before public launch.                                                                                                                         |
+|   1 | 2026-11-28 | Foundation complete. Network policy blocks OpenAI, FEI and shadcn hosts; research recorded with UNVERIFIED markers.                                                                                                                                                                                                                |

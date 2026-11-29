@@ -63,7 +63,7 @@ async function SettingsContent() {
 
 function SettingsSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading settings">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading settings">
       {Array.from({ length: 4 }, (_, index) => (
         <Skeleton key={index} className="h-56 rounded-2xl" />
       ))}

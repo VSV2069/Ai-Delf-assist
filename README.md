@@ -5,14 +5,27 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 19 complete** — vertical slice, premium classroom, 3D teacher, Exam Center and a full timed **DELF B1** simulation with a neutral AI examiner, rated against the grid with validated evidence (practice estimate; official FEI grids still to be re-verified). All six levels (A1–C2) run, including the C2 audio document. Live notes during lessons, a weakness tracker with targeted practice, progress charts, on-request pronunciation impressions opt-in on-device camera observations, and a Learning Center (speaking, grammar, vocabulary flashcards, listening, reading, writing feedback, pronunciation). Next: Day 20 — QA, security audit & launch readiness. Live voice and ratings need `OPENAI_API_KEY`.
-> [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
+> Status: **all 20 segments built; Day 12 stays 🟡** (official FEI grids not yet
+> re-verified). Built:
+>
+> - the AI teacher's live voice classroom, with the labelled 3D teacher or Simli;
+> - a DELF/DALF A1–C2 speaking-exam simulator with evidence-checked practice estimates;
+> - live notes, a weakness tracker, progress charts and pronunciation impressions;
+> - opt-in on-device camera observations;
+> - a Learning Center covering seven skills;
+> - an admin console.
+>
+> Day 20 added security headers and a CSP enforced across the whole E2E suite, a
+> security audit and a deployment guide. **Live provider runs (OpenAI, Supabase hosted,
+> Simli) have not happened yet**; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §6.
+> See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 
 ## Requirements
 
 - Node.js ≥ 20.9 (developed on 22.x), npm 10+
-- For later segments: a Supabase project and an OpenAI API key with Realtime access
+- A Supabase project and an OpenAI API key with Realtime access (the app runs without them
+  and reports what is missing)
 
 ## Quick start
 
@@ -94,19 +107,22 @@ To revoke: `update auth.users set raw_app_meta_data = raw_app_meta_data - 'role'
 | `npm run format`                                | Prettier                                                 |
 | `npm run test:db` / `db:reset` / `db:types`     | Database tests / reset / types                           |
 | `npm run test:e2e`                              | Playwright E2E (uses a mock auth server; no keys needed) |
+| `npm run test:e2e:prod`                         | E2E against the production build + performance budgets   |
+| `npm run test:e2e:all-browsers`                 | Adds Firefox/WebKit/iPhone (needs `playwright install`)  |
 
 ## Environment variables
 
 See [.env.example](.env.example). Summary:
 
-| Variable                                                                                                | Scope  | Needed for                            |
-| ------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                                                                                  | public | auth redirects, metadata              |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                      | public | auth & database                       |
-| `SUPABASE_SECRET_KEY`                                                                                   | server | account deletion only                 |
-| `OPENAI_API_KEY`                                                                                        | server | realtime teacher, evaluation          |
-| `OPENAI_REALTIME_MODEL`, `OPENAI_REALTIME_VOICE`, `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_ANALYSIS_MODEL` | server | optional overrides                    |
-| `AVATAR_PROVIDER` (`none` \| `simli` \| `tavus`) + provider keys                                        | server | realistic avatar (fallback otherwise) |
+| Variable                                                                                                | Scope  | Needed for                             |
+| ------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                                                                                  | public | auth redirects, metadata               |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                      | public | auth & database                        |
+| `SUPABASE_SECRET_KEY`                                                                                   | server | writing AI results, account deletion   |
+| `OPENAI_API_KEY`                                                                                        | server | realtime teacher, evaluation           |
+| `OPENAI_REALTIME_MODEL`, `OPENAI_REALTIME_VOICE`, `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_ANALYSIS_MODEL` | server | optional overrides                     |
+| `AVATAR_PROVIDER` (`none` \| `simli` \| `tavus`) + provider keys                                        | server | realistic avatar (fallback otherwise)  |
+| `CSP_CONNECT_SRC_EXTRA`                                                                                 | build  | extra CSP hosts (e.g. Simli's LiveKit) |
 
 ## Documentation
 
@@ -116,6 +132,7 @@ See [.env.example](.env.example). Summary:
 - [AI system](docs/AI_SYSTEM.md)
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Testing strategy](docs/TESTING_STRATEGY.md)
+- [Deployment guide & launch checklist](docs/DEPLOYMENT.md)
 
 ## Disclaimer
 

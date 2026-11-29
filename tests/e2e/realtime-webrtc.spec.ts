@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/fixtures";
 
 import { greetingEvents } from "../fixtures/realtime/conversation";
 
