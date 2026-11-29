@@ -9,7 +9,7 @@ set local search_path = public, extensions;
 \set claims_c '''{"sub": "cccccccc-0000-4000-8000-00000000000c", "role": "authenticated"}'''
 \set claims_d '''{"sub": "dddddddd-0000-4000-8000-00000000000d", "role": "authenticated"}'''
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   (:user_c, 'chloe@example.test', format('{"display_name": "%s", "timezone": "Not/AZone"}', repeat('x', 120))::jsonb),
@@ -71,6 +71,18 @@ select throws_ok(
   $$select * from public.consume_rate_limit('Bad Bucket!', 2, 60)$$,
   '22023', null,
   'invalid bucket names are rejected'
+);
+-- Day 20: only the app's own buckets and windows of at least a minute, so a
+-- direct RPC caller cannot add a row per call.
+select throws_ok(
+  $$select * from public.consume_rate_limit('made:up', 2, 60)$$,
+  '22023', 'invalid bucket',
+  'well-formed but unknown buckets are rejected'
+);
+select throws_ok(
+  $$select * from public.consume_rate_limit('evaluation', 2, 1)$$,
+  '22023', 'invalid window',
+  'windows shorter than a minute are rejected'
 );
 
 set local request.jwt.claims = :claims_d;

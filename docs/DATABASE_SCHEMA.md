@@ -1,7 +1,7 @@
 # Database Schema (Supabase Postgres)
 
 Status: **implemented (Day 3)** — `supabase/migrations/` is the source of truth;
-keep this document in sync. Verified by 155 pgTAP assertions in `supabase/tests/`.
+keep this document in sync. Verified by 157 pgTAP assertions in `supabase/tests/`.
 
 | Migration                                     | Contents                                                                                                    |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -14,6 +14,8 @@ keep this document in sync. Verified by 155 pgTAP assertions in `supabase/tests/
 | `20261129100000_session_focus_rule.sql`       | `learning_sessions.focus_rule_key` (targeted practice, controlled vocabulary)                               |
 | `20261129100100_pronunciation_materials.sql`  | `pronunciation` material kind                                                                               |
 | `20261129100200_retention_schedule.sql`       | `schedule_retention_purge()` (pg_cron daily job for `purge_expired_user_data`)                              |
+| `20261129100300_enable_pg_cron.sql`           | enables pg_cron where available (Supabase Cron → Install SQL) and schedules the purge                       |
+| `20261129100400_rate_limit_buckets.sql`       | `consume_rate_limit` accepts only the app's buckets and windows of 60 s – 1 day (advisor hardening)         |
 | `supabase/seed.sql` (generated)               | 36 learning materials (18 speaking, 6 grammar, 3 each listening/reading/writing/pronunciation), 48 words    |
 
 ## Conventions
@@ -310,13 +312,44 @@ A cannot `insert` a row with `user_id = B` (violates policy) · A cannot `update
 `schedule_retention_purge()` (operator/service role only) unschedules any previous
 `purge-expired-user-data` job and schedules `select public.purge_expired_user_data()` daily
 at 03:17 UTC with `cron.schedule(job_name, schedule, command)`. Without pg_cron it raises
-`feature_not_supported` with instructions instead of pretending. The migration calls it only
-when the `pg_cron` extension is already enabled and never creates the extension itself.
+`feature_not_supported` with instructions instead of pretending. Migration
+`20261129100300` enables pg_cron where the server offers it and then schedules the purge.
+Servers without it, such as the local test cluster, only get a notice.
 
-- Verified: the pg_cron API (`cron.schedule(job_name text, schedule text, command text)`,
-  `cron.unschedule(job_id bigint)`, jobs run in the calling database as the calling role)
-  from the official README (github.com/citusdata/pg_cron, read 2026-11-29).
-- Verified locally (pgTAP `08_retention_schedule.sql`): grants, and the refusal without pg_cron.
-- **Not verified:** the scheduling branch itself, and how hosted Supabase enables pg_cron
-  (supabase.com is blocked from the build sandbox; the local cluster has no pg_cron). The
-  deployment guide makes it a launch step with a check query.
+- Verified, from official docs:
+  - the pg_cron API (`cron.schedule(job_name text, schedule text, command text)`,
+    `cron.unschedule(job_id bigint)`) from the pg_cron README
+    (github.com/citusdata/pg_cron, read 2026-11-29);
+  - the enablement SQL (`create extension pg_cron with schema pg_catalog;` plus grants on
+    schema `cron` to `postgres`) from Supabase's Cron → Install guide, via the Supabase
+    docs search, 2026-11-29.
+- Verified locally: pgTAP `08_retention_schedule.sql` covers grants and the refusal
+  without pg_cron.
+- **Verified on the hosted project** (`dvndyxefcfxmfgzjnbrb`, 2026-11-29): `cron.job` lists
+  `purge-expired-user-data`, `17 3 * * *`, active, run as `postgres`.
+
+## Hosted project (2026-11-29)
+
+Set up through the Supabase plugin:
+
+- 11 migrations, applied in order. Their history versions were realigned to the file
+  timestamps, so `supabase db push` treats them as applied.
+- The seed.
+
+Verification:
+
+- **Schema fingerprint**: the hosted database matches the local, pgTAP-tested one exactly.
+  This covers md5 over columns, constraints, indexes, policies, function definitions,
+  triggers, table grants, function EXECUTE for `anon`/`authenticated`, and enums.
+- **Content checksums**: 36 materials and 48 words match.
+- **Live Data API**: `anon` gets `permission denied` on `learning_materials`.
+
+Security advisor:
+
+- `rate_limits` has RLS but no policies. This is intentional (function access only).
+- SECURITY DEFINER functions are callable by `authenticated`:
+  - the admin functions and `is_admin` are intentional: they refuse non-admins in their
+    first statement, and this is pgTAP-tested;
+  - `consume_rate_limit` was hardened by migration `20261129100400`.
+
+Performance advisor: unused indexes only, which is expected on an empty database.

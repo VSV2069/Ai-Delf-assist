@@ -62,6 +62,9 @@ describe("authErrorMessage", () => {
   it("maps known Supabase codes to safe messages", () => {
     expect(authErrorMessage({ code: "invalid_credentials" })).toMatch(/don’t match/);
     expect(authErrorMessage({ code: "over_email_send_rate_limit" })).toMatch(/wait a few minutes/);
+    expect(authErrorMessage({ code: "email_address_not_authorized" })).toMatch(
+      /can’t send a confirmation email/,
+    );
   });
 
   it("never echoes unknown provider messages", () => {

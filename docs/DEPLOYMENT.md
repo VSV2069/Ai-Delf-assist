@@ -4,10 +4,14 @@ How to take DELF AI Examiner from this repository to a production URL, and how t
 it before inviting learners. Target platform: **Vercel** (Node.js runtime) + **Supabase**
 (Auth + Postgres) + **OpenAI** (Realtime, Responses, TTS). Simli is optional.
 
-> Status (2026-11-29): every step below that touches a hosted service has **not been run
-> from the build sandbox**: OpenAI, Supabase and Simli hosts are blocked there. Each
-> one is marked _first live run_ in the smoke test (§6). Treat the first deployment as a
-> staging rollout.
+> Status (2026-11-29):
+>
+> - The Supabase database is set up (§2), and the app's live auth errors were checked
+>   against it: an unknown account gets "email and password don't match", and a rejected
+>   address gets a clear message.
+> - OpenAI and Simli have **not** been called yet; their hosts are blocked in the build
+>   sandbox. Each such step is marked _first live run_ in the smoke test (§6).
+> - Treat the first deployment as a staging rollout.
 
 ## 1. Prerequisites
 
@@ -19,6 +23,19 @@ it before inviting learners. Target platform: **Vercel** (Node.js runtime) + **S
   the labelled built-in 3D teacher.
 
 ## 2. Supabase
+
+> **Done for project `dvndyxefcfxmfgzjnbrb` ("VSV2069's Project", 2026-11-29, through the
+> Supabase plugin):**
+>
+> - all 11 migrations are applied, and the history versions match the files, so
+>   `supabase db push` sees them as applied;
+> - the seed is loaded (36 materials, 48 words);
+> - pg_cron is enabled and the purge job `purge-expired-user-data` is active;
+> - a schema fingerprint check and a content checksum check both match the pgTAP-tested
+>   local database;
+> - the security advisors were reviewed (see TECHNICAL_ARCHITECTURE #109).
+>
+> Still to do by you: steps 3–5 and 7 (dashboard-only settings).
 
 1. **Schema**: `npx supabase link --project-ref <ref>` then `npx supabase db push`
    (applies `supabase/migrations/*` in order).
@@ -32,20 +49,18 @@ it before inviting learners. Target platform: **Vercel** (Node.js runtime) + **S
      `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding`
    - Reset password:
      `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
-5. **Email sending**: Supabase's built-in mailer is rate-limited and meant for testing.
-   Configure custom SMTP before launch.
-6. **Retention purge (required)**: learners can choose how long transcripts are kept
-   (`data_retention_days`). The purge runs from pg_cron:
-   1. Enable the `pg_cron` extension (Database → Extensions).
-   2. Run `select public.schedule_retention_purge();` once in the SQL editor.
-   3. Check it: `select jobname, schedule, command from cron.job;` should list
-      `purge-expired-user-data` daily at `17 3 * * *` (UTC).
-
-   If pg_cron was already enabled when the migration ran, the job is scheduled
-   automatically; step 2 is idempotent either way. **Until this is done, retention
-   periods are not enforced.** The pg_cron branch has not been run against a hosted
-   project yet (the local test cluster has no pg_cron).
-
+5. **Email sending (required before inviting learners)**: Supabase's built-in mailer only
+   delivers to members of your organisation's team. Every other address fails with
+   `email_address_not_authorized` (the app shows "We can't send a confirmation email to this
+   address yet"), and it is heavily rate-limited. Configure custom SMTP (Authentication →
+   SMTP), then raise the email rate limit. Keep **Confirm email** on.
+6. **Retention purge**: learners choose how long transcripts are kept
+   (`data_retention_days`). Migration `20261129100300` enables pg_cron where the server
+   offers it, using the SQL from Supabase's Cron → Install guide, and schedules
+   `purge_expired_user_data()` daily at 03:17 UTC. Check it with
+   `select jobname, schedule, command, active from cron.job;`. If pg_cron was unavailable
+   when the migrations ran, enable it (Integrations → Cron), then run
+   `select public.schedule_retention_purge();` once.
 7. **Admin**: sign up with your own account, then follow README → "Super admin".
 
 ## 3. Vercel
@@ -161,8 +176,9 @@ account, not the number of accounts.
 
 ## 9. Launch checklist
 
-- [ ] Supabase: migrations pushed, seed loaded, auth URLs and email templates set, custom SMTP.
-- [ ] Retention purge scheduled (`cron.job` lists `purge-expired-user-data`).
+- [x] Supabase: migrations applied, seed loaded (done 2026-11-29, verified by checksums).
+- [ ] Supabase: auth URLs, email templates and **custom SMTP** set (dashboard).
+- [x] Retention purge scheduled (`cron.job` lists `purge-expired-user-data`, active).
 - [ ] Vercel env vars set for Production and Preview; `OPENAI_BASE_URL` and `ENABLE_INTERNAL_TOOLS` unset.
 - [ ] OpenAI usage limit and alerts configured.
 - [ ] Smoke test (§6) passed on staging, then on production.

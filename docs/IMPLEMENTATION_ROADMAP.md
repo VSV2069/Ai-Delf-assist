@@ -586,8 +586,8 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
 - **Remaining (why 🟡):**
   - Firefox / WebKit / iPhone projects are configured but **not run**: only Chromium is
     installed in the build sandbox. They run in CI.
-  - The pg_cron scheduling branch has not run (no pg_cron locally; Supabase docs
-    unreachable).
+  - ~~The pg_cron scheduling branch has not run~~ — resolved later the same day: the
+    purge job is active on the hosted project (see the session log).
   - The first live provider runs (table below).
 
 ## Final feature status (2026-11-29)
@@ -595,24 +595,24 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
 "Local" means exercised end-to-end against the local stand-ins (Supabase Auth/PostgREST,
 OpenAI Realtime/Responses/TTS); "live" means against the real hosted service.
 
-| Feature                                                   | Built | Verified locally                                 | Live verified | Before launch                                |
-| --------------------------------------------------------- | :---: | ------------------------------------------------ | :-----------: | -------------------------------------------- |
-| Landing, privacy, terms                                   |  ✅   | E2E + axe                                        |       —       | legal review of privacy page                 |
-| Sign-up / sign-in / reset, onboarding, settings, deletion |  ✅   | E2E (stand-in), pgTAP                            |      ⬜       | email templates + SMTP, smoke test           |
-| Admin console                                             |  ✅   | E2E + axe, pgTAP                                 |      ⬜       | promote the owner account                    |
-| Voice classroom (Realtime over WebRTC), controls, pauses  |  ✅   | real Chromium WebRTC vs loopback peer, E2E       |      ⬜       | key + smoke test; barge-in tuning            |
-| Transcripts (opt-in) and retention                        |  ✅   | E2E, pgTAP                                       |      ⬜       | **schedule the retention purge (pg_cron)**   |
-| Learning reports, live notes, weakness tracker            |  ✅   | validation unit tests, E2E with synthetic output |      ⬜       | review real model output quality             |
-| 3D teacher (built-in)                                     |  ✅   | WebGL E2E (mouth follows the voice)              |       —       | —                                            |
-| Simli avatar                                              |  ✅   | unit tests with the SDK mocked                   |      ⬜       | key, LiveKit host in `CSP_CONNECT_SRC_EXTRA` |
-| DELF/DALF A1–C2 simulations + exam reports                |  ✅   | E2E per level, evaluator unit tests              |      ⬜       | **FEI grids re-verified** (Day 12 🟡)        |
-| C2 audio document, Learning Center TTS                    |  ✅   | E2E with TTS stand-in                            |      ⬜       | key + listen-through                         |
-| Writing feedback                                          |  ✅   | validation unit tests, E2E                       |      ⬜       | review real model output                     |
-| Pronunciation impressions, progress charts                |  ✅   | E2E                                              |      ⬜       | —                                            |
-| Camera observations (MediaPipe, on device, consent)       |  ✅   | E2E in dev and production (fake camera)          |      ⬜       | accuracy check on real faces                 |
-| Learning Center (7 areas, SM-2 flashcards)                |  ✅   | E2E per area + axe                               |      ⬜       | —                                            |
-| Security headers / CSP                                    |  ✅   | E2E in dev + production, unit tests              |      ⬜       | `curl` check on the deployed URL             |
-| Cross-browser (Firefox, WebKit, iPhone)                   |  ✅   | configured, **not run here**                     |      ⬜       | green CI run                                 |
+| Feature                                                   | Built | Verified locally                                          | Live verified | Before launch                                |
+| --------------------------------------------------------- | :---: | --------------------------------------------------------- | :-----------: | -------------------------------------------- |
+| Landing, privacy, terms                                   |  ✅   | E2E + axe                                                 |       —       | legal review of privacy page                 |
+| Sign-up / sign-in / reset, onboarding, settings, deletion |  ✅   | E2E (stand-in), pgTAP; live auth errors vs hosted project |      🟡       | custom SMTP, email templates, smoke test     |
+| Admin console                                             |  ✅   | E2E + axe, pgTAP                                          |      ⬜       | promote the owner account                    |
+| Voice classroom (Realtime over WebRTC), controls, pauses  |  ✅   | real Chromium WebRTC vs loopback peer, E2E                |      ⬜       | key + smoke test; barge-in tuning            |
+| Transcripts (opt-in) and retention                        |  ✅   | E2E, pgTAP                                                |      ✅       | — (purge job active on the hosted project)   |
+| Learning reports, live notes, weakness tracker            |  ✅   | validation unit tests, E2E with synthetic output          |      ⬜       | review real model output quality             |
+| 3D teacher (built-in)                                     |  ✅   | WebGL E2E (mouth follows the voice)                       |       —       | —                                            |
+| Simli avatar                                              |  ✅   | unit tests with the SDK mocked                            |      ⬜       | key, LiveKit host in `CSP_CONNECT_SRC_EXTRA` |
+| DELF/DALF A1–C2 simulations + exam reports                |  ✅   | E2E per level, evaluator unit tests                       |      ⬜       | **FEI grids re-verified** (Day 12 🟡)        |
+| C2 audio document, Learning Center TTS                    |  ✅   | E2E with TTS stand-in                                     |      ⬜       | key + listen-through                         |
+| Writing feedback                                          |  ✅   | validation unit tests, E2E                                |      ⬜       | review real model output                     |
+| Pronunciation impressions, progress charts                |  ✅   | E2E                                                       |      ⬜       | —                                            |
+| Camera observations (MediaPipe, on device, consent)       |  ✅   | E2E in dev and production (fake camera)                   |      ⬜       | accuracy check on real faces                 |
+| Learning Center (7 areas, SM-2 flashcards)                |  ✅   | E2E per area + axe                                        |      ⬜       | —                                            |
+| Security headers / CSP                                    |  ✅   | E2E in dev + production, unit tests                       |      ⬜       | `curl` check on the deployed URL             |
+| Cross-browser (Firefox, WebKit, iPhone)                   |  ✅   | configured, **not run here**                              |      ⬜       | green CI run                                 |
 
 ---
 
@@ -620,22 +620,23 @@ OpenAI Realtime/Responses/TTS); "live" means against the real hosted service.
 
 These are tracked so nothing is reported as done while unverified.
 
-| Item                                                                                                | Needed by          | Status            | Resolution                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------- | ------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI docs (`platform.openai.com`, `developers.openai.com`) unreachable from the build environment | Day 7              | worked around     | Day 7 facts verified in the `openai@7.65.0` SDK source/types and enforced at compile time (AI_SYSTEM.md §1). Re-read the live docs when reachable.    |
-| `api.openai.com` unreachable from the build environment                                             | Day 8–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key. Open questions: `gpt-transcribe` logprobs, manual-interrupt truncation. |
-| FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                              |
-| `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                             |
-| Supabase project credentials                                                                        | Day 4–5            | pending user      | Create a Supabase project, `npx supabase link`, `npx supabase db push`, then fill `.env.local` (see README).                                          |
-| Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                  |
-| Firefox / WebKit browsers not installed in the build environment (only Chromium)                    | Day 20             | pending CI        | Projects configured (`npm run test:e2e:all-browsers`); `.github/workflows/ci.yml` installs and runs them on a PR or manual dispatch.                  |
-| pg_cron on hosted Supabase (docs at `supabase.com` unreachable; no pg_cron locally)                 | Day 20 retention   | pending user      | Enable pg_cron, run `select public.schedule_retention_purge();`, check `cron.job` (docs/DEPLOYMENT.md §2.6).                                          |
-| Simli's LiveKit host is assigned at runtime                                                         | Simli in prod      | pending staging   | Read the blocked host from the CSP report on staging, add it to `CSP_CONNECT_SRC_EXTRA`, redeploy (docs/DEPLOYMENT.md §5).                            |
+| Item                                                                                                | Needed by          | Status            | Resolution                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------- | ------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI docs (`platform.openai.com`, `developers.openai.com`) unreachable from the build environment | Day 7              | worked around     | Day 7 facts verified in the `openai@7.65.0` SDK source/types and enforced at compile time (AI_SYSTEM.md §1). Re-read the live docs when reachable.                                                             |
+| `api.openai.com` unreachable from the build environment                                             | Day 8–9 live tests | ⛔ network policy | Live voice tests run on a developer machine / Vercel preview with a real key. Open questions: `gpt-transcribe` logprobs, manual-interrupt truncation.                                                          |
+| FEI website (`france-education-international.fr`) unreachable                                       | Day 12             | ⛔ network policy | Grid point values are marked UNVERIFIED in PRODUCT_REQUIREMENTS.md §7 until read from the official PDFs.                                                                                                       |
+| `ui.shadcn.com` registry unreachable                                                                | —                  | worked around     | Components are hand-written in shadcn format (`components.json` present).                                                                                                                                      |
+| Supabase project credentials                                                                        | Day 4–5            | partly done       | Project `dvndyxefcfxmfgzjnbrb` set up via the Supabase plugin (schema, seed, pg_cron; verified by fingerprint + checksums). Still needed: `SUPABASE_SECRET_KEY` in the deployment env, custom SMTP, auth URLs. |
+| Docker unavailable in the build environment                                                         | —                  | worked around     | Local PostgreSQL + `scripts/db/supabase-shim.sql`; the same pgTAP files run with `supabase test db`.                                                                                                           |
+| Firefox / WebKit browsers not installed in the build environment (only Chromium)                    | Day 20             | pending CI        | Projects configured (`npm run test:e2e:all-browsers`); `.github/workflows/ci.yml` installs and runs them on a PR or manual dispatch.                                                                           |
+| pg_cron on hosted Supabase                                                                          | Day 20 retention   | ✅ resolved       | Supabase docs read via the plugin; migration `20261129100300` enabled it; `cron.job` shows the purge job active.                                                                                               |
+| Simli's LiveKit host is assigned at runtime                                                         | Simli in prod      | pending staging   | Read the blocked host from the CSP report on staging, add it to `CSP_CONNECT_SRC_EXTRA`, redeploy (docs/DEPLOYMENT.md §5).                                                                                     |
 
 ## Session log
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                                                                                              |
 | --: | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  20 | 2026-11-29 | Supabase connected via plugin: all migrations + seed applied to the hosted project and verified identical to the tested schema; pg_cron purge job live; advisor review hardened `consume_rate_limit`; live auth errors checked against real GoTrue (also mapped `email_address_not_authorized`).                                   |
 |  20 | 2026-11-29 | CSP and security headers, enforced across the whole E2E suite in dev and production; security audit; scenario #12 in the browser; axe on every screen; performance budgets; deployment guide and CI. Found and fixed the unscheduled retention purge and three accessibility issues. Cross-browser and live provider runs pending. |
 |  19 | 2026-11-29 | Learning Center: seven areas with original content, SM-2 flashcards, TTS listening/pronunciation, local recording, validated writing feedback. Live provider runs pending a key.                                                                                                                                                   |
 |  18 | 2026-11-29 | On-device camera observations with MediaPipe, consent-only, aggregate shares only. Found MediaPipe's own telemetry and blocked it in the worker.                                                                                                                                                                                   |

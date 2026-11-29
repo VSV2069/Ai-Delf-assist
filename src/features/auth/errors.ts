@@ -12,6 +12,10 @@ const MESSAGES: Record<string, string> = {
     "We’ve sent several emails already. Please wait a few minutes before trying again.",
   over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
   email_address_invalid: "That email address can’t be used. Please try another one.",
+  // Supabase's built-in mailer only delivers to the project team until custom
+  // SMTP is configured (docs/DEPLOYMENT.md §2.5).
+  email_address_not_authorized:
+    "We can’t send a confirmation email to this address yet. Please try again later.",
   signup_disabled: "New sign-ups are paused at the moment. Please try again later.",
   email_provider_disabled: "Email sign-in is currently unavailable.",
   session_not_found: "Your session has expired. Please sign in again.",

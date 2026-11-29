@@ -82,6 +82,22 @@ describe("API route conventions", () => {
   it("every configured limit is enforced somewhere", () => {
     expect(new Set(Object.values(RATE_LIMITED))).toEqual(new Set(Object.keys(RATE_LIMITS)));
   });
+
+  it("the database accepts exactly the app's buckets and windows", () => {
+    // consume_rate_limit() refuses unknown buckets and windows under a minute
+    // (migration 20261129100400); both lists must move together.
+    const migration = readFileSync(
+      join(ROOT, "..", "supabase", "migrations", "20261129100400_rate_limit_buckets.sql"),
+      "utf8",
+    );
+    const allowed = [...migration.matchAll(/^\s+'([a-z0-9_:.-]+)',?$/gm)].map((match) => match[1]);
+    const buckets = Object.values(RATE_LIMITS).map((limit) => limit.bucket);
+    expect(new Set(allowed)).toEqual(new Set(buckets));
+    for (const limit of Object.values(RATE_LIMITS)) {
+      expect(limit.windowSeconds).toBeGreaterThanOrEqual(60);
+      expect(limit.windowSeconds).toBeLessThanOrEqual(86400);
+    }
+  });
 });
 
 function sourceFiles(dir: string): string[] {

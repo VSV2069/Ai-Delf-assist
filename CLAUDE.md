@@ -222,8 +222,14 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   fails the test. Run `npm run test:e2e:prod` when touching headers, workers, Wasm or media.
 - `src/server/route-conventions.test.ts` scans every Route Handler and Server Action; new
   provider endpoints get a rate limit and an entry there.
-- Retention depends on the pg_cron job (`schedule_retention_purge()`); the launch checklist
-  is in `docs/DEPLOYMENT.md`.
+- Retention depends on the pg_cron job (`schedule_retention_purge()`, enabled by migration
+  `20261129100300`); the launch checklist is in `docs/DEPLOYMENT.md`.
+- `consume_rate_limit` accepts only known buckets: a new limit needs a migration updating
+  its allow-list and the entry in `RATE_LIMITS` (the sync test in
+  `src/server/route-conventions.test.ts` fails otherwise).
+- Hosted project: `dvndyxefcfxmfgzjnbrb`. Apply schema changes there through migrations
+  only, keep `supabase_migrations.schema_migrations` versions equal to the file
+  timestamps, and re-run the schema fingerprint check (docs/DATABASE_SCHEMA.md).
 
 ## Privacy & safety invariants
 
@@ -239,4 +245,7 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 The sandbox's network policy blocks `api.openai.com`, `platform.openai.com`,
 `developers.openai.com`, `france-education-international.fr`, `supabase.com` and
 `ui.shadcn.com`. Live provider tests must run where those hosts are reachable.
+The `Ai-Delf-assist` cloud environment allows the project API host
+`dvndyxefcfxmfgzjnbrb.supabase.co`; run the server with `NODE_USE_ENV_PROXY=1` there.
+Supabase docs are reachable through the Supabase plugin's docs search.
 See the "External blockers" table in the roadmap.

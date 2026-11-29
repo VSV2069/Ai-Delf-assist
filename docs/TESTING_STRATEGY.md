@@ -13,7 +13,7 @@
 | `npm run test:e2e`              | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
 | `npm run test:e2e:prod`         | The same suite against `next build && next start` (production CSP) + performance budgets              |
 | `npm run test:e2e:all-browsers` | Adds Firefox, WebKit and iPhone (WebKit) projects for the portable specs (CI installs them)           |
-| `npm run test:db`               | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (155 assertions)                        |
+| `npm run test:db`               | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (157 assertions)                        |
 
 ## Test layers
 
@@ -177,6 +177,10 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 - A design-token change in `src/app/globals.css` not showing up after restarting `next dev`
   (seen on Day 20: axe still measured the old colour): Turbopack's persistent dev cache
   served the stale stylesheet. Delete `.next/dev` and restart.
+- Running the app against the hosted Supabase project from the cloud sandbox: start the
+  server with `NODE_USE_ENV_PROXY=1` (Node's built-in `fetch` ignores `HTTPS_PROXY`
+  otherwise, and every auth call fails with the generic error). This applies only to this
+  sandbox, not to deployments.
 
 ## Required scenario matrix
 
