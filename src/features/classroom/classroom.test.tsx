@@ -47,6 +47,7 @@ function renderClassroom(storeTranscripts = true) {
       subtitle="Describe your childhood."
       storeTranscripts={storeTranscripts}
       subtitlesEnabled
+      supportLanguage="en"
     />,
   );
 }

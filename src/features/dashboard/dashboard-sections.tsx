@@ -211,6 +211,14 @@ export function RecentSessions({ sessions }: { sessions: RecentSession[] }) {
                   <Badge variant={STATUS_LABEL[session.status].variant}>
                     {STATUS_LABEL[session.status].label}
                   </Badge>
+                  {session.status === "completed" ? (
+                    <Link
+                      href={`/reports/${session.id}`}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      Report<span className="sr-only"> for {session.title}</span>
+                    </Link>
+                  ) : null}
                   {session.status === "active" || session.status === "created" ? (
                     <Link
                       href={`/classroom/${session.id}`}

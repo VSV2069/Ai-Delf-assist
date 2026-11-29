@@ -173,6 +173,13 @@ provider items keep their ids). `id`, `session_id → learning_sessions on delet
 
 ### `session_reports` (learning feedback; 1:1 with session)
 
+Day 9: `metrics` holds the versioned report body read through `reportMetricsSchema`
+(`src/ai/evaluation/learning-feedback.ts`): `{ version: 1, dimensions: { fluency, grammar,
+vocabulary, coherence, interaction } → { band, comment, evidence[] }, pronunciation:
+"not_assessed", corrections[], vocabulary[], evidenceStored, learnerWords }`.
+`recommended_next` = `{ ruleKey | null, reason }`. Written only by the server with the
+secret key, after validation against the transcript.
+
 `id`, `session_id unique`, `user_id`, `summary text`, `metrics jsonb` (fluency, grammar,
 vocabulary, pronunciation, coherence, interaction → `{ rating, rationale, evidence[] }`
 or `{ insufficient_evidence: true }`), `strengths text[]`, `improvements text[]`,

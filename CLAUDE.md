@@ -127,6 +127,16 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   stand-in and specs intercept `api.openai.com` (see `tests/e2e/classroom.spec.ts`).
   Never set `OPENAI_BASE_URL` in production.
 
+## Evaluation rules
+
+- AI feedback is validated by `validateFeedback()` before storage: quotes must be the
+  learner's own words, ratings need evidence, misheard (low-confidence) or invented text is
+  never a mistake, pronunciation is never rated from text. Don't bypass it.
+- Bump `FEEDBACK_ENGINE_VERSION` when the feedback prompt or validation changes and review
+  `src/ai/evaluation/__snapshots__/`.
+- Reports and detected mistakes are written only with the secret-key client
+  (`evaluateSession`); learners read them under RLS. Every report shows `REPORT_DISCLAIMER`.
+
 ## Admin rules
 
 - Every admin page, loader and action calls `requireAdmin()` (`src/server/admin.ts`);

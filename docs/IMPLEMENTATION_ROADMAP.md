@@ -25,7 +25,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |   6 | Conversation engine core + session API            | 2 · Realtime AI    |   ✅   |
 |   7 | Realtime transport (ephemeral key + WebRTC)       | 2 · Realtime AI    |   ✅   |
 |   8 | Classroom vertical slice (talk, transcript, save) | 2 · Realtime AI    |   ✅   |
-|   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ⬜   |
+|   9 | Pause detection, controls & learning report v1    | 2 · Realtime AI    |   ✅   |
 |  10 | Premium classroom UI, camera & mobile             | 3 · Classroom      |   ⬜   |
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ⬜   |
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   ⬜   |
@@ -241,14 +241,35 @@ the app.
 - **Not verified here:** a real conversation with OpenAI (no key, host blocked). That is
   the first thing to run with a key: `npm run dev`, start a lesson, speak.
 
-### Day 9 — Pause detection, controls & learning report v1 🎯 vertical slice
+### Day 9 — Pause detection, controls & learning report v1 ✅ 🎯 vertical slice
 
-- Pause monitor (configurable thresholds) → gentle, level-adapted nudges; never during
-  natural mid-sentence pauses.
-- Barge-in/interruption handling (`response.cancel` + `output_audio_buffer.clear`).
-- Controls: repeat question, slow down, request explanation, subtitles toggle.
-- Evaluation engine v1 (learning feedback with evidence quotes) + report page.
-- **Acceptance:** full journey works with real credentials; report stored and listed.
+- Pause monitor (`src/ai/analysis/pause-monitor.ts`, pure): silence measured from VAD and
+  playback events only; one gentle nudge after `pause_nudge_seconds`, one offer of help
+  after `pause_help_seconds`, never while the teacher speaks or a reply is generated,
+  natural pauses inside an answer only measured; the teacher's reply to a nudge does not
+  restart the silence. Examiner mode uses neutral phrases only.
+- Controls: Repeat, Slower (`session.update` speed, floor 0.6), Explain (not in examiner
+  mode), manual Interrupt, transcript toggle — all through engine-composed system notes.
+- Speech analytics (speaking time, words, rate, long pauses, response latency, nudges)
+  stored in `speech_analytics` when the lesson ends.
+- Evaluation engine v1 (`src/ai/evaluation/learning-feedback.ts`, pure + reviewed prompt
+  snapshot) and `POST /api/sessions/:id/evaluate`: Responses API structured output
+  (`store: false`), level-relative bands for five dimensions, pronunciation explicitly
+  "not assessed", validation before storage (quotes must be the learner's own words,
+  ratings without evidence become "not enough to judge", misheard or invented
+  corrections dropped, unknown rule keys normalised), honest empty report below 15
+  words, written with the secret key to `session_reports` + `grammar_errors`,
+  idempotent, rate-limited. Transcripts off → turns sent once, no quotes stored.
+- Report page `/reports/[id]` (loading, empty, error states, disclaimer), "See your
+  report" after the lesson, "Report" links in Recent sessions; recurring mistakes now
+  feed the dashboard's "To improve" card and the recommender.
+- Verified: **372 unit tests** (+44), 147 pgTAP
+  assertions, **52 Playwright E2E** (desktop + mobile) incl. the full journey to a
+  validated report through local OpenAI stand-ins, controls reaching the provider in
+  real WebRTC, and an automatic nudge after 8 s of silence.
+- **Not verified here:** live OpenAI realtime and feedback calls (no key, host blocked);
+  the analysis model `gpt-5.5` was taken from the SDK's model list and must be checked
+  against the live models list. The 0.5 ASR-confidence threshold is still uncalibrated.
 
 ## Phase 3 — Virtual classroom
 
@@ -266,6 +287,10 @@ the app.
   "Illustrated teacher" (never presented as a realistic avatar).
 - Simli adapter (lip-sync from the OpenAI remote audio track); Tavus echo-mode adapter
   evaluated behind the same interface. Provider tokens minted server-side.
+- **Owner decision (2026-11-29):** ship both — a browser-rendered 3D teacher (Three.js,
+  mouth driven by the teacher's audio level, works without any key, labelled as an
+  animated teacher) as the default, and Simli as the realistic option when
+  `SIMLI_API_KEY`/`SIMLI_FACE_ID` are set. Original character design only.
 
 ## Phase 4 — DELF/DALF engine
 
@@ -346,6 +371,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   9 | 2026-11-29 | Vertical slice complete through local stand-ins: lesson → controls → nudge → report. Owner chose a keyless 3D teacher plus Simli for Day 11. Live provider runs still pending.                                                                              |
 |   8 | 2026-11-28 | Classroom vertical slice complete; whole lesson exercised in real Chromium WebRTC against a local provider stand-in (no OpenAI calls). Live voice still needs a key on a networked machine.                                                                 |
 |   7 | 2026-11-28 | Realtime transport complete and exercised in real Chromium WebRTC (loopback peer). Live OpenAI call still pending (no key, host blocked). Corrected the progress table: Days 2 and 5b had been completed and committed but were still shown as ⬜.          |
 |   6 | 2026-11-28 | Conversation engine and session API complete. Live OpenAI calls start on Day 7 (blocked in this sandbox; needs a key and network access).                                                                                                                   |

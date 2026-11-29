@@ -1,6 +1,6 @@
 import "server-only";
 
-import OpenAI, { APIConnectionError, APIError } from "openai";
+import OpenAI from "openai";
 
 import { buildSessionPlan } from "@/ai/conversation/instructions";
 import type { SessionPlan } from "@/ai/conversation/types";
@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SessionUser } from "./auth/session";
 import { buildConversationContext } from "./conversation-context";
 import { ApiError } from "./http";
+import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
 import { getOwnSession, toSessionDto } from "./sessions";
 
@@ -98,30 +99,4 @@ export async function mintRealtimeCredentials(
   };
 }
 
-/** Maps SDK failures to user-safe errors; logs only status/code, never bodies. */
-export function toProviderError(error: unknown): ApiError {
-  if (error instanceof APIConnectionError) {
-    console.error("[realtime] provider unreachable");
-    return new ApiError(
-      "PROVIDER_ERROR",
-      "The voice service is unreachable right now. Please try again.",
-    );
-  }
-  if (error instanceof APIError) {
-    console.error(
-      `[realtime] provider error (status=${error.status ?? "none"}, code=${error.code ?? "none"})`,
-    );
-    if (error.status === 429) {
-      return new ApiError("RATE_LIMITED", "The voice service is busy. Please try again shortly.", {
-        headers: { "retry-after": "30" },
-        details: { retryAfterSeconds: 30 },
-      });
-    }
-    if (error.status === 401 || error.status === 403) {
-      return new ApiError("NOT_CONFIGURED", "The voice service is not configured correctly.");
-    }
-    return new ApiError("PROVIDER_ERROR", "The voice service could not start a session.");
-  }
-  console.error("[realtime] unexpected provider failure");
-  return new ApiError("PROVIDER_ERROR", "The voice service could not start a session.");
-}
+export { toProviderError };

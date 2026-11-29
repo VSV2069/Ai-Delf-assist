@@ -75,7 +75,8 @@ src/
     brand/                  Logo
     layout/                 Shells, headers, navigation
   features/<feature>/       Feature UI modules (classroom, exam, onboarding…)
-  ai/                       Conversation & evaluation engine — pure TS, no I/O
+  ai/                       Pure TS, no I/O: conversation/ (engine), analysis/ (pauses,
+                            speech metrics), evaluation/ (learning feedback)
   exams/                    Versioned exam definitions + schema       [Day 12]
   server/                   server-only services & Data Access Layer
   lib/
@@ -142,7 +143,7 @@ conversation engine is unit-testable and provider-independent.
 | `POST /api/sessions/:id/complete`  | 6     | Close a session, store analytics, trigger evaluation             |
 | `POST /api/realtime/client-secret` | 7     | Mint an OpenAI client secret for a session                       |
 | `POST /api/sessions/:id/messages`  | 8     | Idempotent batched transcript persistence                        |
-| `POST /api/sessions/:id/evaluate`  | 9     | Generate the learning report                                     |
+| `POST /api/sessions/:id/evaluate`  | 9     | Write the learning report once (validated, idempotent)           |
 | `POST /api/avatar/session`         | 11    | Mint avatar provider session token                               |
 | `POST /api/exams/attempts` …       | 13–14 | Exam lifecycle and evaluation                                    |
 
@@ -257,3 +258,12 @@ configured; the UI uses it to show honest "not configured" states.
 | 45  | Ended sessions render inside the same `<Classroom>` client component                                            | `refresh()` after finishing re-renders the page without unmounting the lesson summary.                                                                |
 | 46  | `ensure_conversation()` + unique `(session_id, stage_key) nulls not distinct`                                   | Exactly one conversation per session/stage, even with concurrent batches.                                                                             |
 | 47  | E2E OpenAI stand-in via `OPENAI_BASE_URL`; the SDP POST is intercepted and answered by an in-page loopback peer | The whole classroom runs in a real browser and WebRTC stack with no provider calls; synthetic events are SDK-typed.                                   |
+| 48  | Pause monitor is a pure reducer fed by realtime events and the browser clock                                    | No audio leaves the browser for pause detection; fully unit-testable.                                                                                 |
+| 49  | The reply to our own nudge continues the same silence                                                           | "Help" still arrives at the configured time from the original question.                                                                               |
+| 50  | Learning feedback via Responses API structured output with `store: false` and a constraint-free model schema    | Strict structured outputs, minimal provider retention; limits are enforced by our validator.                                                          |
+| 51  | Validate AI feedback against the transcript before storage                                                      | Quotes must be real, ratings need evidence, misheard text is never a mistake.                                                                         |
+| 52  | Fewer than 15 learner words → empty report without a model call                                                 | Honest, and no cost for empty sessions.                                                                                                               |
+| 53  | Report `metrics` jsonb is versioned and read through `reportMetricsSchema`                                      | Unknown versions render an error state instead of crashing.                                                                                           |
+| 54  | Transcripts off → the browser sends turns once for the report; no quotes stored                                 | Learners keep feedback without stored transcripts; documented in the privacy policy.                                                                  |
+| 55  | Report lives under `/reports/[sessionId]` (protected prefix)                                                    | The proxy already guards `/reports`; pages still verify the learner.                                                                                  |
+| 56  | Avatar: keyless 3D teacher by default, Simli when configured (owner decision, Day 11)                           | A teacher face for everyone without a paid key; realistic video stays optional and labelled.                                                          |

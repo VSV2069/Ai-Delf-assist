@@ -5,7 +5,7 @@
 An AI French teacher you talk to in a live video-style classroom, plus a realistic
 DELF/DALF speaking-exam simulator with evidence-based reports.
 
-> Status: **Day 8 complete** (foundation, landing page, database, authentication, onboarding, settings, dashboard, admin console, conversation engine, realtime transport, classroom with saved transcripts). Next: Day 9 — pause detection, controls and learning report. Live voice needs `OPENAI_API_KEY`; without it the app shows an explicit "not configured" state.
+> Status: **Day 9 complete — vertical slice** (register → onboarding → AI classroom with pause nudges and controls → validated learning report). Next: Day 10 — premium classroom UI, camera and mobile; Day 11 — 3D teacher + Simli. Live voice and reports need `OPENAI_API_KEY` and `SUPABASE_SECRET_KEY`; without them the app shows explicit "not configured" states.
 > [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the plan and
 > what works today.
 

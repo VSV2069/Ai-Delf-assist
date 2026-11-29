@@ -1,6 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { greetingEvents, learnerTurnEvents } from "../fixtures/realtime/conversation";
+import {
+  installProvider,
+  MOCK,
+  mockState,
+  signUpOnboarded,
+  type ProviderWindow,
+} from "./helpers/realtime-provider";
 
 /**
  * Classroom vertical slice in a real browser:
@@ -10,8 +16,6 @@ import { greetingEvents, learnerTurnEvents } from "../fixtures/realtime/conversa
  *   an in-page loopback peer playing the provider, which streams SYNTHETIC,
  *   SDK-typed events over the real `oai-events` data channel.
  */
-const MOCK = "http://127.0.0.1:54399";
-const PASSWORD = "Bonjour2026";
 
 test.use({
   permissions: ["microphone"],
@@ -23,106 +27,6 @@ test.use({
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCK}/__reset`);
 });
-
-type ProviderWindow = Window & {
-  __provider: {
-    answer(offer: string): Promise<string>;
-    drop(): void;
-    received: { connection: number; event: { type: string; item?: { role?: string } } }[];
-    connections: number;
-  };
-  __streams: MediaStream[];
-};
-
-async function installProvider(page: Page) {
-  await page.addInitScript(
-    ({ greeting, learnerTurn }) => {
-      const win = window as unknown as ProviderWindow;
-      // Record microphone streams to verify they are released.
-      const streams: MediaStream[] = [];
-      win.__streams = streams;
-      const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.getUserMedia = async (constraints) => {
-        const stream = await original(constraints);
-        streams.push(stream);
-        return stream;
-      };
-
-      let current: RTCPeerConnection | null = null;
-      const provider: ProviderWindow["__provider"] = {
-        received: [],
-        connections: 0,
-        drop() {
-          current?.close();
-        },
-        async answer(offer: string) {
-          const connection = ++provider.connections;
-          const peer = new RTCPeerConnection();
-          current = peer;
-          const tone = new AudioContext().createMediaStreamDestination();
-          for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
-          peer.ondatachannel = ({ channel }) => {
-            let greeted = false;
-            channel.onmessage = (message) => {
-              const event = JSON.parse(String(message.data));
-              provider.received.push({ connection, event });
-              if (event.type === "response.create" && !greeted && connection === 1) {
-                greeted = true;
-                for (const item of greeting) channel.send(JSON.stringify(item));
-                setTimeout(() => {
-                  for (const item of learnerTurn) channel.send(JSON.stringify(item));
-                }, 300);
-              }
-            };
-          };
-          await peer.setRemoteDescription({ type: "offer", sdp: offer });
-          await peer.setLocalDescription(await peer.createAnswer());
-          await new Promise<void>((resolve) => {
-            if (peer.iceGatheringState === "complete") return resolve();
-            peer.onicegatheringstatechange = () => {
-              if (peer.iceGatheringState === "complete") resolve();
-            };
-          });
-          return peer.localDescription!.sdp;
-        },
-      };
-      win.__provider = provider;
-    },
-    { greeting: greetingEvents, learnerTurn: learnerTurnEvents },
-  );
-
-  const sdpRequests: { authorization: string | null; contentType: string | null }[] = [];
-  await page.route("https://api.openai.com/**", async (route) => {
-    const request = route.request();
-    if (!request.url().endsWith("/v1/realtime/calls")) return route.abort();
-    sdpRequests.push({
-      authorization: request.headers()["authorization"] ?? null,
-      contentType: request.headers()["content-type"] ?? null,
-    });
-    const answer = await page.evaluate(
-      (offer) => (window as unknown as ProviderWindow).__provider.answer(offer),
-      request.postData() ?? "",
-    );
-    await route.fulfill({ status: 201, contentType: "application/sdp", body: answer });
-  });
-  return sdpRequests;
-}
-
-async function signUpOnboarded(page: Page, name: string) {
-  const email = `${name.toLowerCase()}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
-  await page.goto("/sign-up");
-  await page.getByLabel("Your name").fill(name);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Create my account" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
-  await page.request.post(`${MOCK}/__onboard`, { data: { email } });
-  return email;
-}
-
-async function mockState(page: Page, email: string) {
-  return (await page.request.get(`${MOCK}/__state?email=${encodeURIComponent(email)}`)).json();
-}
 
 test("start a lesson, talk with the teacher, see the transcript, finish and save", async ({
   page,
@@ -175,6 +79,8 @@ test("start a lesson, talk with the teacher, see the transcript, finish and save
 
   await page.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
+  // Let the report request finish before the page closes.
+  await expect(page.getByRole("link", { name: "See your report" })).toBeVisible();
 
   const state = await mockState(page, email);
   expect(state.sessions).toHaveLength(1);
@@ -234,6 +140,8 @@ test("with transcripts off, nothing is sent or stored", async ({ page }) => {
 
   await page.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
+  // Let the report request finish before the page closes.
+  await expect(page.getByRole("link", { name: "See your report" })).toBeVisible();
   const state = await mockState(page, email);
   expect(state.sessions[0]).toMatchObject({ status: "completed", kind: "practice" });
   expect(state.messages).toEqual([]);
@@ -278,6 +186,8 @@ test("a dropped connection reconnects with a fresh secret and keeps the conversa
 
   await page.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
+  // Let the report request finish before the page closes.
+  await expect(page.getByRole("link", { name: "See your report" })).toBeVisible();
 });
 
 test("leaving mid-lesson releases the microphone; coming back offers to rejoin", async ({
@@ -313,4 +223,6 @@ test("leaving mid-lesson releases the microphone; coming back offers to rejoin",
   );
   await page.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
+  // Let the report request finish before the page closes.
+  await expect(page.getByRole("link", { name: "See your report" })).toBeVisible();
 });

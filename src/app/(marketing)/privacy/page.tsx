@@ -70,6 +70,14 @@ export default function PrivacyPage() {
           our server and expires after a few minutes; our permanent API keys never leave our
           servers.
         </p>
+        <p>
+          After a lesson, our server sends the text transcript to OpenAI once to write your feedback
+          report, asking OpenAI not to keep the request. If transcript storage is off, your browser
+          sends the transcript for this single purpose and it is not saved; the report then contains
+          no quotes of what you said. Detected mistakes (the short phrase and its correction) are
+          saved so your progress can be tracked, and you can delete them with your learning data at
+          any time. Reports are practice feedback, never an official result.
+        </p>
       </section>
 
       <section>

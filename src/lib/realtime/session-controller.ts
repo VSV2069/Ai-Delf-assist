@@ -1,5 +1,16 @@
 import {
+  duePauseAction,
+  initialPauseState,
+  markPauseActionSent,
+  pauseReducer,
+  type PauseAction,
+  type PauseSignal,
+  type PauseState,
+} from "@/ai/analysis/pause-monitor";
+
+import {
   createResponse,
+  updateSpeechSpeed,
   interruptTeacher,
   RECONNECTED_NOTE,
   restoreHistory,
@@ -46,6 +57,10 @@ export interface ClassroomSnapshot {
   reconnectAttempts: number;
   /** Provider `error` events received (non-fatal; details are not shown). */
   providerErrors: number;
+  /** Silence tracking and pause metrics (client clock). */
+  pause: PauseState;
+  /** Current teacher speed (plan value until "Slow down" is used). */
+  speechSpeed: number | null;
 }
 
 /** Credential failures a retry cannot fix. */
@@ -76,6 +91,14 @@ export interface SessionControllerOptions {
   ) => Pick<RealtimeConnection, "connect" | "send" | "close">;
   maxReconnectAttempts?: number;
   reconnectDelayMs?: number;
+  /**
+   * Called when a pause threshold is reached; returns the steering note to send
+   * (composed by the conversation engine) or null to skip.
+   */
+  onPauseAction?: (action: PauseAction) => string | null;
+  /** Clock for pause timing (tests). */
+  now?: () => number;
+  pauseCheckIntervalMs?: number;
 }
 
 type Listener = () => void;
@@ -100,7 +123,10 @@ export class RealtimeSessionController {
     plan: null,
     reconnectAttempts: 0,
     providerErrors: 0,
+    pause: initialPauseState(),
+    speechSpeed: null,
   };
+  private pauseTimer: ReturnType<typeof setInterval> | null = null;
   private microphone: MediaStream | null = null;
   private connection: Connection | null = null;
   /** Incremented on every (re)connect and on end(): stale callbacks are ignored. */
@@ -165,6 +191,13 @@ export class RealtimeSessionController {
     for (const event of interruptTeacher(responseId)) this.send(event);
   }
 
+  /** Applies a new teacher speed ("Slow down"). */
+  setSpeechSpeed(speed: number): boolean {
+    const sent = this.send(updateSpeechSpeed(speed));
+    if (sent) this.update({ speechSpeed: speed });
+    return sent;
+  }
+
   setMuted(muted: boolean): void {
     this.update({ muted });
     this.applyMute();
@@ -178,6 +211,7 @@ export class RealtimeSessionController {
   end(): void {
     if (this.snapshot.phase === "idle" || this.snapshot.phase === "ended") return;
     this.generation++;
+    this.stopPauseTimer();
     this.clearReconnectTimer();
     this.connection?.close();
     this.connection = null;
@@ -207,7 +241,12 @@ export class RealtimeSessionController {
       audioElement: this.resolveAudioElement(),
       getClientSecret: async (signal) => {
         const credentials = await fetchCredentials(this.options.sessionId, signal);
-        if (generation === this.generation) this.update({ plan: credentials.plan });
+        if (generation === this.generation) {
+          this.update({
+            plan: credentials.plan,
+            speechSpeed: this.snapshot.speechSpeed ?? credentials.plan.speechSpeed,
+          });
+        }
         return credentials.clientSecret;
       },
       onEvent: (event) => {
@@ -232,6 +271,7 @@ export class RealtimeSessionController {
         this.scheduleReconnect();
         return;
       }
+      this.stopPauseTimer();
       this.releaseMicrophone();
       this.update({ phase: "failed", failure });
       return;
@@ -239,6 +279,7 @@ export class RealtimeSessionController {
     if (generation !== this.generation) return;
 
     this.update({ phase: "live" });
+    this.startPauseTimer();
     if (mode !== "first") {
       const history = this.snapshot.transcript.turns.filter(
         (turn) => turn.status === "final" && turn.text,
@@ -251,6 +292,7 @@ export class RealtimeSessionController {
   }
 
   private scheduleReconnect(): void {
+    this.stopPauseTimer();
     const attempts = this.snapshot.reconnectAttempts;
     this.connection?.close();
     this.connection = null;
@@ -285,8 +327,50 @@ export class RealtimeSessionController {
       this.update({ providerErrors: this.snapshot.providerErrors + 1 });
       return;
     }
+    const signal = toPauseSignal(event, this.now());
+    const pause = signal ? pauseReducer(this.snapshot.pause, signal) : this.snapshot.pause;
     const transcript = transcriptReducer(this.snapshot.transcript, event);
-    if (transcript !== this.snapshot.transcript) this.update({ transcript });
+    if (transcript !== this.snapshot.transcript || pause !== this.snapshot.pause) {
+      this.update({ transcript, pause });
+    }
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+
+  private startPauseTimer(): void {
+    this.stopPauseTimer();
+    if (!this.options.onPauseAction) return;
+    this.pauseTimer = setInterval(
+      () => this.checkPauses(),
+      this.options.pauseCheckIntervalMs ?? 500,
+    );
+  }
+
+  private stopPauseTimer(): void {
+    if (this.pauseTimer) clearInterval(this.pauseTimer);
+    this.pauseTimer = null;
+  }
+
+  private checkPauses(): void {
+    const { phase, plan, pause } = this.snapshot;
+    if (phase !== "live" || !plan) return;
+    const action = duePauseAction(pause, this.now(), plan.pauses);
+    if (!action) return;
+    const note = this.options.onPauseAction?.(action);
+    if (note && this.steer(note)) {
+      this.update({ pause: markPauseActionSent(this.snapshot.pause, action) });
+      return;
+    }
+    // Skipped (not allowed in this mode, or not sent): don't retry it every tick.
+    this.update({
+      pause: {
+        ...this.snapshot.pause,
+        nudged: true,
+        helped: this.snapshot.pause.helped || action === "help",
+      },
+    });
   }
 
   private audio: HTMLAudioElement | null = null;
@@ -340,4 +424,25 @@ function toFailure(error: unknown): ClassroomFailure {
   if (cause instanceof MicrophoneError) return { kind: "microphone", code: cause.code };
   if (error instanceof RealtimeConnectionError) return { kind: "connection", code: error.code };
   return { kind: "connection", code: "transport" };
+}
+
+/** Speaking signals for the pause monitor. */
+function toPauseSignal(event: RealtimeEvent, at: number): PauseSignal | null {
+  switch (event.type) {
+    case "response.created":
+      return { type: "response_started", at };
+    case "response.done":
+      return { type: "response_finished", at };
+    case "output_audio_buffer.started":
+      return { type: "teacher_started", at };
+    case "output_audio_buffer.stopped":
+    case "output_audio_buffer.cleared":
+      return { type: "teacher_stopped", at };
+    case "input_audio_buffer.speech_started":
+      return { type: "learner_started", at };
+    case "input_audio_buffer.speech_stopped":
+      return { type: "learner_stopped", at };
+    default:
+      return null;
+  }
 }

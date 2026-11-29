@@ -282,6 +282,87 @@ describe("RealtimeSessionController", () => {
     expect(connections[0]?.options.audioElement).toBe(element);
   });
 
+  it("nudges after a silence, then offers help, through steering notes", async () => {
+    vi.useFakeTimers();
+    let clock = 0;
+    const onPauseAction = vi.fn((action: string) => `note:${action}`);
+    const classroom = new RealtimeSessionController({
+      sessionId: "s-1",
+      audioElement: {} as HTMLAudioElement,
+      requestMicrophone,
+      fetchCredentials,
+      createConnection: (options) => {
+        const connection = new FakeConnection(options, async () => {});
+        connections.push(connection);
+        return connection;
+      },
+      onPauseAction,
+      now: () => clock,
+      pauseCheckIntervalMs: 100,
+    });
+    await classroom.start();
+    for (const event of greetingEvents) connections[0]?.emit(event);
+    connections[0]!.sent = [];
+
+    clock = 7000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).not.toHaveBeenCalled();
+    clock = 8000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).toHaveBeenCalledWith("nudge");
+    expect(connections[0]?.sent).toEqual([
+      {
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: "system",
+          content: [{ type: "input_text", text: "note:nudge" }],
+        },
+      },
+      { type: "response.create" },
+    ]);
+    // The teacher's short encouragement; the silence episode continues.
+    clock = 8500;
+    connections[0]?.emit({ type: "response.created", event_id: "e1", response: { id: "resp_n" } });
+    connections[0]?.emit({
+      type: "output_audio_buffer.started",
+      event_id: "e2",
+      response_id: "resp_n",
+    });
+    clock = 10_000;
+    connections[0]?.emit({
+      type: "output_audio_buffer.stopped",
+      event_id: "e3",
+      response_id: "resp_n",
+    });
+    clock = 19_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).toHaveBeenCalledTimes(1);
+    clock = 20_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).toHaveBeenLastCalledWith("help");
+    expect(classroom.getSnapshot().pause.metrics).toMatchObject({ nudges: 1, helps: 1 });
+
+    // Speaking resets the silence; no action while the learner talks.
+    connections[0]?.emit(learnerTurnEvents[0]);
+    clock = 60_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).toHaveBeenCalledTimes(2);
+    classroom.end();
+  });
+
+  it("changes the teacher's speed with session.update", async () => {
+    const classroom = controller();
+    await classroom.start();
+    expect(classroom.getSnapshot().speechSpeed).toBe(0.95);
+    expect(classroom.setSpeechSpeed(0.8)).toBe(true);
+    expect(connections[0]?.sent.at(-1)).toEqual({
+      type: "session.update",
+      session: { type: "realtime", audio: { output: { speed: 0.8 } } },
+    });
+    expect(classroom.getSnapshot().speechSpeed).toBe(0.8);
+  });
+
   it("mutes by disabling the track (no renegotiation)", async () => {
     const classroom = controller();
     await classroom.start();

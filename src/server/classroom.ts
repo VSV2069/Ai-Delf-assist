@@ -18,6 +18,7 @@ export interface ClassroomData {
   subtitle: string;
   storeTranscripts: boolean;
   subtitlesEnabled: boolean;
+  supportLanguage: "en" | "fr";
   /** False when OPENAI_API_KEY is missing: the page shows an explicit state. */
   teacherAvailable: boolean;
 }
@@ -67,6 +68,7 @@ export async function loadClassroom(
     subtitle,
     storeTranscripts: preferences?.store_transcripts ?? true,
     subtitlesEnabled: preferences?.subtitles_enabled ?? true,
+    supportLanguage: preferences?.support_language === "fr" ? "fr" : "en",
     teacherAvailable: Boolean(getServerEnv().OPENAI_API_KEY),
   };
 }

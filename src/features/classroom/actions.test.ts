@@ -10,6 +10,10 @@ vi.mock("@/server/learner", () => ({
 }));
 const createLearningSession = vi.fn();
 const transitionSession = vi.fn();
+const saveSpeechAnalytics = vi.fn(async () => {});
+vi.mock("@/server/analytics", () => ({
+  saveSpeechAnalytics: (...args: unknown[]) => saveSpeechAnalytics(...(args as [])),
+}));
 vi.mock("@/server/sessions", () => ({
   createLearningSession: (...args: unknown[]) => createLearningSession(...args),
   transitionSession: (...args: unknown[]) => transitionSession(...args),
@@ -83,6 +87,44 @@ describe("session transitions", () => {
     });
     expect(transitionSession).toHaveBeenCalledWith(user, SESSION_ID, "completed");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("stores valid speech metrics with the completion, and ignores invalid ones", async () => {
+    transitionSession.mockResolvedValue({ status: "completed", durationSeconds: 420 });
+    const metrics = {
+      studentSpeakingMs: 60_000,
+      teacherSpeakingMs: 50_000,
+      studentTurns: 6,
+      wordsSpoken: 90,
+      wordsPerMinute: 90,
+      longPauseCount: 1,
+      longestPauseMs: 4200,
+      avgResponseLatencyMs: 1800,
+      nudgesGiven: 1,
+    };
+    await completeSessionAction(SESSION_ID, metrics);
+    expect(saveSpeechAnalytics).toHaveBeenCalledWith(user, SESSION_ID, metrics);
+
+    saveSpeechAnalytics.mockClear();
+    await completeSessionAction(SESSION_ID, { ...metrics, wordsSpoken: -1 });
+    expect(saveSpeechAnalytics).not.toHaveBeenCalled();
+  });
+
+  it("still completes when metrics cannot be saved", async () => {
+    transitionSession.mockResolvedValue({ status: "completed", durationSeconds: 60 });
+    saveSpeechAnalytics.mockRejectedValueOnce(new Error("db"));
+    const result = await completeSessionAction(SESSION_ID, {
+      studentSpeakingMs: 0,
+      teacherSpeakingMs: 0,
+      studentTurns: 0,
+      wordsSpoken: 0,
+      wordsPerMinute: null,
+      longPauseCount: 0,
+      longestPauseMs: null,
+      avgResponseLatencyMs: null,
+      nudgesGiven: 0,
+    });
+    expect(result).toEqual({ ok: true, data: { durationSeconds: 60 } });
   });
 
   it("reports invalid transitions", async () => {

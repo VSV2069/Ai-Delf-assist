@@ -4,8 +4,10 @@ import { refresh } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions/result";
 import { failure } from "@/lib/actions/result";
+import { speechMetricsSchema, type SpeechMetricsInput } from "@/domain/analytics";
 import { createSessionSchema, type CreateSessionInput } from "@/domain/sessions";
 import { getServerEnv } from "@/lib/env/server";
+import { saveSpeechAnalytics } from "@/server/analytics";
 import { ApiError } from "@/server/http";
 import { requireOnboardedLearner } from "@/server/learner";
 import { createLearningSession, transitionSession } from "@/server/sessions";
@@ -46,13 +48,24 @@ export async function markSessionLiveAction(sessionId: string): Promise<ActionRe
   }
 }
 
-/** Completes the session (server-computed duration); refreshes kept routes. */
+/**
+ * Completes the session (server-computed duration) and stores the learner's
+ * speech metrics when provided; refreshes kept routes.
+ */
 export async function completeSessionAction(
   sessionId: string,
+  metrics?: SpeechMetricsInput,
 ): Promise<ActionResult<{ durationSeconds: number | null }>> {
   const { user } = await requireOnboardedLearner(`/classroom/${sessionId}`);
   try {
     const session = await transitionSession(user, sessionId, "completed");
+    const parsed = metrics ? speechMetricsSchema.safeParse(metrics) : null;
+    if (parsed?.success) {
+      // Metrics are useful, not essential: a failure must not undo the completion.
+      await saveSpeechAnalytics(user, sessionId, parsed.data).catch((error: unknown) =>
+        failure("", "classroom:save-analytics", error),
+      );
+    }
     refresh();
     return { ok: true, data: { durationSeconds: session.durationSeconds } };
   } catch (error) {

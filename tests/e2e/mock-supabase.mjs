@@ -39,6 +39,13 @@ let publishedState = new Map();
 // intercepted by Playwright and answered by an in-page loopback peer.
 let openaiMode = "ok";
 let openaiRequests = [];
+/** Requests to the Responses API stand-in (learning feedback). */
+let feedbackRequests = [];
+/** What the feedback stand-in answers (set per test via /__feedback-output). */
+let feedbackOutput = null;
+
+const isSecretKeyRequest = (req) =>
+  `${req.headers.apikey ?? ""} ${req.headers.authorization ?? ""}`.includes("sb_secret_e2e_mock");
 
 /** Applies PostgREST `col=eq.value` and `col=not.is.null` filters. */
 function applyFilters(rows, searchParams) {
@@ -49,6 +56,13 @@ function applyFilters(rows, searchParams) {
       }
       if (!(column in row)) return true;
       if (expression.startsWith("eq.")) return String(row[column]) === expression.slice(3);
+      if (expression.startsWith("in.(")) {
+        const values = expression
+          .slice(4, -1)
+          .split(",")
+          .map((value) => value.replace(/"/g, ""));
+        return values.includes(String(row[column]));
+      }
       if (expression === "not.is.null") return row[column] !== null && row[column] !== undefined;
       return true;
     }),
@@ -120,6 +134,9 @@ function stateFor(user) {
       sessions: [],
       conversations: new Map(),
       messages: new Map(),
+      reports: [],
+      grammarErrors: [],
+      analytics: [],
     });
   }
   return learnerState.get(user.id);
@@ -278,7 +295,87 @@ const server = createServer(async (req, res) => {
         publishedState = new Map();
         openaiMode = "ok";
         openaiRequests = [];
+        feedbackRequests = [];
+        feedbackOutput = null;
         return send(res, 200, { ok: true });
+
+      case "POST /__feedback-output":
+        feedbackOutput = await readJson(req);
+        return send(res, 200, { ok: true });
+
+      case "GET /__feedback-requests":
+        return send(res, 200, feedbackRequests);
+
+      case "POST /openai/v1/responses": {
+        // Mirrors the Responses API shape the SDK's responses.parse() reads.
+        if (req.headers.authorization !== "Bearer sk-e2e-mock") {
+          return send(res, 401, {
+            error: { message: "Incorrect API key provided.", code: "invalid_api_key" },
+          });
+        }
+        const body = await readJson(req);
+        feedbackRequests.push(body);
+        if (!feedbackOutput)
+          return send(res, 500, { error: { message: "no feedback configured" } });
+        return send(res, 200, {
+          id: `resp_${randomBytes(6).toString("hex")}`,
+          object: "response",
+          created_at: Math.floor(Date.now() / 1000),
+          status: "completed",
+          model: body.model,
+          output: [
+            {
+              id: `msg_${randomBytes(6).toString("hex")}`,
+              type: "message",
+              role: "assistant",
+              status: "completed",
+              content: [
+                { type: "output_text", text: JSON.stringify(feedbackOutput), annotations: [] },
+              ],
+            },
+          ],
+        });
+      }
+
+      case "POST /rest/v1/session_reports":
+      case "POST /rest/v1/grammar_errors": {
+        // AI results: only the server's secret-key client may write them.
+        if (!isSecretKeyRequest(req)) {
+          return send(res, 403, { code: "42501", message: "permission denied" });
+        }
+        const rows = [await readJson(req)].flat();
+        for (const row of rows) {
+          const owner = findUserById(row.user_id);
+          if (!owner) return send(res, 409, { code: "23503", message: "fk" });
+          const state = stateFor(owner);
+          if (route.endsWith("session_reports")) {
+            if (state.reports.some((report) => report.session_id === row.session_id)) {
+              return send(res, 409, { code: "23505", message: "duplicate key" });
+            }
+            state.reports.push({ ...row, id: randomUUID(), created_at: new Date().toISOString() });
+          } else {
+            state.grammarErrors.push({
+              ...row,
+              id: randomUUID(),
+              created_at: new Date().toISOString(),
+            });
+          }
+        }
+        res.writeHead(201);
+        return res.end();
+      }
+
+      case "POST /rest/v1/speech_analytics": {
+        const { user } = bearerUser(req);
+        if (!user) return send(res, 401, { code: "42501", message: "not authenticated" });
+        const row = await readJson(req);
+        if (row.user_id !== user.id) return send(res, 403, { code: "42501", message: "rls" });
+        const state = stateFor(user);
+        state.analytics = state.analytics.filter((item) => item.session_id !== row.session_id);
+        state.analytics.push(row);
+        res.writeHead(201);
+        return res.end();
+      }
 
       case "POST /__openai-mode": {
         openaiMode = (await readJson(req)).mode ?? "ok";
@@ -702,6 +799,27 @@ const server = createServer(async (req, res) => {
             if (state && table === "learning_sessions") {
               rows = applyFilters(state.sessions, url.searchParams);
             }
+            if (state && table === "conversations") {
+              rows = applyFilters(
+                [...state.conversations.entries()].map(([sessionId, id]) => ({
+                  id,
+                  session_id: sessionId,
+                  user_id: user.id,
+                })),
+                url.searchParams,
+              );
+            }
+            if (state && table === "conversation_messages") {
+              rows = applyFilters([...state.messages.values()], url.searchParams).sort(
+                (a, b) => a.sequence - b.sequence,
+              );
+            }
+            if (state && table === "session_reports")
+              rows = applyFilters(state.reports, url.searchParams);
+            if (state && table === "grammar_errors")
+              rows = applyFilters(state.grammarErrors, url.searchParams);
+            if (state && table === "speech_analytics")
+              rows = applyFilters(state.analytics, url.searchParams);
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1

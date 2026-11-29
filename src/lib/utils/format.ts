@@ -7,6 +7,12 @@ export function formatDuration(totalSeconds: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, "0")} min`;
 }
 
+/** Like formatDuration, but shows seconds under a minute (short practice). */
+export function formatShortDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.round(totalSeconds));
+  return seconds < 60 ? `${seconds} s` : formatDuration(seconds);
+}
+
 /** Whole days from today (UTC) until an ISO date; negative when past. */
 export function daysUntil(isoDate: string, now: Date = new Date()): number {
   const target = Date.parse(`${isoDate}T00:00:00Z`);

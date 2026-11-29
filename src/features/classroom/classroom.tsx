@@ -4,12 +4,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   CircleStop,
+  FileText,
   Hand,
+  Lightbulb,
   MessageSquareText,
   Mic,
   MicOff,
   RefreshCw,
+  Repeat,
   ShieldCheck,
+  Snail,
   TriangleAlert,
   WifiOff,
 } from "lucide-react";
@@ -23,7 +27,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
-import { TEACHER_MODE_INFO } from "@/domain/learning";
+import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
+import { controlInstruction, MIN_SPEECH_SPEED } from "@/ai/conversation/controls";
+import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
+import { TEACHER_MODE_INFO, type SupportLanguage } from "@/domain/learning";
 import type { SessionDto } from "@/domain/sessions";
 import { MICROPHONE_ERROR_MESSAGES } from "@/lib/realtime/microphone";
 import {
@@ -32,8 +39,10 @@ import {
   type ClassroomSnapshot,
 } from "@/lib/realtime/session-controller";
 import { TranscriptSync, type TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
-import { formatDuration, frenchTypography } from "@/lib/utils/format";
+import { formatShortDuration, frenchTypography } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
+
+import { requestReport } from "@/features/reports/request-report";
 
 import { completeSessionAction, markSessionLiveAction } from "./actions";
 import { TranscriptPanel } from "./transcript-panel";
@@ -46,13 +55,23 @@ export interface ClassroomProps {
   subtitle: string;
   storeTranscripts: boolean;
   subtitlesEnabled: boolean;
+  supportLanguage: SupportLanguage;
 }
 
 type FinishState =
   | { state: "idle" }
   | { state: "saving" }
-  | { state: "done"; durationSeconds: number | null; learnerTurns: number }
+  | {
+      state: "done";
+      durationSeconds: number | null;
+      learnerTurns: number;
+      report: { status: "writing" } | { status: "ready" } | { status: "failed"; message: string };
+    }
   | { state: "error"; message: string };
+
+function toLevel(level: string): CefrLevel {
+  return (CEFR_LEVELS as readonly string[]).includes(level) ? (level as CefrLevel) : "B1";
+}
 
 function formatClock(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
@@ -86,10 +105,25 @@ export function Classroom({
   subtitle,
   storeTranscripts,
   subtitlesEnabled,
+  supportLanguage,
 }: ClassroomProps) {
   // Construction is pure (no browser APIs), so it is safe during render; the
   // audio element is created on first connect, after the learner clicked "Join".
-  const [controller] = useState(() => new RealtimeSessionController({ sessionId: session.id }));
+  const [controller] = useState(() => {
+    const instance: RealtimeSessionController = new RealtimeSessionController({
+      sessionId: session.id,
+      // Pause thresholds come from the learner's settings (server plan); the
+      // engine composes a level- and mode-appropriate nudge or offer of help.
+      onPauseAction: (action) =>
+        controlInstruction(action === "nudge" ? "pause_nudge" : "pause_help", {
+          mode: session.mode,
+          level: toLevel(session.level),
+          supportLanguage,
+          speechSpeed: instance.getSnapshot().speechSpeed ?? 1,
+        })?.instructions ?? null,
+    });
+    return instance;
+  });
   const [sync] = useState(
     () => new TranscriptSync({ sessionId: session.id, enabled: storeTranscripts }),
   );
@@ -144,19 +178,67 @@ export function Classroom({
     };
   }, [controller, sync]);
 
+  const controlContext = () => ({
+    mode: session.mode,
+    level: toLevel(session.level),
+    supportLanguage,
+    speechSpeed: controller.getSnapshot().speechSpeed ?? 1,
+  });
+
+  const applyControl = (control: "repeat_question" | "slow_down" | "explain") => {
+    const instruction = controlInstruction(control, controlContext());
+    if (!instruction) return;
+    if (instruction.speechSpeed !== undefined) controller.setSpeechSpeed(instruction.speechSpeed);
+    controller.steer(instruction.instructions);
+  };
+
   const endLesson = async () => {
     setFinish({ state: "saving" });
-    const learnerTurns = controller
-      .getSnapshot()
-      .transcript.turns.filter((turn) => turn.role === "learner" && turn.status === "final").length;
+    const current = controller.getSnapshot();
+    const metrics = computeSpeechMetrics(
+      current.transcript.turns.map((turn) => ({
+        role: turn.role,
+        text: turn.text,
+        final: turn.status === "final",
+        audioStartMs: turn.audioStartMs,
+        audioEndMs: turn.audioEndMs,
+      })),
+      current.pause.metrics,
+    );
+    const learnerTurns = metrics.studentTurns;
     controller.end();
     await sync.flush();
-    const result = await completeSessionAction(session.id);
-    setFinish(
-      result.ok
-        ? { state: "done", durationSeconds: result.data.durationSeconds, learnerTurns }
-        : { state: "error", message: result.message },
-    );
+    const result = await completeSessionAction(session.id, metrics);
+    if (!result.ok) {
+      setFinish({ state: "error", message: result.message });
+      return;
+    }
+    const done = {
+      state: "done" as const,
+      durationSeconds: result.data.durationSeconds,
+      learnerTurns,
+    };
+    setFinish({ ...done, report: { status: "writing" } });
+    // With transcripts off, the turns are sent once for the report and not stored.
+    const transient = storeTranscripts
+      ? undefined
+      : current.transcript.turns
+          .filter((turn) => turn.status === "final" || turn.status === "interrupted")
+          .filter((turn) => turn.text.trim())
+          .slice(-400)
+          .map((turn) => ({
+            role: turn.role,
+            text: turn.text.slice(0, 8000),
+            lowConfidenceSpans: turn.confidence?.lowConfidenceSpans.map(({ start, end }) => ({
+              start,
+              end,
+            })),
+          }));
+    const report = await requestReport(session.id, transient);
+    setFinish({
+      ...done,
+      report: report.ok ? { status: "ready" } : { status: "failed", message: report.message },
+    });
   };
 
   const header = (
@@ -174,7 +256,7 @@ export function Classroom({
 
   let body: React.ReactNode;
   if (finish.state === "done") {
-    body = <LessonSaved finish={finish} syncStatus={syncStatus} />;
+    body = <LessonSaved sessionId={session.id} finish={finish} syncStatus={syncStatus} />;
   } else if (finish.state === "saving") {
     body = <CenteredStatus label="Saving your lesson…" />;
   } else if (sessionEnded) {
@@ -211,6 +293,8 @@ export function Classroom({
         onToggleTranscript={() => setShowTranscript((value) => !value)}
         onToggleMute={() => controller.setMuted(!snapshot.muted)}
         onInterrupt={() => controller.interrupt()}
+        onControl={applyControl}
+        canExplain={session.mode !== "examiner"}
         onEnd={() => void endLesson()}
       />
     );
@@ -473,9 +557,11 @@ function LeftLesson({
 }
 
 function LessonSaved({
+  sessionId,
   finish,
   syncStatus,
 }: {
+  sessionId: string;
   finish: Extract<FinishState, { state: "done" }>;
   syncStatus: TranscriptSyncStatus;
 }) {
@@ -486,8 +572,7 @@ function LessonSaved({
           <CheckCircle2 className="size-5 text-success" aria-hidden /> Lesson finished — bravo !
         </CardTitle>
         <CardDescription>
-          Your detailed learning report (corrections, vocabulary, next steps) arrives in the next
-          update.
+          Your teacher is writing feedback on what you said: skills, corrections and next steps.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -495,11 +580,7 @@ function LessonSaved({
           <div>
             <dt className="text-muted-foreground">Time</dt>
             <dd className="tabular text-lg font-semibold">
-              {finish.durationSeconds === null
-                ? "—"
-                : finish.durationSeconds < 60
-                  ? "Under a minute"
-                  : formatDuration(finish.durationSeconds)}
+              {finish.durationSeconds === null ? "—" : formatShortDuration(finish.durationSeconds)}
             </dd>
           </div>
           <div>
@@ -508,11 +589,32 @@ function LessonSaved({
           </div>
         </dl>
         <p className="text-sm text-muted-foreground">{SYNC_LABELS[syncStatus]}</p>
-        <Button asChild>
-          <Link href="/dashboard">
-            <ArrowLeft /> Back to dashboard
-          </Link>
-        </Button>
+        <div aria-live="polite">
+          {finish.report.status === "writing" ? (
+            <p className="flex items-center gap-2 text-sm">
+              <Spinner className="size-4" /> Writing your report…
+            </p>
+          ) : finish.report.status === "failed" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {finish.report.message}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {finish.report.status !== "writing" ? (
+            <Button variant={finish.report.status === "ready" ? "brand" : "default"} asChild>
+              <Link href={`/reports/${sessionId}`}>
+                <FileText />{" "}
+                {finish.report.status === "ready" ? "See your report" : "Open report page"}
+              </Link>
+            </Button>
+          ) : null}
+          <Button variant="outline" asChild>
+            <Link href="/dashboard">
+              <ArrowLeft /> Back to dashboard
+            </Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -526,6 +628,8 @@ function LiveStage({
   onToggleTranscript,
   onToggleMute,
   onInterrupt,
+  onControl,
+  canExplain,
   onEnd,
 }: {
   snapshot: ClassroomSnapshot;
@@ -535,6 +639,8 @@ function LiveStage({
   onToggleTranscript: () => void;
   onToggleMute: () => void;
   onInterrupt: () => void;
+  onControl: (control: "repeat_question" | "slow_down" | "explain") => void;
+  canExplain: boolean;
   onEnd: () => void;
 }) {
   const { transcript, muted } = snapshot;
@@ -583,6 +689,28 @@ function LiveStage({
             {warning}
           </p>
         ) : null}
+        <div
+          role="group"
+          aria-label="Ask the teacher"
+          className="flex flex-wrap items-center justify-center gap-2"
+        >
+          <Button variant="secondary" size="sm" onClick={() => onControl("repeat_question")}>
+            <Repeat /> Repeat
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onControl("slow_down")}
+            disabled={(snapshot.speechSpeed ?? 1) <= MIN_SPEECH_SPEED}
+          >
+            <Snail /> Slower
+          </Button>
+          {canExplain ? (
+            <Button variant="secondary" size="sm" onClick={() => onControl("explain")}>
+              <Lightbulb /> Explain
+            </Button>
+          ) : null}
+        </div>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Button
             variant={muted ? "secondary" : "outline"}

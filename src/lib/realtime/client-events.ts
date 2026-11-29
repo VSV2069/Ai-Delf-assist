@@ -5,6 +5,7 @@ import type {
   RealtimeClientEvent,
   ResponseCancelEvent,
   ResponseCreateEvent,
+  SessionUpdateEvent,
 } from "openai/resources/realtime/realtime";
 
 export type { RealtimeClientEvent };
@@ -66,3 +67,8 @@ export function restoreHistory(
 
 export const RECONNECTED_NOTE =
   "The audio connection was briefly lost and has been restored. In one short sentence, welcome the learner back, then continue the conversation where it stopped.";
+
+/** Changes the teacher's speaking speed for the rest of the session ("Slow down"). */
+export function updateSpeechSpeed(speed: number): SessionUpdateEvent {
+  return { type: "session.update", session: { type: "realtime", audio: { output: { speed } } } };
+}

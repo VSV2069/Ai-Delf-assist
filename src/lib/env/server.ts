@@ -86,6 +86,9 @@ export const REALTIME_DEFAULTS = {
   transcriptionModel: "gpt-transcribe",
 } as const;
 
+/** Text model for learning feedback (structured outputs). Overridable. */
+export const ANALYSIS_DEFAULT_MODEL = "gpt-5.5";
+
 export function requireOpenAI(env: ServerEnv = getServerEnv()) {
   if (!env.OPENAI_API_KEY) {
     throw new MissingConfigurationError("OpenAI", ["OPENAI_API_KEY"]);
@@ -95,6 +98,7 @@ export function requireOpenAI(env: ServerEnv = getServerEnv()) {
     realtimeModel: env.OPENAI_REALTIME_MODEL ?? REALTIME_DEFAULTS.model,
     voice: env.OPENAI_REALTIME_VOICE ?? REALTIME_DEFAULTS.voice,
     transcriptionModel: env.OPENAI_TRANSCRIPTION_MODEL ?? REALTIME_DEFAULTS.transcriptionModel,
+    analysisModel: env.OPENAI_ANALYSIS_MODEL ?? ANALYSIS_DEFAULT_MODEL,
     baseURL: env.OPENAI_BASE_URL,
   };
 }
