@@ -422,6 +422,25 @@ max_output_tokens: 6000, store: false })` → `output_parsed`. Verified in the S
 
 ---
 
+## 5.5 Camera observations (Day 18)
+
+- **Library (verified in `@mediapipe/tasks-vision@1.2.3` `vision.d.ts`):**
+  `FilesetResolver.forVisionTasks(basePath, useModule)`, `FaceLandmarker.createFromOptions(
+fileset, { baseOptions: { modelAssetPath, delegate: "CPU" }, runningMode: "VIDEO", numFaces:
+1, outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false })`,
+  `detectForVideo(ImageBitmap, timestamp).faceLandmarks` (478 normalised points incl. irises),
+  `close()`. Model `face_landmarker.task` (float16/1, Apache-2.0, SHA-256 pinned in the
+  vendor script). The bundle's loader uses `importScripts` in classic workers and dynamic
+  `import()` in module workers; we pick the matching Wasm build at runtime.
+- **Telemetry:** the runtime POSTs usage logs to `https://odml.pa.googleapis.com/v1/log`
+  (found in E2E). The worker blocks every non-same-origin `fetch`/XHR
+  (`src/lib/media/same-origin-guard.ts`).
+- **Features** (`frameFeatures`): face present; box touching the frame edge; head turned
+  (nose offset > 45 % of half face width); eyes away (iris ratio outside 0.3–0.7); lip gap
+  ÷ face height. Aggregated by `addSample` (2/s) into shares; `summarize` needs ≥ 20 samples;
+  lip movement needs ≥ 10 speaking samples. **Never** expressions, emotions, attention,
+  honesty or personality; never used for scoring or exams.
+
 ## 6. Avatar & voice synchronisation
 
 The OpenAI remote audio track is the single voice source. It plays through an

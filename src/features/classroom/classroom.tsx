@@ -13,7 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
 import type { Expression } from "@/ai/analysis/expressions";
 import type { AvatarKind } from "@/lib/avatar/types";
 import { PRONUNCIATION_PURPOSE, pronunciationInstructions } from "@/ai/analysis/pronunciation";
+import type { VisionSummary } from "@/ai/analysis/vision";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
 import { controlInstruction } from "@/ai/conversation/controls";
 import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
@@ -56,6 +57,8 @@ export interface ClassroomProps {
   expressions?: readonly Expression[];
   /** Avatar chosen by the server for this deployment. */
   avatar?: AvatarKind;
+  /** On-device camera observations (learner opted in). */
+  cameraAnalysis?: boolean;
 }
 
 type FinishState =
@@ -108,7 +111,13 @@ export function Classroom({
   supportLanguage,
   expressions = [],
   avatar = "three_d",
+  cameraAnalysis = false,
 }: ClassroomProps) {
+  /** Reads the on-device camera summary from the live view at the end. */
+  const visionSummaryRef = useRef<(() => VisionSummary | null) | null>(null);
+  const setVisionReader = useCallback((read: () => VisionSummary | null) => {
+    visionSummaryRef.current = read;
+  }, []);
   // Construction is pure (no browser APIs), so it is safe during render; the
   // audio element is created on first connect, after the learner clicked "Join".
   const [controller] = useState(() => {
@@ -209,7 +218,10 @@ export function Classroom({
     const learnerTurns = metrics.studentTurns;
     controller.end();
     await sync.flush();
-    const result = await completeSessionAction(session.id, metrics);
+    const result = await completeSessionAction(session.id, {
+      ...metrics,
+      visionObservations: cameraAnalysis ? (visionSummaryRef.current?.() ?? null) : null,
+    });
     if (!result.ok) {
       setFinish({ state: "error", message: result.message });
       return;
@@ -286,6 +298,8 @@ export function Classroom({
         subtitlesDefault={subtitlesEnabled}
         canExplain={session.mode !== "examiner"}
         liveNotes={session.kind !== "exam" && session.mode !== "examiner"}
+        cameraAnalysis={cameraAnalysis}
+        onVisionReader={setVisionReader}
         onPronunciationCheck={
           session.kind !== "exam" && session.mode !== "examiner"
             ? () =>

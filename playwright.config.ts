@@ -32,7 +32,7 @@ export default defineConfig({
       env: { MOCK_SUPABASE_PORT: String(MOCK_SUPABASE_PORT) },
     },
     {
-      command: `npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
+      command: `node scripts/vendor-mediapipe.mjs && npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${APP_PORT}/`,
       reuseExistingServer: false,
       timeout: 180_000,

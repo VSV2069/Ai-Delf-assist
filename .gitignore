@@ -48,3 +48,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# vendored MediaPipe assets (scripts/vendor-mediapipe.mjs)
+/public/vendor/mediapipe/

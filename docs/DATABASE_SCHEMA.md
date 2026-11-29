@@ -154,7 +154,9 @@ provider items keep their ids). `id`, `session_id → learning_sessions on delet
 `id`, `session_id unique`, `user_id`, `student_speaking_ms`, `teacher_speaking_ms`,
 `student_turns`, `words_spoken`, `words_per_minute real`, `long_pause_count`,
 `longest_pause_ms`, `avg_response_latency_ms`, `nudges_given`,
-`vision_observations jsonb null` (aggregated neutral counts, consent only), timestamps.
+`vision_observations jsonb null` (aggregated neutral counts, consent only — Day 18 shape
+`visionSummarySchema`: `{ version: 1, measuredSeconds, inFramePercent, partlyOutPercent,
+awayFromScreenPercent, mouthMovementWhileSpeakingPercent | null }`), timestamps.
 
 ### `grammar_errors` (all language issues)
 

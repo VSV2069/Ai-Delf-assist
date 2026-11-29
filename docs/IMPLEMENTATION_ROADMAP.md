@@ -34,7 +34,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ✅   |
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ✅   |
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ✅   |
-|  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ⬜   |
+|  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ✅   |
 |  19 | Learning Center modules                           | 6 · Learn & launch |   ⬜   |
 |  20 | QA, security audit & launch readiness             | 6 · Learn & launch |   ⬜   |
 
@@ -476,11 +476,32 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   network). The app has no system-wide dark mode (opt-in `.dark` only); charts render
   correctly under it.
 
-### Day 18 — Computer vision
+### Day 18 — Computer vision ✅
 
-- MediaPipe Face Landmarker in a Web Worker; face presence, position, head pose,
-  approximate gaze, mouth movement — neutral observations only, local processing,
-  opt-in, aggregated metrics only.
+- `@mediapipe/tasks-vision@1.2.3` Face Landmarker (CPU) in a Web Worker; API verified in
+  its `vision.d.ts`. Assets served from our origin: `scripts/vendor-mediapipe.mjs` (run by
+  `predev`/`prebuild` and the E2E web server) copies the Wasm runtime from `node_modules`
+  and downloads the model once, verified against a pinned SHA-256; a missing model shows
+  "not available on this deployment", never a fake.
+- Pure layer (`src/ai/analysis/vision.ts`, schema in `src/domain/vision.ts`): geometry
+  only — face in frame, partly out, approximate head turn (nose vs face box) and gaze
+  (irises vs eye corners), lip movement while speaking. No blendshapes, no
+  expressions; neutral sentences only (tested against emotion/attention words).
+- Classroom: runs only with the "Camera observations" consent and the camera on, in
+  lessons (never exams); 2 samples/s as ImageBitmaps to the worker, frames dropped while
+  busy; visible indicator with an instant off switch; everything torn down on off/unmount.
+- Storage: only aggregate percentages in `speech_analytics.vision_observations`, only
+  for lessons and with consent (checked in `saveSpeechAnalytics` and by RLS); report card
+  "Camera observations" with the neutral sentences.
+- **Found and fixed:** MediaPipe sends usage logs to `odml.pa.googleapis.com` on its own.
+  The worker now restricts its network to our origin (`restrictToOrigin`); the E2E
+  asserts no off-origin request. Turbopack runs the worker as a classic worker, so the
+  matching Wasm loader build is chosen at runtime (both are vendored).
+- Verified: **522 unit tests** (+9), **98 Playwright E2E** (+4; 2 skipped by design; the vision spec also passed against `next build && next start`) incl. the real model running on
+  Chromium's fake camera (synthetic pattern, no face → honest "outside the frame"), off
+  switch, stored shares only, camera never sent to the provider, no consent → self-view only.
+- **Not verified here:** accuracy on real faces (no face video in the sandbox); an app-wide
+  Content-Security-Policy (`connect-src`) is planned for Day 20.
 
 ## Phase 6 — Learning Center & launch
 
@@ -514,6 +535,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  18 | 2026-11-29 | On-device camera observations with MediaPipe, consent-only, aggregate shares only. Found MediaPipe's own telemetry and blocked it in the worker.                                                                                                            |
 |  17 | 2026-11-29 | Progress charts from stored data and on-request pronunciation impressions from the realtime model (labelled, not stored, no score). Live judging quality pending a key.                                                                                     |
 |  16 | 2026-11-29 | Live notes and weakness tracker. Found and fixed a pre-existing gap: unknown-confidence turns could become stored mistakes. Live model runs pending a key.                                                                                                  |
 |  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                              |

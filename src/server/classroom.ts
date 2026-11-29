@@ -30,6 +30,8 @@ export interface ClassroomData {
   avatar: AvatarKind;
   /** False when OPENAI_API_KEY is missing: the page shows an explicit state. */
   teacherAvailable: boolean;
+  /** The learner opted in to on-device camera observations (lessons only). */
+  cameraAnalysis: boolean;
 }
 
 const KIND_LABELS: Record<SessionDto["kind"], string> = {
@@ -93,6 +95,7 @@ export async function loadClassroom(
     expressions: expressionsOf(material?.content),
     avatar: preferredAvatar(),
     teacherAvailable: Boolean(getServerEnv().OPENAI_API_KEY),
+    cameraAnalysis: session.kind !== "exam" && (preferences?.camera_analysis_enabled ?? false),
   };
 }
 

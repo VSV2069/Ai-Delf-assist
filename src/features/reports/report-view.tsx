@@ -7,6 +7,7 @@ import {
   Lightbulb,
   MessageSquareQuote,
   Mic,
+  ScanFace,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
@@ -14,6 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { visionObservations } from "@/ai/analysis/vision";
 import {
   FEEDBACK_DIMENSIONS,
   ruleLabel,
@@ -276,6 +278,28 @@ export function ReportView({
           </CardContent>
         </Card>
       </div>
+
+      {analytics?.visionObservations ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ScanFace className="size-4 text-brand" aria-hidden /> Camera observations
+            </CardTitle>
+            <CardDescription>
+              Measured on your device during about{" "}
+              {formatShortDuration(analytics.visionObservations.measuredSeconds)} — framing and
+              posture only, never feelings or personality, and never used for any score.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm">
+              {visionObservations(analytics.visionObservations).map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {report.recommendedNext ? (
         <Card>

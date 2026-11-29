@@ -88,10 +88,15 @@ export default function PrivacyPage() {
         <h2>Your camera</h2>
         <p>
           The camera is never required. If you switch it on, the video stays in your browser: it
-          shows your own preview and, only if you opt in, powers simple on-device measurements such
-          as whether your face stayed in frame. Only aggregated, neutral counts (for example “face
-          out of frame for 40 seconds”) can be saved to your report. Camera measurements are never
-          used to score exams.
+          shows your own preview and, only if you opt in, powers simple on-device measurements —
+          whether your face is in the frame, roughly where you are facing, and whether your lips
+          move while you speak. They run in your browser with Google’s open-source MediaPipe model,
+          which we serve ourselves; its built-in usage logging is blocked, so no image, measurement
+          or log leaves your device during analysis. Only a few aggregated, neutral percentages (for
+          example “face in frame 92 % of the time”) can be saved with a lesson report. We never read
+          expressions, and nothing about your feelings, attention or personality is inferred. Camera
+          measurements are never used in exams or for any score, and you can switch them off
+          instantly during a lesson.
         </p>
       </section>
 

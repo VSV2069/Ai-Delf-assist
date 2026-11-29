@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { reportMetricsSchema, type ReportMetrics } from "@/ai/evaluation/learning-feedback";
 import type { SpeechMetricsInput } from "@/domain/analytics";
+import { visionSummarySchema } from "@/domain/vision";
 import type { SessionDto } from "@/domain/sessions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -68,7 +69,7 @@ export async function loadSessionReport(
     supabase
       .from("speech_analytics")
       .select(
-        "student_speaking_ms, teacher_speaking_ms, student_turns, words_spoken, words_per_minute, long_pause_count, longest_pause_ms, avg_response_latency_ms, nudges_given",
+        "student_speaking_ms, teacher_speaking_ms, student_turns, words_spoken, words_per_minute, long_pause_count, longest_pause_ms, avg_response_latency_ms, nudges_given, vision_observations",
       )
       .eq("session_id", sessionId)
       .maybeSingle(),
@@ -122,6 +123,8 @@ export async function loadSessionReport(
           longestPauseMs: analyticsRow.longest_pause_ms,
           avgResponseLatencyMs: analyticsRow.avg_response_latency_ms,
           nudgesGiven: analyticsRow.nudges_given,
+          visionObservations:
+            visionSummarySchema.safeParse(analyticsRow.vision_observations).data ?? null,
         }
       : null,
   };

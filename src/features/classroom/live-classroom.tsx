@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquareText, Sparkles, VideoOff } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 
 import type { Expression } from "@/ai/analysis/expressions";
 import { MIN_SPEECH_SPEED } from "@/ai/conversation/controls";
@@ -20,7 +20,10 @@ import { TranscriptPanel } from "./transcript-panel";
 import { useCamera } from "./use-camera";
 import { useClassroomShortcuts, type Shortcut } from "./use-classroom-shortcuts";
 import { useLiveNotes } from "./use-live-notes";
+import { useVisionAnalysis } from "./use-vision";
+import { VisionIndicator } from "./vision-indicator";
 import { PRONUNCIATION_PURPOSE } from "@/ai/analysis/pronunciation";
+import type { VisionSummary } from "@/ai/analysis/vision";
 
 export type TeacherControl = "repeat_question" | "slow_down" | "explain";
 type PanelTab = "transcript" | "assistant";
@@ -42,6 +45,10 @@ export interface LiveClassroomProps {
   liveNotes: boolean;
   /** Pronunciation impressions on request (lessons only, never exams). */
   onPronunciationCheck?: () => void;
+  /** The learner opted in to on-device camera observations. */
+  cameraAnalysis?: boolean;
+  /** Receives the summary reader, so the lesson end can store it (with consent). */
+  onVisionReader?: (read: () => VisionSummary | null) => void;
   onToggleMute: () => void;
   onInterrupt: () => void;
   onControl: (control: TeacherControl) => void;
@@ -59,6 +66,17 @@ export function LiveClassroom(props: LiveClassroomProps) {
   const { snapshot } = props;
   const camera = useCamera();
   const live = useLiveNotes(props.sessionId, snapshot.transcript.turns, props.liveNotes);
+  const [visionOn, setVisionOn] = useState(true);
+  const cameraStream = camera.state.status === "on" ? camera.state.stream : null;
+  const vision = useVisionAnalysis(
+    cameraStream,
+    Boolean(props.cameraAnalysis) && visionOn,
+    () => snapshot.transcript.learnerSpeaking,
+  );
+  const { onVisionReader } = props;
+  useEffect(() => {
+    onVisionReader?.(vision.summary);
+  }, [onVisionReader, vision.summary]);
   const [tab, setTab] = useState<PanelTab>("transcript");
   const [subtitles, setSubtitles] = useState(props.subtitlesDefault);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -117,9 +135,16 @@ export function LiveClassroom(props: LiveClassroomProps) {
             snapshot={snapshot}
             teacherName={props.teacherName}
             showSubtitles={subtitles}
-            cameraStream={camera.state.status === "on" ? camera.state.stream : null}
+            cameraStream={cameraStream}
             warning={props.warning}
           />
+          {props.cameraAnalysis && cameraStream ? (
+            <VisionIndicator
+              state={vision.state}
+              on={visionOn}
+              onToggle={() => setVisionOn((value) => !value)}
+            />
+          ) : null}
           {camera.state.status === "error" ? (
             <Alert variant="warning">
               <VideoOff aria-hidden />

@@ -508,6 +508,10 @@ const server = createServer(async (req, res) => {
         const row = await readJson(req);
         if (row.user_id !== user.id) return send(res, 403, { code: "42501", message: "rls" });
         const state = stateFor(user);
+        // Mirrors the RLS policy: camera observations only with the learner's consent.
+        if (row.vision_observations != null && !state.preferences.camera_analysis_enabled) {
+          return send(res, 403, { code: "42501", message: "rls" });
+        }
         state.analytics = state.analytics.filter((item) => item.session_id !== row.session_id);
         state.analytics.push(row);
         res.writeHead(201);

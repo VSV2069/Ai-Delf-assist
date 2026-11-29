@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { visionSummarySchema } from "./vision";
+
 const ms = z
   .int()
   .min(0)
@@ -16,6 +18,8 @@ export const speechMetricsSchema = z.object({
   longestPauseMs: ms.nullable(),
   avgResponseLatencyMs: ms.nullable(),
   nudgesGiven: z.int().min(0).max(10_000),
+  /** On-device camera observations; stored only with the learner's consent, never for exams. */
+  visionObservations: visionSummarySchema.nullable().optional(),
 });
 
 export type SpeechMetricsInput = z.infer<typeof speechMetricsSchema>;

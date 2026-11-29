@@ -101,6 +101,13 @@ as a spoken turn. `/__seed-progress` stores SYNTHETIC finished sessions with ana
 reports. Specs: `pronunciation.spec.ts`, `progress.spec.ts`. The stand-in applies
 PostgREST `order` and `limit` (needed by `.limit(1).maybeSingle()` queries).
 
+### Camera observations
+
+`tests/e2e/vision.spec.ts` runs the real Face Landmarker in a worker on Chromium's fake
+camera (synthetic pattern, no face), checks consent gating, the off switch, that only
+aggregate shares are stored (the stand-in mirrors the RLS consent rule) and that no
+request leaves the origin. Accuracy on real faces is not testable here.
+
 ### Text-to-speech stand-in
 
 `POST /openai/v1/audio/speech` records the request (`/__speech-requests`) and returns a
