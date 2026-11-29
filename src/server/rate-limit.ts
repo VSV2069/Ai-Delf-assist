@@ -11,6 +11,8 @@ export const RATE_LIMITS = {
   createSession: { bucket: "sessions:create", limit: 30, windowSeconds: 3600 },
   realtimeSecret: { bucket: "realtime:client_secret", limit: 20, windowSeconds: 3600 },
   evaluation: { bucket: "evaluation", limit: 20, windowSeconds: 3600 },
+  // Text-to-speech of the C2 audio document: one per attempt, plus retries.
+  examAudio: { bucket: "exam:audio", limit: 6, windowSeconds: 3600 },
   // Batched every few seconds while live; generous for long lessons, bounded for abuse.
   avatarSession: { bucket: "avatar:session", limit: 30, windowSeconds: 3600 },
   transcriptSync: { bucket: "sessions:messages", limit: 900, windowSeconds: 3600 },

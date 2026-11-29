@@ -30,6 +30,7 @@ const serverEnvSchema = z.object({
   OPENAI_REALTIME_VOICE: optionalString,
   OPENAI_TRANSCRIPTION_MODEL: optionalString,
   OPENAI_ANALYSIS_MODEL: optionalString,
+  OPENAI_TTS_MODEL: optionalString,
   // Testing / proxies only: points the server SDK at another OpenAI-compatible
   // base URL (the E2E suite uses a local stand-in). Unset in production.
   OPENAI_BASE_URL: optionalString.pipe(z.url().optional()),
@@ -91,6 +92,13 @@ export const REALTIME_DEFAULTS = {
 /** Text model for learning feedback (structured outputs). Overridable. */
 export const ANALYSIS_DEFAULT_MODEL = "gpt-5.5";
 
+/**
+ * Text-to-speech for the C2 audio document (`audio.speech.create`, verified in
+ * the SDK's `SpeechModel` type). A different voice from the examiner's, so the
+ * recording and the examiner are not confused.
+ */
+export const TTS_DEFAULTS = { model: "gpt-4o-mini-tts", voice: "cedar" } as const;
+
 export function requireOpenAI(env: ServerEnv = getServerEnv()) {
   if (!env.OPENAI_API_KEY) {
     throw new MissingConfigurationError("OpenAI", ["OPENAI_API_KEY"]);
@@ -101,6 +109,7 @@ export function requireOpenAI(env: ServerEnv = getServerEnv()) {
     voice: env.OPENAI_REALTIME_VOICE ?? REALTIME_DEFAULTS.voice,
     transcriptionModel: env.OPENAI_TRANSCRIPTION_MODEL ?? REALTIME_DEFAULTS.transcriptionModel,
     analysisModel: env.OPENAI_ANALYSIS_MODEL ?? ANALYSIS_DEFAULT_MODEL,
+    ttsModel: env.OPENAI_TTS_MODEL ?? TTS_DEFAULTS.model,
     baseURL: env.OPENAI_BASE_URL,
   };
 }

@@ -70,7 +70,8 @@ async function ExamFormatContent({ params }: { params: Promise<{ code: string }>
           <>
             <StartExamButton code={exam.code} available={Boolean(getServerEnv().OPENAI_API_KEY)} />
             <p className="text-sm text-muted-foreground">
-              About {exam.preparation.minutes + exam.speakingTime.max} minutes with preparation. Use
+              About {exam.preparation.minutes + exam.speakingTime.max} minutes with preparation
+              {exam.preparation.listenings > 0 ? ", plus listening to the audio document" : ""}. Use
               headphones and a quiet room.
             </p>
           </>
@@ -80,7 +81,7 @@ async function ExamFormatContent({ params }: { params: Promise<{ code: string }>
               <Lock /> Start the simulation
             </Button>
             <p className="text-sm text-muted-foreground">
-              The {exam.name} simulation opens in a later update; DELF B1 is available now.
+              The {exam.name} simulation isn’t available on this deployment yet.
             </p>
           </>
         )}

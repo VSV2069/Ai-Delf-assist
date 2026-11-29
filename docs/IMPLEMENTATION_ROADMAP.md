@@ -31,7 +31,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   🟡   |
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ✅   |
 |  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ✅   |
-|  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ⬜   |
+|  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ✅   |
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ⬜   |
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ⬜   |
 |  18 | Computer vision (MediaPipe, local, opt-in)        | 5 · Intelligence   |   ⬜   |
@@ -392,10 +392,25 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   the report shows "12 / 17" as a partial estimate (axe clean), history and links work.
 - **Not verified here:** a live rating by the OpenAI analysis model (key + network).
 
-### Day 15 — Remaining levels
+### Day 15 — Remaining levels ✅
 
-- A1, A2, B2, C1, C2 runners, including B2/C1 long preparation with trigger documents
-  and the C2 audio-based combined test.
+- All six levels open in the same runner (`RUNNABLE_EXAMS` = every exam code); the
+  briefing names the tasks each preparation is for; tasks prepared without their own
+  document (B2 debate, C1 discussion, C2 development) show their brief during
+  preparation.
+- DALF C2 listening: `preparation.listenings` in the definition (C2 = 2, definition
+  `2026.11.2`), a `listening` phase in the pure machine (`finishListening`), and the
+  audio document read by OpenAI text-to-speech from the original script, server-side
+  (AI_SYSTEM §4.2). Audio only reaches the browser, once per session; notes taken while
+  listening carry over to preparation.
+- Verified: **483 unit tests** (+8), **82 Playwright E2E** (+10; 2 skipped by design) incl. a full DELF A1 run
+  (automatic advance through three tasks, unrated report without a model call), A2/B2/C1
+  from briefing to task 1 with their material, and C2 heard twice through the TTS
+  stand-in (one synthesis, script never in the page, 409 once the test has started,
+  axe on the listening screen). A double synthesis caused by development double-mounting
+  was found by the E2E and fixed.
+- **Not verified here:** live examiner sessions and live TTS (key + network); the
+  real C2 recording is ~14 min, our practice scripts are shorter.
 
 ## Phase 5 — Intelligence
 
@@ -449,6 +464,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  15 | 2026-11-29 | Every level runs; C2 listens to an AI-voiced original script twice before preparing. Live TTS and examiner runs pending a key.                                                                                                                              |
 |  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                               |
 |  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                               |
 |  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                  |

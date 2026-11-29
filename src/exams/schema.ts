@@ -93,6 +93,8 @@ export const examDefinitionSchema = z
       forStages: z.array(key),
       /** e.g. C2: listen to an audio document twice before preparing. */
       beforePreparationEn: z.string().nullable(),
+      /** Times the candidate hears the audio document before preparing (C2: twice). */
+      listenings: z.int().min(0).max(3).default(0),
       notesAllowed: z.boolean(),
     }),
     stages: z.array(stageSchema).min(1),
@@ -212,7 +214,7 @@ export const stageMaterialSchema = z.discriminatedUnion("type", [
     type: z.literal("audio_document"),
     titleFr: z.string().min(3),
     /** Script to be read by text-to-speech; never played as a real recording. */
-    scriptFr: z.string().min(300),
+    scriptFr: z.string().min(300).max(4096),
     taskFr: z.string().min(20),
   }),
 ]);

@@ -89,6 +89,7 @@ browser. The session is fully configured by the client secret, so the client sen
 | Input transcription   | `gpt-transcribe` (`OPENAI_TRANSCRIPTION_MODEL`) | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` deprecated (shutdown 2027-02-26). Logprob support for `gpt-transcribe` is **UNVERIFIED** — test on Day 7. |
 | Voice                 | `marin` (`OPENAI_REALTIME_VOICE`)               | SDK recommends `marin` / `cedar`.                                                                                                                                    |
 | Analysis & evaluation | set on Day 9 (`OPENAI_ANALYSIS_MODEL`)          | Choose from the live model list with structured-output support.                                                                                                      |
+| Text-to-speech (C2)   | `gpt-4o-mini-tts` (`OPENAI_TTS_MODEL`), `cedar` | Verified in `resources/audio/speech.d.ts` (Day 15): `SpeechModel` lists it; `input` ≤ 4096 chars; `instructions` supported; `response_format` mp3. Not run live.     |
 
 ### Server events used
 
@@ -329,6 +330,19 @@ teaching, neutral silence phrases only, repeat verbatim, French only, never anno
 score. The client starts tasks 2+ with `stageStartNote()` and ends with `EXAM_END_NOTE`;
 pauses use the examiner variants of `controlInstruction` with later thresholds
 (≥ 10 s / ≥ 25 s). Evaluation against the grid: §5.2.
+
+### 4.2 C2 audio document (Day 15)
+
+The DALF C2 candidate first hears an audio document twice. Scenarios store only an
+original practice script (≤ 4096 chars, schema-enforced). `POST
+/api/sessions/:id/exam-audio` (`src/server/exam-audio.ts`) reads it with
+`client.audio.speech.create({ model, voice: "cedar", input, instructions, response_format:
+"mp3" })` — a different voice from the examiner — only while the attempt is in progress
+and before the examiner connects (409 afterwards), rate-limited (`examAudio`, 6/h).
+The browser receives audio only, never the script; the UI labels it "AI voice · original
+practice script — not an official recording". The client fetches once per session
+(deduplicated) and plays it from the start each time, without pause or seek. The
+examiner instructions include the script so the compte rendu can be followed.
 
 ### 5.1 Learning feedback v1 (Day 9)
 

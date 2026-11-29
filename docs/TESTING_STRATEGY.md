@@ -85,6 +85,12 @@ name is `exam_evaluation`, and stores `exam_evaluations` only for secret-key req
 `__provider.emit()` and checks segmentation, the dropped invented quote and
 pronunciation rating, the partial estimate, axe on the report and the history links.
 
+### Text-to-speech stand-in
+
+`POST /openai/v1/audio/speech` records the request (`/__speech-requests`) and returns a
+1.2 s SYNTHETIC tone as WAV. `tests/e2e/exam-levels.spec.ts` uses it for the C2
+listening phase and runs A1 end to end plus A2/B2/C1 to their first task.
+
 ### Accessibility
 
 `tests/e2e/a11y.spec.ts` and `tests/e2e/exams.spec.ts` run axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,

@@ -45,6 +45,30 @@ let feedbackRequests = [];
 let feedbackOutput = null;
 /** What the exam-evaluation stand-in answers (set per test via /__exam-output). */
 let examOutput = null;
+/** Text-to-speech requests received (the C2 audio document). */
+let speechRequests = [];
+
+/** A short SYNTHETIC tone as a WAV file: what the TTS stand-in "reads". */
+function toneWav(seconds = 1.2, rate = 8000) {
+  const samples = Math.round(seconds * rate);
+  const buffer = Buffer.alloc(44 + samples * 2);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(36 + samples * 2, 4);
+  buffer.write("WAVEfmt ", 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) {
+    buffer.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 330 * i) / rate) * 6000), 44 + i * 2);
+  }
+  return buffer;
+}
 
 const isSecretKeyRequest = (req) =>
   `${req.headers.apikey ?? ""} ${req.headers.authorization ?? ""}`.includes("sb_secret_e2e_mock");
@@ -302,7 +326,24 @@ const server = createServer(async (req, res) => {
         feedbackRequests = [];
         feedbackOutput = null;
         examOutput = null;
+        speechRequests = [];
         return send(res, 200, { ok: true });
+
+      case "GET /__speech-requests":
+        return send(res, 200, speechRequests);
+
+      case "POST /openai/v1/audio/speech": {
+        // Mirrors audio.speech.create(): the body is the request, the response is binary audio.
+        if (req.headers.authorization !== "Bearer sk-e2e-mock") {
+          return send(res, 401, {
+            error: { message: "Incorrect API key provided.", code: "invalid_api_key" },
+          });
+        }
+        speechRequests.push(await readJson(req));
+        const audio = toneWav();
+        res.writeHead(200, { "content-type": "audio/wav", "content-length": audio.length });
+        return res.end(audio);
+      }
 
       case "POST /__exam-output":
         examOutput = await readJson(req);

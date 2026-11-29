@@ -161,6 +161,9 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   clearly heard evidence; pronunciation `not_assessable`). Never show a /max total unless
   every criterion is rated — partial estimates are labelled. Bump
   `EXAM_FEEDBACK_ENGINE_VERSION` with prompt/validation changes and review the snapshot.
+- The C2 audio document is TTS of an original script (`/api/sessions/:id/exam-audio`):
+  audio only to the browser, only before the examiner connects, labelled as an AI voice;
+  never ship real exam recordings.
 
 ## Admin rules
 

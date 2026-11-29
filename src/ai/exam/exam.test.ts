@@ -5,6 +5,7 @@ import { getExam, getScenarios } from "@/exams";
 import {
   examClock,
   finishExam,
+  finishListening,
   finishPreparation,
   formatClock,
   initialExamState,
@@ -20,6 +21,7 @@ import {
 } from "./instructions";
 
 const b1 = getExam("delf_b1");
+const c2 = getExam("dalf_c2");
 const scenario = getScenarios("delf_b1")[0]!;
 const MIN = 60_000;
 
@@ -84,6 +86,22 @@ describe("examiner instructions", () => {
 });
 
 describe("exam machine", () => {
+  it("plays the C2 audio document twice before preparation", () => {
+    expect(c2.preparation.listenings).toBe(2);
+    let state = startExam(initialExamState, c2, 0);
+    expect(state.phase).toEqual({ kind: "listening", play: 1, startedAt: 0 });
+    expect(examClock(state, c2, 5 * MIN)).toMatchObject({ mustAdvance: false, progress: 0 });
+    state = finishListening(state, c2, 3 * MIN);
+    expect(state.phase).toEqual({ kind: "listening", play: 2, startedAt: 3 * MIN });
+    state = finishListening(state, c2, 6 * MIN);
+    expect(state.phase).toEqual({ kind: "preparation", startedAt: 6 * MIN });
+    expect(examClock(state, c2, 6 * MIN).preparationRemainingMs).toBe(60 * MIN);
+    // Only the listening phase reacts.
+    expect(finishListening(state, c2, 7 * MIN)).toBe(state);
+    // Levels without an audio document go straight to preparation.
+    expect(startExam(initialExamState, b1, 0).phase.kind).toBe("preparation");
+  });
+
   it("records where each task begins in the transcript, for evaluation", () => {
     let state = startExam(initialExamState, b1, 0);
     state = finishPreparation(state, b1, MIN, 1);

@@ -116,8 +116,16 @@ export function CandidateMaterialCard({
         <Card>
           <CardHeader>
             <CardTitle>{title}</CardTitle>
-            <CardDescription lang="fr">{material.taskFr}</CardDescription>
+            <CardDescription>
+              Audio document: <span lang="fr">{material.titleFr}</span> (heard before preparing; no
+              transcript, as in the test).
+            </CardDescription>
           </CardHeader>
+          <CardContent>
+            <p className="text-sm" lang="fr">
+              {material.taskFr}
+            </p>
+          </CardContent>
         </Card>
       );
   }

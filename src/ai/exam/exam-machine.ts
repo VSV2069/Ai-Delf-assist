@@ -1,12 +1,14 @@
 import type { ExamDefinition } from "@/exams";
 
 /**
- * Exam flow (pure): briefing → preparation (when the test has one) → each task
- * in order → finished. The client clock drives it; every transition records
+ * Exam flow (pure): briefing → listening (C2: the audio document, n times) →
+ * preparation (when the test has one) → each task in order → finished. The client clock drives it; every transition records
  * stage timings, stored with the attempt.
  */
 export type ExamPhase =
   | { kind: "briefing" }
+  /** `play` counts from 1 up to the definition's `listenings`. */
+  | { kind: "listening"; play: number; startedAt: number }
   | { kind: "preparation"; startedAt: number }
   | { kind: "stage"; index: number; startedAt: number }
   | { kind: "finished"; at: number };
@@ -60,13 +62,12 @@ function enterStage(
   };
 }
 
-export function startExam(
+function enterPreparation(
   state: ExamState,
   exam: ExamDefinition,
   now: number,
   fromSequence?: number,
 ): ExamState {
-  if (state.phase.kind !== "briefing") return state;
   if (exam.preparation.minutes > 0) {
     return {
       ...state,
@@ -75,6 +76,28 @@ export function startExam(
     };
   }
   return enterStage(state, exam, 0, now, fromSequence);
+}
+
+export function startExam(
+  state: ExamState,
+  exam: ExamDefinition,
+  now: number,
+  fromSequence?: number,
+): ExamState {
+  if (state.phase.kind !== "briefing") return state;
+  if (exam.preparation.listenings > 0) {
+    return { ...state, phase: { kind: "listening", play: 1, startedAt: now } };
+  }
+  return enterPreparation(state, exam, now, fromSequence);
+}
+
+/** One listening of the audio document ended: play it again, or start preparing. */
+export function finishListening(state: ExamState, exam: ExamDefinition, now: number): ExamState {
+  if (state.phase.kind !== "listening") return state;
+  if (state.phase.play < exam.preparation.listenings) {
+    return { ...state, phase: { kind: "listening", play: state.phase.play + 1, startedAt: now } };
+  }
+  return enterPreparation(state, exam, now);
 }
 
 /** Ends preparation (time up or "I'm ready") and starts task 1. */
@@ -149,6 +172,7 @@ export function examClock(state: ExamState, exam: ExamDefinition, now: number): 
   };
   switch (state.phase.kind) {
     case "briefing":
+    case "listening":
       return base;
     case "finished":
       return { ...base, progress: 1 };

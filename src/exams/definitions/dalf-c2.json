@@ -2,7 +2,7 @@
   "code": "dalf_c2",
   "family": "DALF",
   "level": "C2",
-  "version": "2026.11.1",
+  "version": "2026.11.2",
   "name": "DALF C2",
   "officialTestName": "Compréhension et production orales",
   "speakingTime": {
@@ -13,6 +13,7 @@
     "minutes": 60,
     "forStages": ["compte_rendu", "developpement"],
     "beforePreparationEn": "You first listen twice to an audio document of about 14 minutes, then prepare.",
+    "listenings": 2,
     "notesAllowed": true
   },
   "stages": [

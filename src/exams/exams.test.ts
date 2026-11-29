@@ -78,6 +78,20 @@ describe("exam definitions", () => {
   });
 });
 
+describe("listening", () => {
+  it("is only used where every scenario has an audio document to prepare", () => {
+    for (const exam of EXAMS) {
+      const audioStages = (scenario: ReturnType<typeof getScenarios>[number]) =>
+        exam.preparation.forStages.filter((key) => scenario.stages[key]?.type === "audio_document");
+      for (const scenario of getScenarios(exam.code)) {
+        expect(audioStages(scenario).length > 0, `${exam.code}/${scenario.key}`).toBe(
+          exam.preparation.listenings > 0,
+        );
+      }
+    }
+  });
+});
+
 describe("scenarios", () => {
   it("give material for exactly the stages that need it", () => {
     for (const exam of EXAMS) {

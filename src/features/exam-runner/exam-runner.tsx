@@ -6,6 +6,7 @@ import {
   CircleStop,
   ClipboardCheck,
   FileText,
+  Headphones,
   Hourglass,
   Info,
   Mic,
@@ -23,6 +24,7 @@ import { controlInstruction } from "@/ai/conversation/controls";
 import {
   examClock,
   finishExam,
+  finishListening,
   finishPreparation,
   formatClock,
   initialExamState,
@@ -63,6 +65,7 @@ import type { ExamRunData } from "@/server/exam-sessions";
 
 import { finishExamAction, markExamLiveAction } from "./actions";
 import { CandidateMaterialCard } from "./candidate-material";
+import { ListeningPhase } from "./listening";
 
 const EXAMINER_NAME = "Examiner";
 /** Give the examiner time to say goodbye after the last task. */
@@ -353,10 +356,20 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
           </CardHeader>
           <CardContent className="space-y-5 text-sm">
             <ol className="space-y-2">
+              {exam.preparation.listenings > 0 ? (
+                <li className="flex gap-2">
+                  <Headphones className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />{" "}
+                  Listening: an audio document, played {exam.preparation.listenings} times.
+                </li>
+              ) : null}
               {exam.preparation.minutes > 0 ? (
                 <li className="flex gap-2">
                   <Hourglass className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />{" "}
-                  Preparation: {exam.preparation.minutes} min with your document (no examiner yet).
+                  Preparation: {exam.preparation.minutes} min for{" "}
+                  {exam.preparation.forStages
+                    .map((key) => `task ${exam.stages.findIndex((item) => item.key === key) + 1}`)
+                    .join(" and ")}{" "}
+                  (no examiner yet).
                 </li>
               ) : null}
               {exam.stages.map((stage, index) => (
@@ -382,10 +395,59 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
               size="lg"
               onClick={() => setExamState(startExam(examState, exam, Date.now(), 0))}
             >
-              {exam.preparation.minutes > 0 ? "Start preparation" : "Start the test"}
+              {exam.preparation.listenings > 0
+                ? "Start: listen to the document"
+                : exam.preparation.minutes > 0
+                  ? "Start preparation"
+                  : "Start the test"}
             </Button>
           </CardContent>
         </Card>
+      </Shell>
+    );
+  }
+
+  const notesCard = (
+    <Card>
+      <CardHeader>
+        <CardTitle>Your notes</CardTitle>
+        <CardDescription>Only on this device — never saved or sent.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <Label htmlFor="exam-notes" className="sr-only">
+          Preparation notes
+        </Label>
+        <Textarea
+          id="exam-notes"
+          rows={10}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+        />
+      </CardContent>
+    </Card>
+  );
+
+  if (examState.phase.kind === "listening") {
+    const audioMaterial = Object.values(data.materials).find(
+      (item) => item?.type === "audio_document",
+    );
+    return (
+      <Shell wide>
+        <h1 className="font-display text-2xl font-medium">Listening</h1>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <ListeningPhase
+            sessionId={sessionId}
+            title={audioMaterial?.type === "audio_document" ? audioMaterial.titleFr : "Document"}
+            play={examState.phase.play}
+            listenings={exam.preparation.listenings}
+            onEnded={() => {
+              const next = finishListening(examRef.current, exam, Date.now());
+              examRef.current = next;
+              setExamState(next);
+            }}
+          />
+          {notesCard}
+        </div>
       </Shell>
     );
   }
@@ -412,32 +474,21 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
           <div className="space-y-4">
             {prepStages.map((stage) => {
               const material = data.materials[stage.key];
+              const title = `Task ${exam.stages.indexOf(stage) + 1} — ${stage.title}`;
               return material ? (
-                <CandidateMaterialCard
-                  key={stage.key}
-                  material={material}
-                  title={`Task ${exam.stages.indexOf(stage) + 1} — ${stage.title}`}
-                />
-              ) : null;
+                <CandidateMaterialCard key={stage.key} material={material} title={title} />
+              ) : (
+                // Tasks prepared without a document of their own (e.g. the debate that follows).
+                <Card key={stage.key}>
+                  <CardHeader>
+                    <CardTitle>{title}</CardTitle>
+                    <CardDescription>{stage.candidateBriefEn}</CardDescription>
+                  </CardHeader>
+                </Card>
+              );
             })}
           </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Your notes</CardTitle>
-              <CardDescription>Only on this device — never saved or sent.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Label htmlFor="exam-notes" className="sr-only">
-                Preparation notes
-              </Label>
-              <Textarea
-                id="exam-notes"
-                rows={10}
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            </CardContent>
-          </Card>
+          {notesCard}
         </div>
         {snapshot.phase === "failed" && snapshot.failure ? (
           <ConnectionProblem failure={snapshot.failure} />

@@ -6,6 +6,7 @@ import { buildExamPlan } from "@/ai/exam/instructions";
 import type { SessionPlan } from "@/ai/conversation/types";
 import type { StageTiming } from "@/ai/exam/exam-machine";
 import {
+  EXAM_CODES,
   getExam,
   getScenarios,
   isExamCode,
@@ -26,8 +27,8 @@ import { getProfile } from "./profiles";
 import { enforceRateLimit } from "./rate-limit";
 import { getOwnSession, toSessionDto, transitionSession } from "./sessions";
 
-/** Levels whose runner has been tested end to end (others open on Day 15). */
-export const RUNNABLE_EXAMS: readonly ExamCode[] = ["delf_b1"];
+/** Levels whose runner has been tested end to end (all six since Day 15). */
+export const RUNNABLE_EXAMS: readonly ExamCode[] = EXAM_CODES;
 
 type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 

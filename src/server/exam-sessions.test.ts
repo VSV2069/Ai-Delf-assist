@@ -78,10 +78,16 @@ describe("startExamSession", () => {
     });
   });
 
-  it("refuses levels whose runner is not available yet", async () => {
-    await expect(startExamSession(user, "dalf_c2")).rejects.toMatchObject({
-      code: "INVALID_STATE",
-    });
+  it("opens every level", async () => {
+    const { RUNNABLE_EXAMS } = await import("./exam-sessions");
+    expect([...RUNNABLE_EXAMS].sort()).toEqual([
+      "dalf_c1",
+      "dalf_c2",
+      "delf_a1",
+      "delf_a2",
+      "delf_b1",
+      "delf_b2",
+    ]);
   });
 
   it("removes the session if the attempt cannot be created", async () => {
