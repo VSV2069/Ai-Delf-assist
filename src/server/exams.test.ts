@@ -36,12 +36,57 @@ describe("listExamAttempts", () => {
       error: null,
     });
     fake.queue("exam_evaluations", "select", {
-      data: [{ attempt_id: "a1", total_score: 18, max_score: 25 }],
+      data: [
+        {
+          attempt_id: "a1",
+          total_score: null,
+          max_score: 25,
+          criteria: [
+            {
+              key: "lexique",
+              label: "Vocabulary",
+              officialLabel: "Lexique",
+              stageKey: null,
+              status: "rated",
+              levelIndex: 2,
+              levelLabel: "B1",
+              points: 3,
+              maxPoints: 5,
+              justification: "ok",
+              evidence: [],
+            },
+            {
+              key: "phonologie",
+              label: "Pronunciation",
+              officialLabel: "Phonologie",
+              stageKey: null,
+              status: "not_assessable",
+              levelIndex: null,
+              levelLabel: null,
+              points: null,
+              maxPoints: 4,
+              justification: "",
+              evidence: [],
+            },
+          ],
+        },
+      ],
       error: null,
     });
     const attempts = await listExamAttempts(user);
     expect(attempts).toEqual([
-      expect.objectContaining({ id: "a1", code: "delf_b1", totalScore: 18, maxScore: 25 }),
+      expect.objectContaining({
+        id: "a1",
+        code: "delf_b1",
+        totalScore: null,
+        score: {
+          complete: false,
+          assessedPoints: 3,
+          assessedMax: 5,
+          maxScore: 25,
+          levelsOnly: false,
+        },
+      }),
     ]);
     expect(fake.calls[0]?.filters).toContainEqual(["eq", "user_id", "user-1"]);
   });

@@ -15,6 +15,8 @@ export interface StageTiming {
   stageKey: string;
   startedAt: string;
   endedAt: string | null;
+  /** Transcript position (turn sequence) where the task began, for evaluation. */
+  fromSequence?: number;
 }
 
 export interface ExamState {
@@ -40,20 +42,30 @@ function closeCurrentStage(state: ExamState, now: number): StageTiming[] {
   );
 }
 
-function enterStage(state: ExamState, exam: ExamDefinition, index: number, now: number): ExamState {
+function enterStage(
+  state: ExamState,
+  exam: ExamDefinition,
+  index: number,
+  now: number,
+  fromSequence?: number,
+): ExamState {
   const stage = exam.stages[index];
   if (!stage) return finishExam(state, now);
+  const timing: StageTiming = { stageKey: stage.key, startedAt: iso(now), endedAt: null };
+  if (fromSequence !== undefined) timing.fromSequence = fromSequence;
   return {
     ...state,
     phase: { kind: "stage", index, startedAt: now },
-    stageTimings: [
-      ...closeCurrentStage(state, now),
-      { stageKey: stage.key, startedAt: iso(now), endedAt: null },
-    ],
+    stageTimings: [...closeCurrentStage(state, now), timing],
   };
 }
 
-export function startExam(state: ExamState, exam: ExamDefinition, now: number): ExamState {
+export function startExam(
+  state: ExamState,
+  exam: ExamDefinition,
+  now: number,
+  fromSequence?: number,
+): ExamState {
   if (state.phase.kind !== "briefing") return state;
   if (exam.preparation.minutes > 0) {
     return {
@@ -62,11 +74,16 @@ export function startExam(state: ExamState, exam: ExamDefinition, now: number): 
       preparation: { startedAt: iso(now), endedAt: null },
     };
   }
-  return enterStage(state, exam, 0, now);
+  return enterStage(state, exam, 0, now, fromSequence);
 }
 
 /** Ends preparation (time up or "I'm ready") and starts task 1. */
-export function finishPreparation(state: ExamState, exam: ExamDefinition, now: number): ExamState {
+export function finishPreparation(
+  state: ExamState,
+  exam: ExamDefinition,
+  now: number,
+  fromSequence?: number,
+): ExamState {
   if (state.phase.kind !== "preparation") return state;
   return enterStage(
     {
@@ -76,12 +93,18 @@ export function finishPreparation(state: ExamState, exam: ExamDefinition, now: n
     exam,
     0,
     now,
+    fromSequence,
   );
 }
 
-export function nextStage(state: ExamState, exam: ExamDefinition, now: number): ExamState {
+export function nextStage(
+  state: ExamState,
+  exam: ExamDefinition,
+  now: number,
+  fromSequence?: number,
+): ExamState {
   if (state.phase.kind !== "stage") return state;
-  return enterStage(state, exam, state.phase.index + 1, now);
+  return enterStage(state, exam, state.phase.index + 1, now, fromSequence);
 }
 
 export function finishExam(state: ExamState, now: number): ExamState {

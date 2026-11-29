@@ -77,6 +77,14 @@ deliberately contains an invented quote and an invented correction so the E2E pr
 they are dropped before storage. `tests/e2e/report.spec.ts` also checks the controls
 (repeat, slower) and an automatic nudge after 8 s of silence in real WebRTC.
 
+### Exam-evaluation stand-in
+
+`/openai/v1/responses` answers with `/__exam-output` when the structured-output format
+name is `exam_evaluation`, and stores `exam_evaluations` only for secret-key requests.
+`tests/e2e/exam-report.spec.ts` speaks one SYNTHETIC learner turn per task through
+`__provider.emit()` and checks segmentation, the dropped invented quote and
+pronunciation rating, the partial estimate, axe on the report and the history links.
+
 ### Accessibility
 
 `tests/e2e/a11y.spec.ts` and `tests/e2e/exams.spec.ts` run axe-core (`@axe-core/playwright`, tags `wcag2a`, `wcag2aa`,

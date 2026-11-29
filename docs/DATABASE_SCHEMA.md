@@ -210,10 +210,15 @@ RLS: read catalogue + own; insert/update/delete own only.
 ### `exam_evaluations` (1:1 with attempt)
 
 `id`, `attempt_id unique`, `user_id`, `rubric_version text`, `total_score numeric(5,2) null`,
-`max_score numeric(5,2)`, `criteria jsonb` (`[{ key, label, score | null, max, level_label,
-justification, evidence[] }]`), `strengths text[]`, `weaknesses text[]`,
-`recommendations text[]`, `analysis_model text`, `created_at`.
-`total_score` is null when any criterion lacks evidence.
+`max_score numeric(5,2)`, `criteria jsonb` (`storedCriteriaSchema`: `[{ key, label,
+officialLabel, stageKey, status (rated | insufficient_evidence | not_assessable |
+not_reached), levelIndex, levelLabel, points | null, maxPoints | null, justification,
+evidence[] }]`), `strengths text[]`, `weaknesses text[]`, `recommendations text[]`,
+`analysis_model text` (`none` when there was too little speech to call a model),
+`rubric_version` (`<rubric version>/<engine version>`), `created_at`.
+`total_score` is null unless every criterion was rated with points.
+`exam_attempts.stage_timings` entries: `{ stageKey, startedAt, endedAt, fromSequence? }`
+(`fromSequence` = transcript position when the task began, used to segment evaluation).
 
 ### `rate_limits` (infrastructure)
 

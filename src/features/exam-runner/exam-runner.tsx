@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   CircleStop,
   ClipboardCheck,
+  FileText,
   Hourglass,
   Info,
   Mic,
@@ -51,6 +52,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { SupportLanguage } from "@/domain/learning";
 import { REPORT_DISCLAIMER } from "@/domain/reports";
 import { getExam } from "@/exams/catalog";
+import { requestReport, transientTurns } from "@/features/reports/request-report";
 import { TeacherAvatar } from "@/features/classroom/teacher-avatar";
 import { currentCaption } from "@/features/classroom/teacher-stage";
 import { AVATAR_LABELS, type AvatarKind } from "@/lib/avatar/types";
@@ -66,8 +68,12 @@ const EXAMINER_NAME = "Examiner";
 /** Give the examiner time to say goodbye after the last task. */
 const GOODBYE_TIMEOUT_MS = 12_000;
 
+type ReportState =
+  { status: "writing" } | { status: "ready" } | { status: "failed"; message: string };
+
 type Outcome =
-  { status: "completed" | "abandoned"; durationSeconds: number | null } | { error: string };
+  | { status: "completed" | "abandoned"; durationSeconds: number | null; report?: ReportState }
+  | { error: string };
 
 export interface ExamRunnerProps {
   data: ExamRunData;
@@ -134,19 +140,33 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
     controller.end();
     await sync.flush();
     const result = await finishExamAction(sessionId, status, state.stageTimings, metrics);
-    setOutcome(
-      result.ok
-        ? {
-            status: result.data.status === "completed" ? "completed" : "abandoned",
-            durationSeconds: result.data.durationSeconds,
-          }
-        : { error: result.message },
+    if (!result.ok) {
+      setOutcome({ error: result.message });
+      return;
+    }
+    const done = {
+      status: result.data.status === "completed" ? ("completed" as const) : ("abandoned" as const),
+      durationSeconds: result.data.durationSeconds,
+    };
+    if (done.status !== "completed") {
+      setOutcome(done);
+      return;
+    }
+    setOutcome({ ...done, report: { status: "writing" } });
+    // With transcripts off, the turns are sent once for the rating and not stored.
+    const report = await requestReport(
+      sessionId,
+      storeTranscripts ? undefined : transientTurns(current.transcript.turns),
     );
+    setOutcome({
+      ...done,
+      report: report.ok ? { status: "ready" } : { status: "failed", message: report.message },
+    });
   };
 
   /** Moves to the next task (or the end), telling the examiner. */
   const advance = (from: ExamState, at: number) => {
-    const next = nextStage(from, exam, at);
+    const next = nextStage(from, exam, at, controller.getSnapshot().transcript.turns.length);
     setExamState(next);
     examRef.current = next;
     if (next.phase.kind === "stage") {
@@ -188,7 +208,12 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
       controller.subscribe(() => {
         const current = controller.getSnapshot();
         if (current.phase === "live" && examRef.current.phase.kind === "preparation") {
-          const started = finishPreparation(examRef.current, exam, Date.now());
+          const started = finishPreparation(
+            examRef.current,
+            exam,
+            Date.now(),
+            controller.getSnapshot().transcript.turns.length,
+          );
           examRef.current = started;
           setExamState(started);
           void markExamLiveAction(sessionId).then((result) => {
@@ -242,7 +267,8 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
   };
 
   // ── Render ────────────────────────────────────────────────────────────
-  if (outcome) return <ExamDone exam={exam} state={examState} outcome={outcome} />;
+  if (outcome)
+    return <ExamDone exam={exam} state={examState} outcome={outcome} sessionId={sessionId} />;
 
   if (!data.teacherAvailable) {
     return (
@@ -268,9 +294,22 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
         <Alert>
           <Info aria-hidden />
           <AlertTitle>This simulation has ended</AlertTitle>
-          <AlertDescription>Start a new one from the Exam Center.</AlertDescription>
+          <AlertDescription>
+            {data.attemptStatus === "completed"
+              ? "Your feedback against the grid is on its report page."
+              : "Start a new one from the Exam Center."}
+          </AlertDescription>
         </Alert>
-        <BackToCenter />
+        <div className="flex flex-wrap gap-3">
+          {data.attemptStatus === "completed" ? (
+            <Button asChild>
+              <Link href={`/reports/${sessionId}`}>
+                <FileText /> View feedback
+              </Link>
+            </Button>
+          ) : null}
+          <BackToCenter />
+        </div>
       </Shell>
     );
   }
@@ -341,7 +380,7 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
             <Button
               variant="brand"
               size="lg"
-              onClick={() => setExamState(startExam(examState, exam, Date.now()))}
+              onClick={() => setExamState(startExam(examState, exam, Date.now(), 0))}
             >
               {exam.preparation.minutes > 0 ? "Start preparation" : "Start the test"}
             </Button>
@@ -661,10 +700,12 @@ function ExamDone({
   exam,
   state,
   outcome,
+  sessionId,
 }: {
   exam: ReturnType<typeof getExam>;
   state: ExamState;
   outcome: Outcome;
+  sessionId: string;
 }) {
   if ("error" in outcome) {
     return (
@@ -689,8 +730,8 @@ function ExamDone({
           </CardTitle>
           <CardDescription>
             {completed
-              ? "Your feedback against each criterion of the grid arrives with the next update."
-              : "Ended-early simulations are kept in your history but not scored."}
+              ? "Your answers are rated against each criterion of the grid."
+              : "Ended-early simulations are kept in your history but not rated."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
@@ -710,10 +751,45 @@ function ExamDone({
               );
             })}
           </ul>
+          {outcome.report ? <ReportStatus report={outcome.report} sessionId={sessionId} /> : null}
           <p className="text-muted-foreground">{REPORT_DISCLAIMER}</p>
           <BackToCenter />
         </CardContent>
       </Card>
     </Shell>
+  );
+}
+
+function ReportStatus({ report, sessionId }: { report: ReportState; sessionId: string }) {
+  if (report.status === "writing") {
+    return (
+      <p role="status" className="flex items-center gap-2 text-muted-foreground">
+        <Spinner /> Writing your feedback against the grid…
+      </p>
+    );
+  }
+  if (report.status === "failed") {
+    return (
+      <Alert variant="warning">
+        <TriangleAlert aria-hidden />
+        <AlertTitle>Your feedback couldn’t be written yet</AlertTitle>
+        <AlertDescription>
+          <p>{report.message}</p>
+          <p>
+            <Link className="underline underline-offset-4" href={`/reports/${sessionId}`}>
+              Open the report page
+            </Link>{" "}
+            to try again.
+          </p>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  return (
+    <Button variant="brand" asChild>
+      <Link href={`/reports/${sessionId}`}>
+        <FileText /> View your feedback
+      </Link>
+    </Button>
   );
 }

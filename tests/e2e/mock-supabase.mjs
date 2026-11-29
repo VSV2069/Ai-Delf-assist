@@ -43,6 +43,8 @@ let openaiRequests = [];
 let feedbackRequests = [];
 /** What the feedback stand-in answers (set per test via /__feedback-output). */
 let feedbackOutput = null;
+/** What the exam-evaluation stand-in answers (set per test via /__exam-output). */
+let examOutput = null;
 
 const isSecretKeyRequest = (req) =>
   `${req.headers.apikey ?? ""} ${req.headers.authorization ?? ""}`.includes("sb_secret_e2e_mock");
@@ -137,6 +139,7 @@ function stateFor(user) {
       reports: [],
       grammarErrors: [],
       examAttempts: [],
+      examEvaluations: [],
       analytics: [],
     });
   }
@@ -298,6 +301,11 @@ const server = createServer(async (req, res) => {
         openaiRequests = [];
         feedbackRequests = [];
         feedbackOutput = null;
+        examOutput = null;
+        return send(res, 200, { ok: true });
+
+      case "POST /__exam-output":
+        examOutput = await readJson(req);
         return send(res, 200, { ok: true });
 
       case "POST /__feedback-output":
@@ -316,8 +324,9 @@ const server = createServer(async (req, res) => {
         }
         const body = await readJson(req);
         feedbackRequests.push(body);
-        if (!feedbackOutput)
-          return send(res, 500, { error: { message: "no feedback configured" } });
+        // The structured-output format name tells lesson feedback and exam ratings apart.
+        const output = body?.text?.format?.name === "exam_evaluation" ? examOutput : feedbackOutput;
+        if (!output) return send(res, 500, { error: { message: "no feedback configured" } });
         return send(res, 200, {
           id: `resp_${randomBytes(6).toString("hex")}`,
           object: "response",
@@ -330,9 +339,7 @@ const server = createServer(async (req, res) => {
               type: "message",
               role: "assistant",
               status: "completed",
-              content: [
-                { type: "output_text", text: JSON.stringify(feedbackOutput), annotations: [] },
-              ],
+              content: [{ type: "output_text", text: JSON.stringify(output), annotations: [] }],
             },
           ],
         });
@@ -362,6 +369,30 @@ const server = createServer(async (req, res) => {
             });
           }
         }
+        res.writeHead(201);
+        return res.end();
+      }
+
+      case "POST /rest/v1/exam_evaluations": {
+        // AI results: only the server's secret-key client may write them.
+        if (!isSecretKeyRequest(req)) {
+          return send(res, 403, { code: "42501", message: "permission denied" });
+        }
+        const row = await readJson(req);
+        const owner = findUserById(row.user_id);
+        if (!owner) return send(res, 409, { code: "23503", message: "fk" });
+        const state = stateFor(owner);
+        if (!state.examAttempts.some((attempt) => attempt.id === row.attempt_id)) {
+          return send(res, 409, { code: "23503", message: "fk" });
+        }
+        if (state.examEvaluations.some((item) => item.attempt_id === row.attempt_id)) {
+          return send(res, 409, { code: "23505", message: "duplicate key" });
+        }
+        state.examEvaluations.push({
+          ...row,
+          id: randomUUID(),
+          created_at: new Date().toISOString(),
+        });
         res.writeHead(201);
         return res.end();
       }
@@ -843,6 +874,8 @@ const server = createServer(async (req, res) => {
               rows = applyFilters(state.analytics, url.searchParams);
             if (state && table === "exam_attempts")
               rows = applyFilters(state.examAttempts, url.searchParams);
+            if (state && table === "exam_evaluations")
+              rows = applyFilters(state.examEvaluations, url.searchParams);
             const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
             if (wantsObject) {
               return rows.length === 1

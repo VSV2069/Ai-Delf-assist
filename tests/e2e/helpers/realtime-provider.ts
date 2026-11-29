@@ -14,6 +14,8 @@ export type ProviderWindow = Window & {
   __provider: {
     answer(offer: string): Promise<string>;
     drop(): void;
+    /** Sends provider events on the live data channel (e.g. a learner turn). */
+    emit(events: unknown[]): void;
     received: { connection: number; event: { type: string; item?: { role?: string } } }[];
     connections: number;
     /** Kinds of media tracks the browser sent to the provider. */
@@ -45,12 +47,16 @@ export async function installProvider(
       };
 
       let current: RTCPeerConnection | null = null;
+      let currentChannel: RTCDataChannel | null = null;
       const provider: ProviderWindow["__provider"] = {
         received: [],
         trackKinds: [],
         connections: 0,
         drop() {
           current?.close();
+        },
+        emit(events: unknown[]) {
+          for (const event of events) currentChannel?.send(JSON.stringify(event));
         },
         async answer(offer: string) {
           const connection = ++provider.connections;
@@ -75,6 +81,7 @@ export async function installProvider(
           for (const track of tone.stream.getTracks()) peer.addTrack(track, tone.stream);
           peer.ontrack = ({ track }) => provider.trackKinds.push(track.kind);
           peer.ondatachannel = ({ channel }) => {
+            currentChannel = channel;
             let greeted = false;
             let replies = 0;
             channel.onmessage = (message) => {

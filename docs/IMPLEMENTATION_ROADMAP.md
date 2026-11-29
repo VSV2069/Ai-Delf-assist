@@ -30,7 +30,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · ⛔ blocked
 |  11 | Avatar abstraction, fallback teacher & Simli      | 3 · Classroom      |   ✅   |
 |  12 | Exam content architecture & Exam Center           | 4 · DELF engine    |   🟡   |
 |  13 | Exam runner — DELF B1 end-to-end                  | 4 · DELF engine    |   ✅   |
-|  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ⬜   |
+|  14 | Exam evaluation & official-rubric report          | 4 · DELF engine    |   ✅   |
 |  15 | Remaining levels (A1, A2, B2, C1, C2)             | 4 · DELF engine    |   ⬜   |
 |  16 | Language analysis & weakness tracker              | 5 · Intelligence   |   ⬜   |
 |  17 | Speech analytics, pronunciation & progress charts | 5 · Intelligence   |   ⬜   |
@@ -364,11 +364,33 @@ international.fr` unreachable on 2026-11-29). Every definition and criterion is 
   in E2E; it is now disabled when `PLAYWRIGHT=1`.
 - **Not verified here:** a real examiner conversation with OpenAI (key + network).
 
-### Day 14 — Exam evaluation & report
+### Day 14 — Exam evaluation & report ✅
 
-- Rubric-based scoring against the stored official grid, criterion-level justification
-  with transcript evidence, "insufficient evidence" instead of invented scores.
-- Exam report page with disclaimer; persisted in `exam_attempts` / `exam_evaluations`.
+- Task-segmented transcripts: each stage timing records `fromSequence` (the transcript
+  position when the task began); `segmentByStage()` assigns every turn to its task.
+- Pure exam evaluator (`src/ai/exam/evaluation.ts`, `EXAM_FEEDBACK_ENGINE_VERSION`,
+  reviewed snapshot): the model only picks a level index per criterion of the
+  definition, with quotes; points always come from the rubric grid. Validation keeps a
+  rating only with clearly heard evidence from the right task; invented criteria,
+  out-of-range levels, invented or misheard quotes → "not enough to judge"; tasks not
+  reached / too little speech are marked; pronunciation is always "not assessed";
+  levels-only rubrics (C2) never get points. `total_score` is null unless every
+  criterion is rated, so the UI shows a **labelled partial estimate** instead.
+- Quote helpers shared with lesson feedback (`src/ai/evaluation/quotes.ts`).
+- Service `evaluateExam` (`src/server/exam-evaluation.ts`), dispatched by
+  `POST /api/sessions/:id/evaluate` for exam sessions: completed attempts only,
+  idempotent, 503 naming the variable before the rate limit, transcripts off → turns
+  (with positions) from the request, used once; written with the secret-key client.
+- Exam report on `/reports/[sessionId]`: disclaimer, verification notice, estimate card,
+  one card per criterion (level, points, justification, quotes), strengths, weaknesses,
+  recommendations, task timings. The runner requests the rating on finish and links to
+  it; a reopened finished simulation links to its report; the Exam Center history shows
+  the estimate and links to each report.
+- Verified: **475 unit tests** (+27), **72 Playwright E2E** (+2; 2 skipped by design) incl. a full B1 run where
+  the candidate speaks in each task: the analysis request is segmented by task, an
+  invented quote and the pronunciation rating are dropped, the stored row has no total,
+  the report shows "12 / 17" as a partial estimate (axe clean), history and links work.
+- **Not verified here:** a live rating by the OpenAI analysis model (key + network).
 
 ### Day 15 — Remaining levels
 
@@ -427,6 +449,7 @@ These are tracked so nothing is reported as done while unverified.
 
 | Day | Date       | Notes                                                                                                                                                                                                                                                       |
 | --: | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|  14 | 2026-11-29 | Exam simulations rated against the grid with validated, task-specific evidence. No full score while pronunciation can't be assessed from text — partial estimates are labelled. Live model run pending a key.                                               |
 |  13 | 2026-11-29 | DELF B1 simulation runs end to end through the loopback provider with fast-forwarded timers. Examiner-only material kept server-side. Live run pending a key.                                                                                               |
 |  12 | 2026-11-29 | Exam definitions, original scenarios and Exam Center done; official FEI re-verification still blocked, so the segment stays 🟡 and every grid item is labelled unverified.                                                                                  |
 |  11 | 2026-11-29 | Animated 3D teacher (no key) with lip-sync verified in Chromium WebGL; Simli adapter implemented from the SDK, not yet run live. First character draft hid the eyes behind the hair — fixed after the screenshot review.                                    |

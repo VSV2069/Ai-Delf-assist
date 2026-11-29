@@ -8,6 +8,7 @@ import type { SessionDto } from "@/domain/sessions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
+import { loadExamReport, type ExamReportData } from "./exam-reports";
 import { ApiError } from "./http";
 import { getOwnSession, toSessionDto } from "./sessions";
 
@@ -124,4 +125,28 @@ export async function loadSessionReport(
         }
       : null,
   };
+}
+
+export type AnyReportData =
+  { kind: "lesson"; data: SessionReportData } | { kind: "exam"; data: ExamReportData };
+
+/** Report page data: exam simulations get their rubric report, other sessions the lesson report. */
+export async function loadReport(
+  user: SessionUser,
+  sessionId: string,
+): Promise<AnyReportData | null> {
+  if (!z.uuid().safeParse(sessionId).success) return null;
+  let session: SessionDto;
+  try {
+    session = toSessionDto(await getOwnSession(user, sessionId));
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "NOT_FOUND") return null;
+    throw error;
+  }
+  if (session.kind === "exam") {
+    const data = await loadExamReport(user, session);
+    return data ? { kind: "exam", data } : null;
+  }
+  const data = await loadSessionReport(user, sessionId);
+  return data ? { kind: "lesson", data } : null;
 }

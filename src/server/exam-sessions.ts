@@ -187,6 +187,7 @@ const stageTimingSchema = z.object({
   stageKey: z.string().regex(/^[a-z0-9_]{1,64}$/),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  fromSequence: z.int().min(0).max(100_000).optional(),
 });
 export const stageTimingsSchema = z.array(stageTimingSchema).max(10);
 

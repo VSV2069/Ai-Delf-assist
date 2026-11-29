@@ -68,6 +68,6 @@ test("dashboard, classroom (pre-join, live, assistant) and report have no WCAG A
   await page.getByRole("link", { name: "See your report" }).click();
   await expect(page.getByText("Keep working on it")).toBeVisible();
   // Metadata streams in after navigation; the page must end up with a real title.
-  await expect(page).toHaveTitle(/Lesson report/);
+  await expect(page).toHaveTitle(/Report/);
   await expectAccessible(page, "report");
 });

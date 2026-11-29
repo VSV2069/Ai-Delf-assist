@@ -64,13 +64,35 @@ describe("Exam Center components", () => {
             status: "completed",
             startedAt: "2026-11-29T10:00:00Z",
             completedAt: "2026-11-29T10:20:00Z",
-            totalScore: 17.5,
-            maxScore: 25,
+            totalScore: null,
+            score: {
+              complete: false,
+              assessedPoints: 12.5,
+              assessedMax: 21,
+              maxScore: 25,
+              levelsOnly: false,
+            },
+          },
+          {
+            id: "a2",
+            sessionId: "s2",
+            code: "delf_b1",
+            status: "abandoned",
+            startedAt: "2026-11-28T10:00:00Z",
+            completedAt: null,
+            totalScore: null,
+            score: null,
           },
         ]}
       />,
     );
-    expect(screen.getByText("17.5/25")).toBeInTheDocument();
+    expect(screen.getByText("12.5/21 partial")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /DELF B1 .*report/i })).toHaveAttribute(
+      "href",
+      "/reports/s1",
+    );
+    // Ended-early attempts have no report link.
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 });

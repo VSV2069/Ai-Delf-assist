@@ -156,6 +156,11 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   in server/pure code and reach the browser through `candidateMaterial()`.
 - Examiner prompts: change `src/ai/exam/instructions.ts` with `EXAM_ENGINE_VERSION` and
   review the snapshot. The examiner never corrects, hints or scores live.
+- Exam ratings (`src/ai/exam/evaluation.ts`): the model picks levels only; points come from
+  the definition's grid; `validateExamEvaluation()` must run before storage (task-specific,
+  clearly heard evidence; pronunciation `not_assessable`). Never show a /max total unless
+  every criterion is rated — partial estimates are labelled. Bump
+  `EXAM_FEEDBACK_ENGINE_VERSION` with prompt/validation changes and review the snapshot.
 
 ## Admin rules
 

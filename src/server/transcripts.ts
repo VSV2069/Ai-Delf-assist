@@ -62,3 +62,45 @@ export async function saveTranscriptBatch(
   if (error) throw error;
   return { storageEnabled: true, stored: rows.length };
 }
+
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+export interface StoredTurn {
+  role: "learner" | "teacher";
+  text: string;
+  sequence: number;
+  lowConfidenceSpans: { start: number; end: number }[];
+}
+
+/** The session's stored transcript, in order (empty if none or storage off). */
+export async function loadStoredTurns(
+  supabase: ServerClient,
+  sessionId: string,
+): Promise<StoredTurn[]> {
+  const conversations = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("session_id", sessionId);
+  if (conversations.error) throw conversations.error;
+  const ids = (conversations.data ?? []).map((row) => row.id);
+  if (ids.length === 0) return [];
+  const messages = await supabase
+    .from("conversation_messages")
+    .select("role, content, sequence, low_confidence_spans")
+    .in("conversation_id", ids)
+    .order("sequence", { ascending: true })
+    .limit(1000);
+  if (messages.error) throw messages.error;
+  return (messages.data ?? [])
+    .filter((row) => row.role === "student" || row.role === "teacher")
+    .map((row) => ({
+      role: row.role === "student" ? ("learner" as const) : ("teacher" as const),
+      text: row.content,
+      sequence: row.sequence,
+      lowConfidenceSpans: Array.isArray(row.low_confidence_spans)
+        ? (row.low_confidence_spans as { start: number; end: number }[]).filter(
+            (span) => typeof span?.start === "number" && typeof span?.end === "number",
+          )
+        : [],
+    }));
+}

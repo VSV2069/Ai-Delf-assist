@@ -29,7 +29,9 @@ import { getPreferences } from "./learner";
 import { toProviderError } from "./openai-errors";
 import { getProfile } from "./profiles";
 import { enforceRateLimit } from "./rate-limit";
+import { evaluateExam, type ExamGenerator } from "./exam-evaluation";
 import { getOwnSession, toSessionDto } from "./sessions";
+import { loadStoredTurns } from "./transcripts";
 
 export type FeedbackGenerator = (request: {
   model: string;
@@ -40,6 +42,8 @@ export type FeedbackGenerator = (request: {
 export interface EvaluationDependencies {
   /** Injected in tests; defaults to the Responses API with structured output. */
   generate?: (apiKey: string, baseURL?: string) => FeedbackGenerator;
+  /** Same, for exam simulations. */
+  generateExam?: (apiKey: string, baseURL?: string) => ExamGenerator;
 }
 
 /** Responses API call with a Zod-typed structured output (verified in the SDK). */
@@ -85,6 +89,8 @@ export async function evaluateSession(
   dependencies: EvaluationDependencies = {},
 ): Promise<EvaluationResult> {
   const session = toSessionDto(await getOwnSession(user, sessionId));
+  // Exam simulations are rated against their rubric instead.
+  if (session.kind === "exam") return evaluateExam(user, session, request, dependencies);
   if (session.status !== "completed") {
     throw new ApiError("INVALID_STATE", "Finish the lesson first to get your report.", {
       details: { status: session.status },
@@ -189,35 +195,4 @@ export async function evaluateSession(
     if (error) throw error;
   }
   return { created: true };
-}
-
-type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
-
-/** The session's stored transcript, in order (empty if none or storage off). */
-async function loadStoredTurns(supabase: ServerClient, sessionId: string): Promise<FeedbackTurn[]> {
-  const conversations = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("session_id", sessionId);
-  if (conversations.error) throw conversations.error;
-  const ids = (conversations.data ?? []).map((row) => row.id);
-  if (ids.length === 0) return [];
-  const messages = await supabase
-    .from("conversation_messages")
-    .select("role, content, sequence, low_confidence_spans")
-    .in("conversation_id", ids)
-    .order("sequence", { ascending: true })
-    .limit(1000);
-  if (messages.error) throw messages.error;
-  return (messages.data ?? [])
-    .filter((row) => row.role === "student" || row.role === "teacher")
-    .map((row) => ({
-      role: row.role === "student" ? ("learner" as const) : ("teacher" as const),
-      text: row.content,
-      lowConfidenceSpans: Array.isArray(row.low_confidence_spans)
-        ? (row.low_confidence_spans as { start: number; end: number }[]).filter(
-            (span) => typeof span?.start === "number" && typeof span?.end === "number",
-          )
-        : [],
-    }));
 }

@@ -37,7 +37,7 @@ import {
 import { TranscriptSync, type TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
 import { formatShortDuration, frenchTypography } from "@/lib/utils/format";
 
-import { requestReport } from "@/features/reports/request-report";
+import { requestReport, transientTurns } from "@/features/reports/request-report";
 
 import { completeSessionAction, markSessionLiveAction } from "./actions";
 import { LiveClassroom } from "./live-classroom";
@@ -220,20 +220,7 @@ export function Classroom({
     };
     setFinish({ ...done, report: { status: "writing" } });
     // With transcripts off, the turns are sent once for the report and not stored.
-    const transient = storeTranscripts
-      ? undefined
-      : current.transcript.turns
-          .filter((turn) => turn.status === "final" || turn.status === "interrupted")
-          .filter((turn) => turn.text.trim())
-          .slice(-400)
-          .map((turn) => ({
-            role: turn.role,
-            text: turn.text.slice(0, 8000),
-            lowConfidenceSpans: turn.confidence?.lowConfidenceSpans.map(({ start, end }) => ({
-              start,
-              end,
-            })),
-          }));
+    const transient = storeTranscripts ? undefined : transientTurns(current.transcript.turns);
     const report = await requestReport(session.id, transient);
     setFinish({
       ...done,

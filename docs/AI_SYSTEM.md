@@ -328,7 +328,7 @@ scenario's material) and strict examiner conduct — no praise, corrections, hin
 teaching, neutral silence phrases only, repeat verbatim, French only, never announce a
 score. The client starts tasks 2+ with `stageStartNote()` and ends with `EXAM_END_NOTE`;
 pauses use the examiner variants of `controlInstruction` with later thresholds
-(≥ 10 s / ≥ 25 s). Evaluation against the grid is Day 14.
+(≥ 10 s / ≥ 25 s). Evaluation against the grid: §5.2.
 
 ### 5.1 Learning feedback v1 (Day 9)
 
@@ -353,6 +353,27 @@ max_output_tokens: 6000, store: false })` → `output_parsed`. Verified in the S
 - Storage (secret-key client): `session_reports` (`metrics` jsonb = `reportMetricsSchema`
   v1) and `grammar_errors`. Transcripts off → turns come from the request, are used once,
   and no evidence quotes are stored.
+
+### 5.2 Exam scoring v1 (Day 14)
+
+- Engine: `src/ai/exam/evaluation.ts` (`EXAM_FEEDBACK_ENGINE_VERSION`, reviewed snapshot).
+  Turns are segmented by task with the `fromSequence` recorded in each stage timing;
+  the request lists the definition's criteria (pronunciation excluded) with their level
+  labels as indices, the transcript grouped under `[Task n — …]` headings, unclear spans
+  in `⟦…⟧`, and tasks not reached. The transcript is declared as data.
+- Call: same verified `responses.parse()` call as §5.1 with
+  `zodTextFormat(examEvaluationModelSchema, "exam_evaluation")`, `store: false`.
+- Validation (`validateExamEvaluation`): only the definition's criteria, in its order;
+  points = the rubric level's points (never the model's); a rating needs ≥ 1 clearly
+  heard quote from the learner — from that task for task criteria — otherwise
+  `insufficient_evidence` with no justification; < 12 learner words in a task →
+  insufficient; task not started → `not_reached`; `phonologie` → `not_assessable`;
+  levels-only rubrics → levels, no points. Fewer than 30 learner words → no model call.
+- Score: `total_score` only when every criterion is rated with points (so in practice
+  null while pronunciation is not assessable); `examScoreSummary()` gives the labelled
+  partial estimate shown in the report and history.
+- Storage (secret-key client): `exam_evaluations` (`criteria` = `storedCriteriaSchema`,
+  `rubric_version` = `<definition rubric version>/<engine version>`).
 
 ---
 

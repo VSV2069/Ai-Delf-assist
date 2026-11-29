@@ -84,6 +84,15 @@ describe("examiner instructions", () => {
 });
 
 describe("exam machine", () => {
+  it("records where each task begins in the transcript, for evaluation", () => {
+    let state = startExam(initialExamState, b1, 0);
+    state = finishPreparation(state, b1, MIN, 1);
+    state = nextStage(state, b1, 3 * MIN, 7);
+    expect(state.stageTimings.map((timing) => timing.fromSequence)).toEqual([1, 7]);
+    // Without a position, timings stay as before.
+    expect(nextStage(state, b1, 6 * MIN).stageTimings.at(-1)).not.toHaveProperty("fromSequence");
+  });
+
   it("runs briefing → preparation → three tasks → finished and records timings", () => {
     let state = startExam(initialExamState, b1, 0);
     expect(state.phase).toEqual({ kind: "preparation", startedAt: 0 });

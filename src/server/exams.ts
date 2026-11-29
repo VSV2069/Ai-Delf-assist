@@ -1,5 +1,10 @@
 import "server-only";
 
+import {
+  examScoreSummary,
+  storedCriteriaSchema,
+  type ExamScoreSummary,
+} from "@/ai/exam/evaluation";
 import { isExamCode, type ExamCode } from "@/exams";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -12,9 +17,10 @@ export interface ExamAttemptSummary {
   status: "in_progress" | "completed" | "abandoned";
   startedAt: string;
   completedAt: string | null;
-  /** Null until evaluated, or when the exam is scored by performance levels only. */
+  /** Full practice estimate: only when every criterion was rated with points. */
   totalScore: number | null;
-  maxScore: number | null;
+  /** Null until evaluated. */
+  score: ExamScoreSummary | null;
 }
 
 /** The learner's simulation history, newest first (RLS-scoped). */
@@ -35,7 +41,7 @@ export async function listExamAttempts(
 
   const evaluations = await supabase
     .from("exam_evaluations")
-    .select("attempt_id, total_score, max_score")
+    .select("attempt_id, total_score, max_score, criteria")
     .in(
       "attempt_id",
       rows.map((row) => row.id),
@@ -45,6 +51,7 @@ export async function listExamAttempts(
 
   return rows.map((row) => {
     const evaluation = byAttempt.get(row.id);
+    const criteria = evaluation ? storedCriteriaSchema.safeParse(evaluation.criteria) : null;
     return {
       id: row.id,
       sessionId: row.session_id,
@@ -52,8 +59,14 @@ export async function listExamAttempts(
       status: row.status,
       startedAt: row.started_at,
       completedAt: row.completed_at,
-      totalScore: evaluation?.total_score ?? null,
-      maxScore: evaluation?.max_score ?? null,
+      totalScore:
+        evaluation?.total_score === null || evaluation?.total_score === undefined
+          ? null
+          : Number(evaluation.total_score),
+      score:
+        evaluation && criteria?.success
+          ? examScoreSummary(criteria.data, Number(evaluation.max_score))
+          : null,
     };
   });
 }

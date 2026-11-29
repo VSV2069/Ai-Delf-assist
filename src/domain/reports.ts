@@ -11,6 +11,8 @@ export const evaluateRequestSchema = z.object({
       z.object({
         role: z.enum(["learner", "teacher"]),
         text: z.string().trim().min(1).max(8000),
+        /** Position in the live transcript (exam tasks are segmented by it). */
+        sequence: z.int().min(0).max(100_000).optional(),
         lowConfidenceSpans: z
           .array(z.object({ start: z.int().min(0), end: z.int().min(0) }))
           .max(500)
