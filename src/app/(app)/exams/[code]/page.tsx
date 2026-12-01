@@ -11,7 +11,7 @@ import { getExam, getScenarios, isExamCode } from "@/exams";
 import { ExamRubric, ExamStages, VerificationNotice } from "@/features/exams/exam-format";
 import { StartExamButton } from "@/features/exam-runner/start-exam-button";
 import { formatMinuteRange } from "@/features/exams/format";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { RUNNABLE_EXAMS } from "@/server/exam-sessions";
 import { requireOnboardedLearner } from "@/server/learner";
 
@@ -68,7 +68,7 @@ async function ExamFormatContent({ params }: { params: Promise<{ code: string }>
       <section className="space-y-2 rounded-2xl border bg-card p-5">
         {RUNNABLE_EXAMS.includes(exam.code) ? (
           <>
-            <StartExamButton code={exam.code} available={Boolean(getServerEnv().OPENAI_API_KEY)} />
+            <StartExamButton code={exam.code} available={isAiConfigured()} />
             <p className="text-sm text-muted-foreground">
               About {exam.preparation.minutes + exam.speakingTime.max} minutes with preparation
               {exam.preparation.listenings > 0 ? ", plus listening to the audio document" : ""}. Use

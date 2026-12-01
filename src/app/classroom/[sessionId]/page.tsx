@@ -7,6 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Classroom } from "@/features/classroom/classroom";
+import { aiDisclosure } from "@/lib/env/ai-disclosure";
+import { missingAiConfiguration } from "@/lib/env/server";
 import { loadClassroom } from "@/server/classroom";
 import { requireOnboardedLearner } from "@/server/learner";
 
@@ -34,8 +36,8 @@ async function ClassroomContent({ params }: { params: Promise<{ sessionId: strin
             <TriangleAlert aria-hidden />
             <AlertTitle>The AI teacher isn’t available on this deployment</AlertTitle>
             <AlertDescription>
-              An administrator needs to configure OPENAI_API_KEY. No simulated teacher is shown
-              instead.
+              An administrator needs to configure {missingAiConfiguration().join(", ")}. No
+              simulated teacher is shown instead.
             </AlertDescription>
           </Alert>
           <BackToDashboard />
@@ -60,6 +62,7 @@ async function ClassroomContent({ params }: { params: Promise<{ sessionId: strin
       expressions={data.expressions}
       avatar={data.avatar}
       cameraAnalysis={data.cameraAnalysis}
+      dataUseNotice={aiDisclosure().freeTierNotice}
     />
   );
 }

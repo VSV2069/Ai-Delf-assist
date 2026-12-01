@@ -16,15 +16,30 @@ const respond = (status: number, body: unknown) =>
 describe("fetchRealtimeCredentials", () => {
   it("posts the session id to our API and validates the response", async () => {
     const fetchMock = respond(200, { credentials });
-    await expect(fetchRealtimeCredentials("s-1", { fetch: fetchMock })).resolves.toEqual(
-      credentials,
-    );
+    // Servers from before the Gemini provider send no provider: OpenAI.
+    await expect(fetchRealtimeCredentials("s-1", { fetch: fetchMock })).resolves.toEqual({
+      provider: "openai",
+      ...credentials,
+    });
     expect(fetchMock).toHaveBeenCalledWith("/api/realtime/client-secret", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sessionId: "s-1" }),
       signal: undefined,
     });
+  });
+
+  it("passes the Gemini provider and API version through", async () => {
+    const gemini = {
+      ...credentials,
+      provider: "gemini",
+      clientSecret: "auth_tokens/abc",
+      apiVersion: "v1beta",
+      model: "gemini-3.8-live",
+    };
+    await expect(
+      fetchRealtimeCredentials("s-1", { fetch: respond(200, { credentials: gemini }) }),
+    ).resolves.toEqual(gemini);
   });
 
   it("surfaces the server's user-safe error envelope", async () => {

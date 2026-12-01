@@ -36,6 +36,30 @@ const serverEnvSchema = z.object({
   // base URL (the E2E suite uses a local stand-in). Unset in production.
   OPENAI_BASE_URL: optionalString.pipe(z.url().optional()),
 
+  // Google Gemini (alternative AI provider; one key runs voice, reports and audio)
+  GEMINI_API_KEY: optionalString,
+  GEMINI_LIVE_MODEL: optionalString,
+  GEMINI_LIVE_VOICE: optionalString,
+  GEMINI_TEXT_MODEL: optionalString,
+  GEMINI_TTS_MODEL: optionalString,
+  GEMINI_TTS_VOICE: optionalString,
+  // "paid" only when the key's Cloud project has active billing (Gemini API "Paid
+  // Services"). Anything else is treated as the free tier, whose data Google may
+  // use to improve its products — learners are told so before they speak.
+  GEMINI_BILLING: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.enum(["free", "paid"]).default("free"),
+  ),
+  // Testing only: points the server SDK at a local stand-in (E2E). Unset in production.
+  GEMINI_BASE_URL: optionalString.pipe(z.url().optional()),
+
+  // Which provider runs the AI features: "auto" prefers OpenAI when its key is
+  // set, then Gemini. Never falls back silently when the chosen one fails.
+  AI_PROVIDER: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.enum(["auto", "openai", "gemini"]).default("auto"),
+  ),
+
   // Avatar provider ("none" uses the clearly-labelled built-in fallback teacher)
   AVATAR_PROVIDER: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
@@ -116,6 +140,68 @@ export function requireOpenAI(env: ServerEnv = getServerEnv()) {
       env.OPENAI_LIVE_ANALYSIS_MODEL ?? env.OPENAI_ANALYSIS_MODEL ?? ANALYSIS_DEFAULT_MODEL,
     baseURL: env.OPENAI_BASE_URL,
   };
+}
+
+/**
+ * Gemini defaults, verified against the official docs (Live API, models,
+ * speech generation; read 2026-12-01) and the `@google/genai@3.6.1` SDK
+ * types. See docs/AI_SYSTEM.md §12.
+ */
+export const GEMINI_DEFAULTS = {
+  liveModel: "gemini-3.8-live",
+  liveVoice: "Erinome",
+  textModel: "gemini-3.8-flash",
+  ttsModel: "gemini-3.8-flash-tts",
+  /** A different voice from the examiner's, so the recording is not confused with it. */
+  ttsVoice: "Charon",
+} as const;
+
+export function requireGemini(env: ServerEnv = getServerEnv()) {
+  if (!env.GEMINI_API_KEY) {
+    throw new MissingConfigurationError("Gemini", ["GEMINI_API_KEY"]);
+  }
+  return {
+    apiKey: env.GEMINI_API_KEY,
+    liveModel: env.GEMINI_LIVE_MODEL ?? GEMINI_DEFAULTS.liveModel,
+    liveVoice: env.GEMINI_LIVE_VOICE ?? GEMINI_DEFAULTS.liveVoice,
+    textModel: env.GEMINI_TEXT_MODEL ?? GEMINI_DEFAULTS.textModel,
+    ttsModel: env.GEMINI_TTS_MODEL ?? GEMINI_DEFAULTS.ttsModel,
+    ttsVoice: env.GEMINI_TTS_VOICE ?? GEMINI_DEFAULTS.ttsVoice,
+    baseUrl: env.GEMINI_BASE_URL,
+  };
+}
+
+export type AiProvider =
+  | { name: "openai"; openai: ReturnType<typeof requireOpenAI> }
+  | { name: "gemini"; gemini: ReturnType<typeof requireGemini> };
+
+/**
+ * The provider that runs the AI features (voice, reports, audio, writing
+ * feedback). `AI_PROVIDER=openai|gemini` forces one (and fails if its key is
+ * missing); `auto` uses OpenAI when its key is set, otherwise Gemini.
+ */
+export function resolveAiProvider(env: ServerEnv = getServerEnv()): AiProvider {
+  if (env.AI_PROVIDER === "openai") return { name: "openai", openai: requireOpenAI(env) };
+  if (env.AI_PROVIDER === "gemini") return { name: "gemini", gemini: requireGemini(env) };
+  if (env.OPENAI_API_KEY) return { name: "openai", openai: requireOpenAI(env) };
+  if (env.GEMINI_API_KEY) return { name: "gemini", gemini: requireGemini(env) };
+  throw new MissingConfigurationError("AI provider", ["GEMINI_API_KEY or OPENAI_API_KEY"]);
+}
+
+/** Env var names an administrator must set before the AI features can run (empty = ready). */
+export function missingAiConfiguration(env: ServerEnv = getServerEnv()): readonly string[] {
+  try {
+    resolveAiProvider(env);
+    return [];
+  } catch (error) {
+    if (error instanceof MissingConfigurationError) return error.missing;
+    throw error;
+  }
+}
+
+/** True when an AI provider (OpenAI or Gemini) is configured for the classroom and exams. */
+export function isAiConfigured(env: ServerEnv = getServerEnv()): boolean {
+  return missingAiConfiguration(env).length === 0;
 }
 
 export function requireSupabaseAdmin(env: ServerEnv = getServerEnv()) {

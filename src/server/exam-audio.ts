@@ -1,10 +1,11 @@
 import "server-only";
 
 import { getExam, getScenarios, isExamCode } from "@/exams";
-import { requireOpenAI, TTS_DEFAULTS } from "@/lib/env/server";
+import { resolveAiProvider, TTS_DEFAULTS, type requireGemini } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
+import { geminiSynthesizer, toGeminiProviderError } from "./gemini";
 import { ApiError } from "./http";
 import { sdkSynthesizer, type ExamAudio, type SpeechSynthesizer } from "./tts";
 import { toProviderError } from "./openai-errors";
@@ -24,7 +25,10 @@ const READING_STYLE =
 export async function synthesizeExamAudio(
   user: SessionUser,
   sessionId: string,
-  dependencies: { synthesize?: (apiKey: string, baseURL?: string) => SpeechSynthesizer } = {},
+  dependencies: {
+    synthesize?: (apiKey: string, baseURL?: string) => SpeechSynthesizer;
+    synthesizeGemini?: (gemini: ReturnType<typeof requireGemini>) => SpeechSynthesizer;
+  } = {},
 ): Promise<ExamAudio> {
   const session = toSessionDto(await getOwnSession(user, sessionId));
   if (session.kind !== "exam") throw new ApiError("NOT_FOUND", "Exam not found.");
@@ -53,17 +57,33 @@ export async function synthesizeExamAudio(
   }
 
   // 503 naming the variable before spending the budget.
-  const openai = requireOpenAI();
+  const provider = resolveAiProvider();
   await enforceRateLimit(supabase, "examAudio");
-  const synthesize = (dependencies.synthesize ?? sdkSynthesizer)(openai.apiKey, openai.baseURL);
+  const speech =
+    provider.name === "gemini"
+      ? {
+          synthesize: (dependencies.synthesizeGemini ?? geminiSynthesizer)(provider.gemini),
+          model: provider.gemini.ttsModel,
+          voice: provider.gemini.ttsVoice,
+          toError: (error: unknown) => toGeminiProviderError(error, "audio"),
+        }
+      : {
+          synthesize: (dependencies.synthesize ?? sdkSynthesizer)(
+            provider.openai.apiKey,
+            provider.openai.baseURL,
+          ),
+          model: provider.openai.ttsModel,
+          voice: TTS_DEFAULTS.voice,
+          toError: (error: unknown) => toProviderError(error, "audio"),
+        };
   try {
-    return await synthesize({
-      model: openai.ttsModel,
-      voice: TTS_DEFAULTS.voice,
+    return await speech.synthesize({
+      model: speech.model,
+      voice: speech.voice,
       input: material.scriptFr,
       instructions: READING_STYLE,
     });
   } catch (error) {
-    throw toProviderError(error, "audio");
+    throw speech.toError(error);
   }
 }

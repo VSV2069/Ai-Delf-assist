@@ -78,6 +78,22 @@ describe("synthesizeExamAudio", () => {
     expect(fake.client.rpc).toHaveBeenCalledWith("consume_rate_limit", expect.anything());
   });
 
+  it("uses Gemini text-to-speech with its own voice when Gemini is the provider", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    resetServerEnvCache();
+    arrange();
+    const gemini = vi.fn(async () => ({ audio: new ArrayBuffer(8), contentType: "audio/wav" }));
+    const result = await synthesizeExamAudio(user, SESSION_ID, {
+      synthesizeGemini: () => gemini as never,
+    });
+    expect(result.contentType).toBe("audio/wav");
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(gemini).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gemini-3.8-flash-tts", voice: "Charon" }),
+    );
+  });
+
   it("is only available before the test starts", async () => {
     arrange({ session: "active" });
     await expect(synthesizeExamAudio(user, SESSION_ID, deps())).rejects.toMatchObject({

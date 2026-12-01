@@ -55,6 +55,7 @@ function snapshot(overrides: Partial<ClassroomSnapshot> = {}): ClassroomSnapshot
     speechSpeed: 1,
     remoteStream: null,
     outOfBand: {},
+    provider: "openai",
     ...overrides,
   };
 }

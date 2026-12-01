@@ -6,13 +6,45 @@ import { getServerEnv, type ServerEnv } from "./server";
 export type IntegrationState = "configured" | "missing";
 
 export interface IntegrationStatus {
-  id: "supabase" | "supabaseAdmin" | "openai" | "avatar";
+  id: "supabase" | "supabaseAdmin" | "ai" | "avatar";
   label: string;
   state: IntegrationState;
   /** Environment variables that still need a value. Names only, never values. */
   missing: string[];
   /** What the user experiences while the integration is missing. */
   fallback: string;
+}
+
+/** Voice teacher, reports and audio: OpenAI or Gemini (src/lib/env/server.ts `resolveAiProvider`). */
+function aiStatus(env: ServerEnv): IntegrationStatus {
+  const fallback =
+    "The AI classroom and exam simulator cannot connect; no simulated teacher is shown.";
+  const want = env.AI_PROVIDER;
+  if (want === "openai" || (want === "auto" && env.OPENAI_API_KEY)) {
+    return {
+      id: "ai",
+      label: "AI provider: OpenAI (Realtime voice, feedback, audio)",
+      state: env.OPENAI_API_KEY ? "configured" : "missing",
+      missing: env.OPENAI_API_KEY ? [] : ["OPENAI_API_KEY"],
+      fallback,
+    };
+  }
+  if (want === "gemini" || (want === "auto" && env.GEMINI_API_KEY)) {
+    return {
+      id: "ai",
+      label: "AI provider: Google Gemini (Live voice, feedback, audio)",
+      state: env.GEMINI_API_KEY ? "configured" : "missing",
+      missing: env.GEMINI_API_KEY ? [] : ["GEMINI_API_KEY"],
+      fallback,
+    };
+  }
+  return {
+    id: "ai",
+    label: "AI provider (OpenAI or Google Gemini)",
+    state: "missing",
+    missing: ["GEMINI_API_KEY or OPENAI_API_KEY"],
+    fallback,
+  };
 }
 
 /**
@@ -53,13 +85,7 @@ export function getIntegrationStatuses(env: ServerEnv = getServerEnv()): Integra
       missing: env.SUPABASE_SECRET_KEY ? [] : ["SUPABASE_SECRET_KEY"],
       fallback: "Saving AI reports and self-service account deletion are unavailable.",
     },
-    {
-      id: "openai",
-      label: "OpenAI Realtime (AI teacher voice)",
-      state: env.OPENAI_API_KEY ? "configured" : "missing",
-      missing: env.OPENAI_API_KEY ? [] : ["OPENAI_API_KEY"],
-      fallback: "The AI classroom cannot connect; no simulated teacher is shown.",
-    },
+    aiStatus(env),
     {
       id: "avatar",
       label: avatarLabels[env.AVATAR_PROVIDER],

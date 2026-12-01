@@ -1,3 +1,4 @@
+import { ApiError as GeminiApiError } from "@google/genai";
 import { APIConnectionError, APIError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -106,6 +107,7 @@ describe("mintRealtimeCredentials", () => {
       p_window_seconds: 3600,
     });
     expect(credentials).toEqual({
+      provider: "openai",
       clientSecret: "ek_test_ephemeral",
       expiresAt: new Date(1_800_000_000_000).toISOString(),
       model: "gpt-realtime-2.1",
@@ -204,6 +206,130 @@ describe("mintRealtimeCredentials", () => {
     const openai = fakeOpenAI(async () => ({ value: "", expires_at: 1, session: {} }));
     await expect(
       mintRealtimeCredentials(user, SESSION_ID, { clientSecrets: openai.factory }),
+    ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
+  });
+});
+
+describe("mintRealtimeCredentials with Gemini", () => {
+  function fakeGemini(result: () => Promise<unknown>) {
+    const create = vi.fn((request: unknown) => {
+      void request;
+      return result();
+    });
+    const factory = vi.fn((apiKey: string) => {
+      void apiKey;
+      return { create } as never;
+    });
+    return { create, factory };
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-test-permanent");
+    resetServerEnvCache();
+  });
+
+  it("mints a one-use ephemeral token with the session locked inside it", async () => {
+    fake.queue("learning_sessions", "select", { data: sessionRow("created"), error: null });
+    fake.rpcResult("consume_rate_limit", allowed);
+    const gemini = fakeGemini(async () => ({
+      name: "auth_tokens/eph-1",
+      newSessionExpireTime: "2026-12-01T10:01:00Z",
+    }));
+
+    const credentials = await mintRealtimeCredentials(user, SESSION_ID, {
+      geminiTokens: gemini.factory,
+      now: () => new Date("2026-12-01T10:00:00Z"),
+    });
+
+    expect(gemini.factory).toHaveBeenCalledWith("gemini-test-permanent", undefined);
+    const request = gemini.create.mock.calls[0]?.[0] as unknown as {
+      config: {
+        uses: number;
+        expireTime: string;
+        newSessionExpireTime: string;
+        lockAdditionalFields: string[];
+        liveConnectConstraints: {
+          model: string;
+          config: { systemInstruction: string; enableAffectiveDialog?: boolean };
+        };
+      };
+    };
+    expect(request.config.uses).toBe(1);
+    expect(request.config.newSessionExpireTime).toBe("2026-12-01T10:01:00.000Z");
+    expect(request.config.expireTime).toBe("2026-12-01T11:30:00.000Z");
+    expect(request.config.lockAdditionalFields).toEqual(["tools"]);
+    expect(request.config.liveConnectConstraints.model).toBe("gemini-3.8-live");
+    expect(request.config.liveConnectConstraints.config.systemInstruction).toContain("le cinéma");
+    expect(request.config.liveConnectConstraints.config).not.toHaveProperty(
+      "enableAffectiveDialog",
+    );
+    expect(credentials).toEqual({
+      provider: "gemini",
+      clientSecret: "auth_tokens/eph-1",
+      apiVersion: "v1beta",
+      expiresAt: "2026-12-01T10:01:00Z",
+      model: "gemini-3.8-live",
+      engineVersion: expect.any(String),
+      plan: { speechSpeed: expect.any(Number), pauses: { nudgeSeconds: 8, helpSeconds: 20 } },
+    });
+    const serialized = JSON.stringify(credentials);
+    expect(serialized).not.toContain("gemini-test-permanent");
+    expect(serialized).not.toContain("le cinéma");
+    expect(fake.calls.find((call) => call.op === "update")).toMatchObject({
+      payload: { realtime_model: "gemini-3.8-live" },
+    });
+  });
+
+  it("prefers OpenAI in auto mode when both keys are set, and honours AI_PROVIDER", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-test-permanent");
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    resetServerEnvCache();
+    fake.queue("learning_sessions", "select", { data: sessionRow("created"), error: null });
+    fake.rpcResult("consume_rate_limit", allowed);
+    const gemini = fakeGemini(async () => ({ name: "auth_tokens/eph-2" }));
+    const openai = fakeOpenAI(async () => ({}));
+    const credentials = await mintRealtimeCredentials(user, SESSION_ID, {
+      geminiTokens: gemini.factory,
+      clientSecrets: openai.factory,
+    });
+    expect(credentials.provider).toBe("gemini");
+    expect(openai.create).not.toHaveBeenCalled();
+  });
+
+  it("names both keys when no provider is configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    resetServerEnvCache();
+    fake.queue("learning_sessions", "select", { data: sessionRow("created"), error: null });
+    const error = await mintRealtimeCredentials(user, SESSION_ID).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(MissingConfigurationError);
+    expect((error as InstanceType<typeof MissingConfigurationError>).missing).toEqual([
+      "GEMINI_API_KEY or OPENAI_API_KEY",
+    ]);
+    expect(fake.client.rpc).not.toHaveBeenCalled();
+  });
+
+  it("maps Gemini failures to user-safe errors", async () => {
+    fake.queue("learning_sessions", "select", { data: sessionRow("created"), error: null });
+    fake.rpcResult("consume_rate_limit", allowed);
+    const gemini = fakeGemini(async () => {
+      throw new GeminiApiError({ message: "quota detail", status: 429 });
+    });
+    const error = await mintRealtimeCredentials(user, SESSION_ID, {
+      geminiTokens: gemini.factory,
+    }).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "RATE_LIMITED" });
+    expect((error as Error).message).not.toContain("quota detail");
+  });
+
+  it("rejects a token that isn't an auth_tokens/ name", async () => {
+    fake.queue("learning_sessions", "select", { data: sessionRow("created"), error: null });
+    fake.rpcResult("consume_rate_limit", allowed);
+    const gemini = fakeGemini(async () => ({ name: "something-else" }));
+    await expect(
+      mintRealtimeCredentials(user, SESSION_ID, { geminiTokens: gemini.factory }),
     ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
   });
 });

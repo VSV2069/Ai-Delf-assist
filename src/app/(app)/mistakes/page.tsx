@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { RuleWeakness } from "@/domain/weaknesses";
 import { StartSessionButton } from "@/features/classroom/start-session-button";
 import { WeaknessCard } from "@/features/mistakes/weakness-card";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { requireOnboardedLearner } from "@/server/learner";
 import { loadMistakes, MISTAKE_HISTORY_DAYS, type MistakesData } from "@/server/mistakes";
 
@@ -55,7 +55,7 @@ function Group({
 
 async function MistakesContent() {
   const { user } = await requireOnboardedLearner("/mistakes");
-  const classroomAvailable = Boolean(getServerEnv().OPENAI_API_KEY);
+  const classroomAvailable = isAiConfigured();
   let data: MistakesData;
   try {
     data = await loadMistakes(user);

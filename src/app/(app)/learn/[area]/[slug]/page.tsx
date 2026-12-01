@@ -17,7 +17,7 @@ import { LearnAudio } from "@/features/learn/learn-audio";
 import { ListeningPractice } from "@/features/learn/listening-practice";
 import { VoiceRecorder } from "@/features/learn/voice-recorder";
 import { WritingEditor } from "@/features/learn/writing-editor";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { frenchTypography } from "@/lib/utils/format";
 import { requireOnboardedLearner } from "@/server/learner";
 import { getMaterial, type MaterialDetail } from "@/server/learn";
@@ -69,7 +69,7 @@ function PhraseList({ items }: { items: readonly { fr: string; en: string }[] })
 }
 
 function MaterialBody({ material }: { material: MaterialDetail }) {
-  const classroom = Boolean(getServerEnv().OPENAI_API_KEY);
+  const classroom = isAiConfigured();
   const { content } = material;
   switch (content.type) {
     case "speaking_topic":

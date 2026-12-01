@@ -6,7 +6,7 @@ import type { ActionResult } from "@/lib/actions/result";
 import { failure } from "@/lib/actions/result";
 import { speechMetricsSchema, type SpeechMetricsInput } from "@/domain/analytics";
 import { createSessionSchema, type CreateSessionInput } from "@/domain/sessions";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { saveSpeechAnalytics } from "@/server/analytics";
 import { ApiError } from "@/server/http";
 import { requireOnboardedLearner } from "@/server/learner";
@@ -27,7 +27,7 @@ export async function startSessionAction(
   const parsed = createSessionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "This lesson can’t be started." };
   // Don't create sessions that can never connect.
-  if (!getServerEnv().OPENAI_API_KEY) return { ok: false, message: NOT_CONFIGURED };
+  if (!isAiConfigured()) return { ok: false, message: NOT_CONFIGURED };
   try {
     const session = await createLearningSession(user, profile.current_level, parsed.data);
     refresh();

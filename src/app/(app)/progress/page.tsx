@@ -16,7 +16,7 @@ import {
   SummaryTiles,
   weekPoints,
 } from "@/features/progress/progress-sections";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { requireOnboardedLearner } from "@/server/learner";
 import { loadProgress, type ProgressData } from "@/server/progress";
 
@@ -42,7 +42,7 @@ async function ProgressContent() {
           <StartSessionButton
             input={{ kind: "practice" }}
             label="Practise speaking"
-            available={Boolean(getServerEnv().OPENAI_API_KEY)}
+            available={isAiConfigured()}
           />
         }
       />

@@ -140,7 +140,7 @@ See [.env.example](.env.example). Summary:
 | `NEXT_PUBLIC_SITE_URL`                                                                                  | public | auth redirects, metadata               |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                      | public | auth & database                        |
 | `SUPABASE_SECRET_KEY`                                                                                   | server | writing AI results, account deletion   |
-| `OPENAI_API_KEY`                                                                                        | server | realtime teacher, evaluation           |
+| `GEMINI_API_KEY` or `OPENAI_API_KEY` (`AI_PROVIDER`, `GEMINI_BILLING`)                                  | server | AI teacher, examiner, reports, audio   |
 | `OPENAI_REALTIME_MODEL`, `OPENAI_REALTIME_VOICE`, `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_ANALYSIS_MODEL` | server | optional overrides                     |
 | `AVATAR_PROVIDER` (`none` \| `simli` \| `tavus`) + provider keys                                        | server | realistic avatar (fallback otherwise)  |
 | `CSP_CONNECT_SRC_EXTRA`                                                                                 | build  | extra CSP hosts (e.g. Simli's LiveKit) |

@@ -156,8 +156,8 @@ export function ListeningPhase({
           <span lang="fr">{title}</span>
         </CardTitle>
         <CardDescription>
-          This document is read by an AI voice (OpenAI text-to-speech) from an original text written
-          for this app — not an official recording, and shorter than the real one. You hear it{" "}
+          This document is read by an AI voice (text-to-speech) from an original text written for
+          this app — not an official recording, and shorter than the real one. You hear it{" "}
           {listenings === 2 ? "twice" : `${listenings} times`}, without pausing, then you prepare.
           You can take notes.
         </CardDescription>

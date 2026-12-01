@@ -8,7 +8,7 @@ import type { Expression } from "@/ai/analysis/expressions";
 import type { AvatarKind } from "@/lib/avatar/types";
 import { materialContentSchema } from "@/domain/materials";
 import type { SessionDto } from "@/domain/sessions";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
@@ -28,7 +28,7 @@ export interface ClassroomData {
   /** "Expressions to try" for the assistant panel (catalogue content). */
   expressions: Expression[];
   avatar: AvatarKind;
-  /** False when OPENAI_API_KEY is missing: the page shows an explicit state. */
+  /** False when no AI provider is configured: the page shows an explicit state. */
   teacherAvailable: boolean;
   /** The learner opted in to on-device camera observations (lessons only). */
   cameraAnalysis: boolean;
@@ -94,7 +94,7 @@ export async function loadClassroom(
     supportLanguage: preferences?.support_language === "fr" ? "fr" : "en",
     expressions: expressionsOf(material?.content),
     avatar: preferredAvatar(),
-    teacherAvailable: Boolean(getServerEnv().OPENAI_API_KEY),
+    teacherAvailable: isAiConfigured(),
     cameraAnalysis: session.kind !== "exam" && (preferences?.camera_analysis_enabled ?? false),
   };
 }

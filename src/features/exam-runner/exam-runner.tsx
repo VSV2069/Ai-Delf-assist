@@ -83,9 +83,17 @@ export interface ExamRunnerProps {
   avatar: AvatarKind;
   storeTranscripts: boolean;
   supportLanguage: SupportLanguage;
+  /** Provider data-use notice to show in the briefing (e.g. Gemini free tier). */
+  dataUseNotice?: string | null;
 }
 
-export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: ExamRunnerProps) {
+export function ExamRunner({
+  data,
+  avatar,
+  storeTranscripts,
+  supportLanguage,
+  dataUseNotice = null,
+}: ExamRunnerProps) {
   const exam = getExam(data.code);
   const sessionId = data.session.id;
   const [controller] = useState(() => {
@@ -280,8 +288,8 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
           <TriangleAlert aria-hidden />
           <AlertTitle>The AI examiner isn’t available on this deployment</AlertTitle>
           <AlertDescription>
-            An administrator needs to configure OPENAI_API_KEY. No simulated examiner is shown
-            instead.
+            An administrator needs to configure an AI provider key (GEMINI_API_KEY or
+            OPENAI_API_KEY). No simulated examiner is shown instead.
           </AlertDescription>
         </Alert>
       </Shell>
@@ -388,6 +396,11 @@ export function ExamRunner({ data, avatar, storeTranscripts, supportLanguage }: 
                 minimum time has passed.
               </li>
               <li>Your notes stay on this device and are not saved or sent.</li>
+              {dataUseNotice ? (
+                <li className="text-warning-foreground dark:text-warning">
+                  <span role="note">{dataUseNotice}</span>
+                </li>
+              ) : null}
               <li>{REPORT_DISCLAIMER}</li>
             </ul>
             <Button

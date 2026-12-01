@@ -65,31 +65,63 @@ it before inviting learners. Target platform: **Vercel** (Node.js runtime) + **S
 
 ## 3. Vercel
 
-1. Import the repository. Framework preset: Next.js. Build command: `npm run build`
+> **Done (2026-12-01, through the Vercel plugin):**
+>
+> - project `ai-delf-assist` (`prj_qmAm77D0glZ2Kv8Y75xLbTrdTbz1`), linked to
+>   `VSV2069/Ai-Delf-assist`; production branch `main`, so every push to `main` deploys;
+> - production URL **https://ai-delf-assist.vercel.app**;
+> - Node 22, functions in **Seoul (`icn1`)**, next to the Supabase database (the default
+>   was Washington, which would add ~150–200 ms to every database query);
+> - public variables set: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+>   and `NEXT_PUBLIC_SITE_URL` (production).
+>
+> Still to do by you, in Project → Settings → Environment Variables, type **Sensitive**:
+> `SUPABASE_SECRET_KEY` and an AI key — `GEMINI_API_KEY` (§3.1) or `OPENAI_API_KEY` — then
+> redeploy. Until then, the app reports those features as "not configured".
+
+### 3.1 Google Gemini key (AI teacher, examiner, reports, C2 audio)
+
+1. Open **Google AI Studio → Get API key** (aistudio.google.com/apikey), create a key in a
+   Google Cloud project you own. Without billing it uses the **free tier**.
+2. Vercel → Project → Settings → Environment Variables → add `GEMINI_API_KEY`, type
+   **Sensitive**, environments Production (and Preview if wanted). Redeploy.
+3. Optional: `AI_PROVIDER=gemini` to force Gemini even if an OpenAI key is also set.
+4. **Free tier = owner testing only.** Google may use free-tier inputs/outputs to improve
+   its products and human reviewers may read them; the app shows this notice before every
+   lesson and exam. Before real learners use it: enable billing on that Cloud project, then
+   set `GEMINI_BILLING=paid` (removes the notice). Paid Live audio is about $0.023 per
+   minute of conversation (in $0.005 + out $0.018, pricing page 2026-12-01). In the EEA,
+   Switzerland and the UK only the paid tier may be offered; users must be 18+.
+5. Smoke test (§6): start a lesson, hear the greeting, speak, end, open the report; start a
+   DELF B1 simulation and finish it; open a DALF C2 simulation and play the audio document.
+
+6. Import the repository. Framework preset: Next.js. Build command: `npm run build`
    (its `prebuild` step vendors the MediaPipe Wasm from `node_modules` and downloads the
    face model from `storage.googleapis.com`, verifying its SHA-256). Node.js 22.
-2. Set the environment variables (§4) for Production and Preview **before the first
+7. Set the environment variables (§4) for Production and Preview **before the first
    build**. The security headers and CSP are computed at build time.
-3. Deploy. Use a Preview deployment with its own Supabase project, or at least separate
+8. Deploy. Use a Preview deployment with its own Supabase project, or at least separate
    auth redirect URLs, for staging.
-4. Domain: add the custom domain, then set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
+9. Domain: add the custom domain, then set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
    HTTPS turns on HSTS and `upgrade-insecure-requests`.
 
 Do not set `export const runtime = 'edge'` anywhere: the server code uses Node APIs.
 
 ## 4. Environment variables
 
-| Variable                                                                                                                                                  | Where          | Required          | Notes                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------- | ------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SITE_URL`                                                                                                                                    | public         | yes               | Exact production origin (`https://…`). Used for email links, metadata, the origin check.   |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                                                                        | public         | yes               | Publishable key only (`sb_publishable_…`). Never put a secret in a `NEXT_PUBLIC_` var.     |
-| `SUPABASE_SECRET_KEY`                                                                                                                                     | server         | yes               | Writes AI reports, mistakes and exam scores; deletes accounts. Bypasses RLS: server only.  |
-| `OPENAI_API_KEY`                                                                                                                                          | server         | yes               | Mints short-lived Realtime client secrets; reports; TTS. Never sent to the browser.        |
-| `OPENAI_REALTIME_MODEL`, `OPENAI_REALTIME_VOICE`, `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_ANALYSIS_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_LIVE_ANALYSIS_MODEL` | server         | no                | Defaults in `.env.example` / `docs/AI_SYSTEM.md`. Check them against the live models list. |
-| `AVATAR_PROVIDER`, `SIMLI_API_KEY`, `SIMLI_FACE_ID`                                                                                                       | server + build | no                | `simli` also opens the CSP for `api.simli.ai` (https + wss).                               |
-| `CSP_CONNECT_SRC_EXTRA`                                                                                                                                   | build          | with Simli        | Extra `connect-src` origins, e.g. the LiveKit host Simli assigns (see §5).                 |
-| `OPENAI_BASE_URL`, `SIMLI_BASE_URL`                                                                                                                       | —              | **never in prod** | Test stand-ins and proxies only.                                                           |
-| `ENABLE_INTERNAL_TOOLS`                                                                                                                                   | build          | no                | Leave unset: it exposes `/setup` and `/design-system`.                                     |
+| Variable                                                                                                                                                  | Where          | Required          | Notes                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------- | --------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                                                                                                                                    | public         | yes               | Exact production origin (`https://…`). Used for email links, metadata, the origin check.      |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                                                                                        | public         | yes               | Publishable key only (`sb_publishable_…`). Never put a secret in a `NEXT_PUBLIC_` var.        |
+| `SUPABASE_SECRET_KEY`                                                                                                                                     | server         | yes               | Writes AI reports, mistakes and exam scores; deletes accounts. Bypasses RLS: server only.     |
+| `GEMINI_API_KEY` **or** `OPENAI_API_KEY`                                                                                                                  | server         | one of them       | Mints short-lived voice credentials; reports; exam ratings; TTS. Never sent to the browser.   |
+| `AI_PROVIDER` (`auto` \| `openai` \| `gemini`), `GEMINI_BILLING` (`free` \| `paid`)                                                                       | server + build | no                | `auto` prefers OpenAI when both keys exist. `free` shows the Google data-use notice.          |
+| `GEMINI_LIVE_MODEL`, `GEMINI_LIVE_VOICE`, `GEMINI_TEXT_MODEL`, `GEMINI_TTS_MODEL`, `GEMINI_TTS_VOICE`                                                     | server         | no                | Defaults: `gemini-3.8-live`, `Erinome`, `gemini-3.8-flash`, `gemini-3.8-flash-tts`, `Charon`. |
+| `OPENAI_REALTIME_MODEL`, `OPENAI_REALTIME_VOICE`, `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_ANALYSIS_MODEL`, `OPENAI_TTS_MODEL`, `OPENAI_LIVE_ANALYSIS_MODEL` | server         | no                | Defaults in `.env.example` / `docs/AI_SYSTEM.md`. Check them against the live models list.    |
+| `AVATAR_PROVIDER`, `SIMLI_API_KEY`, `SIMLI_FACE_ID`                                                                                                       | server + build | no                | `simli` also opens the CSP for `api.simli.ai` (https + wss).                                  |
+| `CSP_CONNECT_SRC_EXTRA`                                                                                                                                   | build          | with Simli        | Extra `connect-src` origins, e.g. the LiveKit host Simli assigns (see §5).                    |
+| `OPENAI_BASE_URL`, `GEMINI_BASE_URL`, `SIMLI_BASE_URL`                                                                                                    | —              | **never in prod** | Test stand-ins and proxies only.                                                              |
+| `ENABLE_INTERNAL_TOOLS`                                                                                                                                   | build          | no                | Leave unset: it exposes `/setup` and `/design-system`.                                        |
 
 ## 5. Security headers and Content-Security-Policy
 

@@ -14,14 +14,14 @@ import {
 } from "@/ai/evaluation/writing-feedback";
 import type { CefrLevel } from "@/domain/cefr";
 import type { WritingRequest } from "@/domain/writing";
-import { requireOpenAI } from "@/lib/env/server";
+import { resolveAiProvider, type requireGemini } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { textBackend, type StructuredGenerator } from "./ai-text";
 import type { SessionUser } from "./auth/session";
 import { ApiError } from "./http";
 import { getMaterial } from "./learn";
 import { getPreferences } from "./learner";
-import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
 
 export type WritingGenerator = (request: {
@@ -51,7 +51,12 @@ function sdkGenerator(apiKey: string, baseURL?: string): WritingGenerator {
 export async function evaluateWriting(
   user: SessionUser,
   request: WritingRequest,
-  dependencies: { generate?: (apiKey: string, baseURL?: string) => WritingGenerator } = {},
+  dependencies: {
+    generate?: (apiKey: string, baseURL?: string) => WritingGenerator;
+    generateGemini?: (
+      gemini: ReturnType<typeof requireGemini>,
+    ) => StructuredGenerator<WritingModelOutput>;
+  } = {},
 ): Promise<WritingFeedback> {
   const material = await getMaterial("writing", request.slug);
   if (!material || material.content.type !== "writing") {
@@ -63,7 +68,7 @@ export async function evaluateWriting(
       `Write at least ${MIN_WORDS_FOR_WRITING} words to get feedback.`,
     );
   }
-  const openai = requireOpenAI();
+  const provider = resolveAiProvider();
   await enforceRateLimit(await createSupabaseServerClient(), "writingFeedback");
   const preferences = await getPreferences(user);
   const input = {
@@ -72,12 +77,17 @@ export async function evaluateWriting(
     task: material.content,
     text: request.text,
   };
-  const generate = (dependencies.generate ?? sdkGenerator)(openai.apiKey, openai.baseURL);
+  const backend = textBackend(
+    provider,
+    writingModelSchema,
+    { maxOutputTokens: 3000, timeoutMs: 60_000 },
+    { openai: dependencies.generate ?? sdkGenerator, gemini: dependencies.generateGemini },
+  );
   let raw: WritingModelOutput | null;
   try {
-    raw = await generate({ model: openai.analysisModel, ...buildWritingRequest(input) });
+    raw = await backend.generate({ model: backend.model, ...buildWritingRequest(input) });
   } catch (error) {
-    throw toProviderError(error, "evaluation");
+    throw backend.toError(error);
   }
   const parsed = raw ? writingModelSchema.safeParse(raw) : null;
   if (!parsed?.success) {

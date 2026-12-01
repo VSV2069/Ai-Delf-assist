@@ -59,6 +59,8 @@ export interface ClassroomProps {
   avatar?: AvatarKind;
   /** On-device camera observations (learner opted in). */
   cameraAnalysis?: boolean;
+  /** Provider data-use notice to show before joining (e.g. Gemini free tier). */
+  dataUseNotice?: string | null;
 }
 
 type FinishState =
@@ -112,6 +114,7 @@ export function Classroom({
   expressions = [],
   avatar = "three_d",
   cameraAnalysis = false,
+  dataUseNotice = null,
 }: ClassroomProps) {
   /** Reads the on-device camera summary from the live view at the end. */
   const visionSummaryRef = useRef<(() => VisionSummary | null) | null>(null);
@@ -266,6 +269,7 @@ export function Classroom({
       <PreJoin
         level={session.level}
         storeTranscripts={storeTranscripts}
+        dataUseNotice={dataUseNotice}
         onJoin={() => void controller.start()}
       />
     );
@@ -301,7 +305,8 @@ export function Classroom({
         cameraAnalysis={cameraAnalysis}
         onVisionReader={setVisionReader}
         onPronunciationCheck={
-          session.kind !== "exam" && session.mode !== "examiner"
+          // Needs an out-of-band answer from the realtime model (OpenAI only).
+          session.kind !== "exam" && session.mode !== "examiner" && snapshot.provider !== "gemini"
             ? () =>
                 controller.requestOutOfBand(
                   PRONUNCIATION_PURPOSE,
@@ -397,10 +402,12 @@ function CenteredStatus({ label }: { label: string }) {
 function PreJoin({
   level,
   storeTranscripts,
+  dataUseNotice,
   onJoin,
 }: {
   level: string;
   storeTranscripts: boolean;
+  dataUseNotice: string | null;
   onJoin: () => void;
 }) {
   return (
@@ -433,6 +440,12 @@ function PreJoin({
             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             Your voice is streamed live to the AI teacher and is never recorded as audio.
           </li>
+          {dataUseNotice ? (
+            <li className="flex gap-2 text-warning-foreground dark:text-warning">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span role="note">{dataUseNotice}</span>
+            </li>
+          ) : null}
           <li className="flex gap-2">
             <MessageSquareText className="mt-0.5 size-4 shrink-0" aria-hidden />
             {storeTranscripts ? (

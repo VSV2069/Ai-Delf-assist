@@ -147,6 +147,22 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   stand-in and specs intercept `api.openai.com` (see `tests/e2e/classroom.spec.ts`).
   Never set `OPENAI_BASE_URL` in production.
 
+## Gemini provider rules
+
+- Provider choice only via `resolveAiProvider()` / `isAiConfigured()` (`src/lib/env/server.ts`);
+  never read `OPENAI_API_KEY`/`GEMINI_API_KEY` ad hoc, never fall back silently to the other
+  provider. New AI features go through `textBackend()` (`src/server/ai-text.ts`).
+- Gemini Live: the session is locked in the ephemeral token (`toGeminiTokenRequest`); the
+  browser sends only `model` + `sessionResumption`. Never send the API key, the instructions
+  or `enableAffectiveDialog` (emotion) anywhere. The browser uses a raw WebSocket
+  (`gemini-connection.ts`), not the SDK; server messages are translated into the existing
+  events by the pure `GeminiEventTranslator` — keep `gemini-protocol.test.ts` typed against
+  the SDK.
+- Gemini transcripts have no confidence: keep them "unknown" (never mistakes). Features that
+  need OpenAI-only capabilities (out-of-band answers) must check `snapshot.provider`.
+- Free tier data use must stay disclosed (`aiDisclosure()`); `GEMINI_BILLING=paid` only when
+  billing is really on. Gemini E2E: `npm run test:e2e:gemini` (stand-in + `routeWebSocket`).
+
 ## Evaluation rules
 
 - AI feedback is validated by `validateFeedback()` before storage: quotes must be the
@@ -227,6 +243,10 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - `consume_rate_limit` accepts only known buckets: a new limit needs a migration updating
   its allow-list and the entry in `RATE_LIMITS` (the sync test in
   `src/server/route-conventions.test.ts` fails otherwise).
+- Hosting: Vercel project `ai-delf-assist` (`prj_qmAm77D0glZ2Kv8Y75xLbTrdTbz1`), production
+  branch `main` (every push to `main` deploys to https://ai-delf-assist.vercel.app),
+  functions in `icn1` next to the database. Pushing to `main` is a deploy: it needs the
+  user's explicit go-ahead like any other deploy.
 - Hosted project: `dvndyxefcfxmfgzjnbrb`. Apply schema changes there through migrations
   only, keep `supabase_migrations.schema_migrations` versions equal to the file
   timestamps, and re-run the schema fingerprint check (docs/DATABASE_SCHEMA.md).
@@ -242,6 +262,8 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 
 ## Environment notes (cloud build sandbox)
 
+The sandbox's proxy refuses WebSocket upgrades, so Gemini Live can't be opened from here
+(HTTPS Gemini calls work through `generativelanguage.googleapis.com`).
 The sandbox's network policy blocks `api.openai.com`, `platform.openai.com`,
 `developers.openai.com`, `france-education-international.fr`, `supabase.com` and
 `ui.shadcn.com`. Live provider tests must run where those hosts are reachable.

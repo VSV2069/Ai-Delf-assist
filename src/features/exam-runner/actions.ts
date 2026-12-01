@@ -7,7 +7,7 @@ import { speechMetricsSchema, type SpeechMetricsInput } from "@/domain/analytics
 import { isExamCode } from "@/exams/catalog";
 import type { ActionResult } from "@/lib/actions/result";
 import { failure } from "@/lib/actions/result";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { saveSpeechAnalytics } from "@/server/analytics";
 import { finishExamSession, startExamSession } from "@/server/exam-sessions";
 import { ApiError } from "@/server/http";
@@ -23,7 +23,7 @@ function fromError(error: unknown, context: string): { ok: false; message: strin
 export async function startExamAction(code: string): Promise<ActionResult<{ sessionId: string }>> {
   const { user } = await requireOnboardedLearner("/exams");
   if (!isExamCode(code)) return { ok: false, message: "This exam doesn’t exist." };
-  if (!getServerEnv().OPENAI_API_KEY) {
+  if (!isAiConfigured()) {
     return { ok: false, message: "The AI examiner is not configured on this deployment yet." };
   }
   try {

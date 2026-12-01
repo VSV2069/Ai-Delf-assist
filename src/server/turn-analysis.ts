@@ -13,13 +13,13 @@ import {
 } from "@/ai/analysis/turn-analysis";
 import type { CefrLevel } from "@/domain/cefr";
 import type { AnalyzeTurnRequest } from "@/domain/live-notes";
-import { requireOpenAI } from "@/lib/env/server";
+import { resolveAiProvider, type requireGemini } from "@/lib/env/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { textBackend, type StructuredGenerator } from "./ai-text";
 import type { SessionUser } from "./auth/session";
 import { ApiError } from "./http";
 import { getPreferences } from "./learner";
-import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
 import { getOwnSession, toSessionDto } from "./sessions";
 
@@ -54,7 +54,12 @@ export async function analyzeTurn(
   user: SessionUser,
   sessionId: string,
   request: AnalyzeTurnRequest,
-  dependencies: { analyze?: (apiKey: string, baseURL?: string) => TurnAnalyzer } = {},
+  dependencies: {
+    analyze?: (apiKey: string, baseURL?: string) => TurnAnalyzer;
+    analyzeGemini?: (
+      gemini: ReturnType<typeof requireGemini>,
+    ) => StructuredGenerator<TurnAnalysisModelOutput>;
+  } = {},
 ): Promise<LiveNote[]> {
   const session = toSessionDto(await getOwnSession(user, sessionId));
   if (session.kind === "exam" || session.mode === "examiner") {
@@ -65,7 +70,7 @@ export async function analyzeTurn(
   }
   if (!shouldAnalyzeTurn(request.text, true)) return [];
 
-  const openai = requireOpenAI();
+  const provider = resolveAiProvider();
   const supabase = await createSupabaseServerClient();
   await enforceRateLimit(supabase, "turnAnalysis");
   const preferences = await getPreferences(user);
@@ -77,12 +82,17 @@ export async function analyzeTurn(
     previousTeacherText: request.previousTeacherText ?? null,
   };
 
-  const analyze = (dependencies.analyze ?? sdkAnalyzer)(openai.apiKey, openai.baseURL);
+  const backend = textBackend(
+    provider,
+    turnAnalysisModelSchema,
+    { maxOutputTokens: 800, timeoutMs: 20_000, openaiModel: (openai) => openai.liveAnalysisModel },
+    { openai: dependencies.analyze ?? sdkAnalyzer, gemini: dependencies.analyzeGemini },
+  );
   let raw: TurnAnalysisModelOutput | null;
   try {
-    raw = await analyze({ model: openai.liveAnalysisModel, ...buildTurnAnalysisRequest(input) });
+    raw = await backend.generate({ model: backend.model, ...buildTurnAnalysisRequest(input) });
   } catch (error) {
-    throw toProviderError(error, "evaluation");
+    throw backend.toError(error);
   }
   const parsed = raw ? turnAnalysisModelSchema.safeParse(raw) : null;
   if (!parsed?.success) return [];

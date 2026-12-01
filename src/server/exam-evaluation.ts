@@ -21,16 +21,16 @@ import type { StageTiming } from "@/ai/exam/exam-machine";
 import type { EvaluateRequest } from "@/domain/reports";
 import type { SessionDto } from "@/domain/sessions";
 import { getExam, getScenarios, isExamCode } from "@/exams";
-import { requireOpenAI } from "@/lib/env/server";
+import { resolveAiProvider, type requireGemini } from "@/lib/env/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { textBackend, type StructuredGenerator } from "./ai-text";
 import type { SessionUser } from "./auth/session";
 import { stageTimingsSchema } from "./exam-sessions";
 import { ApiError } from "./http";
 import { getPreferences } from "./learner";
-import { toProviderError } from "./openai-errors";
 import { enforceRateLimit } from "./rate-limit";
 import { loadStoredTurns } from "./transcripts";
 
@@ -73,7 +73,12 @@ export async function evaluateExam(
   user: SessionUser,
   session: SessionDto,
   request: EvaluateRequest,
-  dependencies: { generateExam?: (apiKey: string, baseURL?: string) => ExamGenerator } = {},
+  dependencies: {
+    generateExam?: (apiKey: string, baseURL?: string) => ExamGenerator;
+    generateExamGemini?: (
+      gemini: ReturnType<typeof requireGemini>,
+    ) => StructuredGenerator<ExamEvaluationModelOutput>;
+  } = {},
 ): Promise<{ created: boolean }> {
   const supabase = await createSupabaseServerClient();
   const attemptResult = await supabase
@@ -102,7 +107,7 @@ export async function evaluateExam(
   if (existing.data) return { created: false };
 
   // Fail fast with a 503 naming the missing variable, before using the budget.
-  const openai = requireOpenAI();
+  const provider = resolveAiProvider();
   const admin = createSupabaseAdminClient();
   await enforceRateLimit(supabase, "evaluation");
 
@@ -141,12 +146,20 @@ export async function evaluateExam(
   if (examLearnerWordCount(segmented.turns) < MIN_WORDS_FOR_EXAM) {
     evaluation = emptyExamEvaluation(input);
   } else {
-    const generate = (dependencies.generateExam ?? sdkExamGenerator)(openai.apiKey, openai.baseURL);
+    const backend = textBackend(
+      provider,
+      examEvaluationModelSchema,
+      { maxOutputTokens: 6000, timeoutMs: 120_000 },
+      {
+        openai: dependencies.generateExam ?? sdkExamGenerator,
+        gemini: dependencies.generateExamGemini,
+      },
+    );
     let raw: ExamEvaluationModelOutput | null;
     try {
-      raw = await generate({ model: openai.analysisModel, ...buildExamEvaluationRequest(input) });
+      raw = await backend.generate({ model: backend.model, ...buildExamEvaluationRequest(input) });
     } catch (error) {
-      throw toProviderError(error, "evaluation");
+      throw backend.toError(error);
     }
     const parsed = raw ? examEvaluationModelSchema.safeParse(raw) : null;
     if (!parsed?.success) {
@@ -156,7 +169,7 @@ export async function evaluateExam(
       );
     }
     evaluation = validateExamEvaluation(parsed.data, input, { evidenceStored: storeTranscripts });
-    model = openai.analysisModel;
+    model = backend.model;
   }
 
   const inserted = await admin.from("exam_evaluations").insert({

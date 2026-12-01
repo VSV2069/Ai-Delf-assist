@@ -10,6 +10,7 @@ import { MicrophoneError } from "./microphone";
 import { RealtimeSessionController, type ClassroomPhase } from "./session-controller";
 
 const credentials: BrowserRealtimeCredentials = {
+  provider: "openai",
   clientSecret: "ek_1",
   expiresAt: "2026-11-28T10:02:00.000Z",
   model: "gpt-realtime-2.1",

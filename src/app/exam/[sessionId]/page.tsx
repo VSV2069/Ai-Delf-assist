@@ -3,7 +3,8 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExamRunner } from "@/features/exam-runner/exam-runner";
-import { getServerEnv } from "@/lib/env/server";
+import { aiDisclosure } from "@/lib/env/ai-disclosure";
+import { isAiConfigured } from "@/lib/env/server";
 import { preferredAvatar } from "@/server/avatar";
 import { loadExamRun } from "@/server/exam-sessions";
 import { getPreferences, requireOnboardedLearner } from "@/server/learner";
@@ -11,7 +12,7 @@ import { getPreferences, requireOnboardedLearner } from "@/server/learner";
 async function ExamContent({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
   const { user } = await requireOnboardedLearner(`/exam/${sessionId}`);
-  const data = await loadExamRun(user, sessionId, Boolean(getServerEnv().OPENAI_API_KEY));
+  const data = await loadExamRun(user, sessionId, isAiConfigured());
   if (!data) notFound();
   const preferences = await getPreferences(user);
   return (
@@ -20,6 +21,7 @@ async function ExamContent({ params }: { params: Promise<{ sessionId: string }> 
       avatar={preferredAvatar()}
       storeTranscripts={preferences?.store_transcripts ?? true}
       supportLanguage={preferences?.support_language === "fr" ? "fr" : "en"}
+      dataUseNotice={aiDisclosure().freeTierNotice}
     />
   );
 }

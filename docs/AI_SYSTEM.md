@@ -5,7 +5,8 @@ The AI system has four independent parts:
 1. **Conversation engine** (`src/ai/conversation`) — pure TypeScript that turns learner
    context into realtime session configuration and in-session instructions.
 2. **Realtime transport** (`src/lib/realtime`) — WebRTC connection to the OpenAI
-   Realtime API, typed event stream.
+   Realtime API, or a WebSocket to the Google Gemini Live API (§12), behind one typed
+   event stream.
 3. **Session intelligence** (`src/ai/analysis`) — pause monitor, speech metrics,
    language-issue detection with transcription-uncertainty guard.
 4. **Evaluation engine** (`src/ai/evaluation`) — learning feedback and exam scoring,
@@ -492,3 +493,90 @@ real Simli key and network access are needed; until then it is "implemented, unv
 
 Tavus echo mode is **not implemented** (it needs the Daily SDK and audio re-encoding);
 `AVATAR_PROVIDER=tavus` uses the built-in teacher and `/setup` says so.
+
+---
+
+## 12. Google Gemini provider (Live voice, reports, TTS)
+
+One key (`GEMINI_API_KEY`) runs every AI feature when OpenAI isn't configured, or when
+`AI_PROVIDER=gemini` forces it. `resolveAiProvider()` (`src/lib/env/server.ts`) picks the
+provider: `auto` uses OpenAI when `OPENAI_API_KEY` is set, otherwise Gemini; a forced
+provider whose key is missing is a 503 naming the variable — never a silent switch to the
+other one. Pages gate on `isAiConfigured()`.
+
+### 12.1 Verification record (2026-12-01)
+
+Read with `curl` from the official docs (`ai.google.dev` → `aistudio.google.com/docs`),
+not from memory: _Live API_ overview and capabilities guide, _Ephemeral tokens_, _Session
+management_, _Live API – WebSockets API reference_, _Gemini 3.8 Live_ and _Gemini 3.8
+Flash_ model pages, _Structured outputs_, _Text-to-speech_, _Pricing_, _Rate limits_,
+_Gemini API Additional Terms_. Types and wire format from the official SDK
+`@google/genai@3.6.1` (server dependency; its `Live.connect()` source gives the URL and
+setup message, `Tokens.create()` the token request and field mask).
+
+| Fact                                                                                                                                                                                                                                                                     | Source                                                      | Where used                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Model `gemini-3.8-live` (stable): audio in/out, interleaved reasoning (no `thinkingLevel`), proactive audio always on, **affective dialogue removed**                                                                                                                    | model page, capabilities table                              | `GEMINI_DEFAULTS.liveModel`; we never set `enableAffectiveDialog`, `thinkingConfig` or `proactivity` |
+| Input: raw 16-bit LE PCM, 16 kHz (`audio/pcm;rate=16000`); output 16-bit PCM 24 kHz                                                                                                                                                                                      | capabilities guide                                          | `pcm.ts`, worklet `public/worklets/pcm-capture.js`                                                   |
+| `inputAudioTranscription` (`languageCodes`, `customVocabulary`) and `outputAudioTranscription`; transcripts carry **no confidence**                                                                                                                                      | WebSockets reference                                        | learner turns complete without logprobs ⇒ confidence unknown                                         |
+| Automatic VAD; `silenceDurationMs` 500–800 ms recommended; barge-in = `serverContent.interrupted`                                                                                                                                                                        | capabilities guide                                          | `toGeminiLiveConfig()`: 1200 ms for low eagerness (learners pause), 800 ms otherwise                 |
+| `clientContent` is appended to the conversation; `turnComplete: true` makes the model answer and interrupts generation                                                                                                                                                   | capabilities guide, migration notes                         | steering notes, greeting, history replay                                                             |
+| Ephemeral token: `POST /v1beta/auth_tokens`, `uses` (default 1), `newSessionExpireTime` (default 60 s), `expireTime` (< 20 h), `liveConnectConstraints` + field mask lock the setup; client sends `access_token=` to `…GenerativeService.BidiGenerateContentConstrained` | ephemeral-tokens guide, SDK `Tokens.create`, `Live.connect` | `toGeminiTokenRequest()`, `geminiLiveUrl()`                                                          |
+| Connections reset every ~10 min (`goAway`); `sessionResumption` handles are valid 2 h; audio-only sessions end at 15 min unless `contextWindowCompression` is set                                                                                                        | session-management guide                                    | `GeminiLiveConnection.resume()`, `contextWindowCompression: { slidingWindow: {} }`                   |
+| Structured output: `responseMimeType: application/json` + `responseJsonSchema`; nullable = type array; `minLength`/`maxLength` ignored                                                                                                                                   | structured-output guide, SDK `GenerateContentConfig`        | `geminiStructuredGenerator()`, `toGeminiJsonSchema()`                                                |
+| TTS: `interactions.create` with `response_format: {type: "audio"}`, `generation_config.speech_config: [{voice}]`, `speech_metadata` style; `store: false` = don't keep for later retrieval                                                                               | TTS guide, SDK interaction types                            | `geminiSynthesizer()` (WAV for the browser)                                                          |
+| Prices (paid tier): Live audio in $0.005/min, out $0.018/min; free tier available                                                                                                                                                                                        | pricing page                                                | `docs/DEPLOYMENT.md`                                                                                 |
+
+**Discrepancy noted:** the docs say ephemeral tokens work with `v1beta`; the SDK
+3.6.1 prints a warning that they are "v1alpha only". We follow the docs
+(`GEMINI_LIVE_API_VERSION = "v1beta"`, returned by the server with each token so it can be
+changed in one place).
+
+**Live verification status:** the token mint, report generation and TTS are HTTPS calls
+and can be checked from the sandbox with a real key. **The Live WebSocket itself cannot be
+opened from the build sandbox** (its proxy refuses WebSocket upgrades), so the voice
+connection was verified in a real Chromium against a stand-in that follows the documented
+protocol (`tests/e2e/gemini-live.spec.ts`, `tests/e2e/gemini-classroom.spec.ts`), and must
+be confirmed once on the deployed site. Until then it is "implemented, verified against the
+spec, not yet run against Google".
+
+### 12.2 Security model (same guarantees as OpenAI)
+
+- The browser gets only an `auth_tokens/…` name from `POST /api/realtime/client-secret`
+  (same route, rate limit and ownership checks). One use, must start within 60 s,
+  messages accepted for 90 min (resumption reuses it; a longer session mints a new one).
+- The model, system instruction (teacher/examiner prompt + adapter notes), voice,
+  transcription and turn-taking are **locked in the token** (`lockAdditionalFields:
+["tools"]` ⇒ every field we set plus `tools`). The browser's setup carries only the model
+  name and `sessionResumption`; the API ignores other fields for a constrained session.
+- CSP: `connect-src` gains exactly `wss://generativelanguage.googleapis.com` (WebSocket
+  only; every HTTPS Gemini call is server-side). The capture AudioWorklet is a same-origin
+  static file (`script-src 'self'`).
+- No audio is stored: worklet blocks are encoded, sent and dropped; teacher audio is
+  played from memory. `close()` never stops the caller's microphone; the controller does.
+
+### 12.3 Behaviour differences, handled honestly
+
+| OpenAI feature                                    | Gemini Live                                           | What the app does                                                                                                                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ASR logprobs → low-confidence spans               | none                                                  | Learner turns have **unknown confidence**: they are quoted as evidence (exam ratings work), but **never reported as mistakes** (`isSafeToCorrect`), and live notes don't run. Reports therefore list no corrections with Gemini. |
+| `system` conversation items                       | no system role                                        | Notes are user text prefixed `[Classroom note]`; the locked instructions say such text comes from the app and must not be read aloud.                                                                                            |
+| `audio.output.speed`                              | no speed parameter                                    | The plan's speed is an instruction in the locked prompt; "Slow down" adds a pace note.                                                                                                                                           |
+| `response.cancel`                                 | no cancel message                                     | Manual interrupt drops queued audio locally; the next note (`turnComplete`) interrupts generation server-side.                                                                                                                   |
+| Out-of-band text answers (`conversation: "none"`) | none                                                  | "How is my pronunciation?" is hidden for Gemini sessions (`snapshot.provider`).                                                                                                                                                  |
+| `store: false` on Responses                       | not used for `generateContent` (unverified parameter) | Privacy page states the provider's terms instead.                                                                                                                                                                                |
+
+### 12.4 Data use (Gemini API Additional Terms, read 2026-12-01)
+
+- **Unpaid services** (free quota): Google uses inputs and outputs to provide, improve and
+  develop its products; human reviewers may read them; "Do not submit sensitive,
+  confidential, or personal information". **Paid services** (key in a Cloud project with
+  active billing): not used to improve products; logged for a limited time for abuse
+  detection.
+- In the EEA, Switzerland and the UK only Paid Services may be offered to users.
+- Users must be 18+; not for services directed at under-18s.
+
+`GEMINI_BILLING` (`free` by default) drives the disclosure: on the free tier a notice is
+shown before every lesson and simulation and on the privacy page
+(`src/lib/env/ai-disclosure.ts`). Use the free tier for the owner's own testing; switch
+the key's project to billing and set `GEMINI_BILLING=paid` before real learners use it.

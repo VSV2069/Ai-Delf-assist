@@ -18,18 +18,19 @@ import {
 } from "@/ai/evaluation/learning-feedback";
 import type { CefrLevel } from "@/domain/cefr";
 import type { EvaluateRequest } from "@/domain/reports";
-import { requireOpenAI } from "@/lib/env/server";
+import { resolveAiProvider, type requireGemini } from "@/lib/env/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { textBackend, type StructuredGenerator } from "./ai-text";
 import type { SessionUser } from "./auth/session";
 import { ApiError } from "./http";
 import { getPreferences } from "./learner";
-import { toProviderError } from "./openai-errors";
 import { getProfile } from "./profiles";
 import { enforceRateLimit } from "./rate-limit";
 import { evaluateExam, type ExamGenerator } from "./exam-evaluation";
+import type { ExamEvaluationModelOutput } from "@/ai/exam/evaluation";
 import { getOwnSession, toSessionDto } from "./sessions";
 import { loadStoredTurns } from "./transcripts";
 
@@ -44,6 +45,13 @@ export interface EvaluationDependencies {
   generate?: (apiKey: string, baseURL?: string) => FeedbackGenerator;
   /** Same, for exam simulations. */
   generateExam?: (apiKey: string, baseURL?: string) => ExamGenerator;
+  /** Gemini equivalents (default: generateContent with a JSON schema). */
+  generateGemini?: (
+    gemini: ReturnType<typeof requireGemini>,
+  ) => StructuredGenerator<FeedbackModelOutput>;
+  generateExamGemini?: (
+    gemini: ReturnType<typeof requireGemini>,
+  ) => StructuredGenerator<ExamEvaluationModelOutput>;
 }
 
 /** Responses API call with a Zod-typed structured output (verified in the SDK). */
@@ -107,7 +115,7 @@ export async function evaluateSession(
   if (existing.data) return { created: false };
 
   // Fail fast with a 503 naming the missing variable, before using the budget.
-  const openai = requireOpenAI();
+  const provider = resolveAiProvider();
   const admin = createSupabaseAdminClient();
   await enforceRateLimit(supabase, "evaluation");
 
@@ -143,12 +151,17 @@ export async function evaluateSession(
   if (learnerWordCount(turns) < MIN_WORDS_FOR_FEEDBACK) {
     report = emptyReport(input, { evidenceStored: storeTranscripts });
   } else {
-    const generate = (dependencies.generate ?? sdkGenerator)(openai.apiKey, openai.baseURL);
+    const backend = textBackend(
+      provider,
+      feedbackModelSchema,
+      { maxOutputTokens: 6000, timeoutMs: 90_000 },
+      { openai: dependencies.generate ?? sdkGenerator, gemini: dependencies.generateGemini },
+    );
     let raw: FeedbackModelOutput | null;
     try {
-      raw = await generate({ model: openai.analysisModel, ...buildFeedbackRequest(input) });
+      raw = await backend.generate({ model: backend.model, ...buildFeedbackRequest(input) });
     } catch (error) {
-      throw toProviderError(error, "evaluation");
+      throw backend.toError(error);
     }
     const parsed = raw ? feedbackModelSchema.safeParse(raw) : null;
     if (!parsed?.success) {
@@ -158,7 +171,7 @@ export async function evaluateSession(
       );
     }
     report = validateFeedback(parsed.data, input, { evidenceStored: storeTranscripts });
-    model = openai.analysisModel;
+    model = backend.model;
   }
 
   const inserted = await admin.from("session_reports").insert({

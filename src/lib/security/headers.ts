@@ -13,6 +13,12 @@
 
 /** The browser posts its WebRTC SDP offer here (src/lib/realtime/connection.ts). */
 export const OPENAI_REALTIME_ORIGIN = "https://api.openai.com";
+/**
+ * The browser opens its Gemini Live WebSocket here with a short-lived,
+ * server-minted token (src/lib/realtime/gemini-connection.ts). WebSocket only:
+ * the permanent key and every other Gemini call stay on our server.
+ */
+export const GEMINI_LIVE_ORIGIN = "wss://generativelanguage.googleapis.com";
 const SIMLI_DEFAULT_BASE_URL = "https://api.simli.ai";
 
 export interface SecurityHeaderOptions {
@@ -84,7 +90,7 @@ function websocketOrigin(origin: string): string {
 }
 
 export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
-  const connect = ["'self'", OPENAI_REALTIME_ORIGIN];
+  const connect = ["'self'", OPENAI_REALTIME_ORIGIN, GEMINI_LIVE_ORIGIN];
   const scripts = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
   if (options.simliOrigin) {
     connect.push(options.simliOrigin, websocketOrigin(options.simliOrigin));

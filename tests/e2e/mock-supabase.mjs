@@ -44,6 +44,9 @@ let publishedState = new Map();
 // intercepted by Playwright and answered by an in-page loopback peer.
 let openaiMode = "ok";
 let openaiRequests = [];
+/** Gemini stand-in (E2E_AI_PROVIDER=gemini): token mints, structured outputs, TTS. */
+let geminiRequests = { tokens: [], generate: [], speech: [] };
+const GEMINI_KEY = "gemini-e2e-mock";
 /** Requests to the Responses API stand-in (learning feedback). */
 let feedbackRequests = [];
 /** What the feedback stand-in answers (set per test via /__feedback-output). */
@@ -371,6 +374,73 @@ const server = createServer(async (req, res) => {
       }
     }
 
+    // ── Gemini stand-in: mirrors the REST shapes the official @google/genai SDK reads ──
+    if (url.pathname.startsWith("/gemini/")) {
+      if (req.headers["x-goog-api-key"] !== GEMINI_KEY) {
+        return send(res, 401, {
+          error: { code: 401, message: "API key not valid.", status: "UNAUTHENTICATED" },
+        });
+      }
+      if (route === "POST /gemini/v1beta/auth_tokens") {
+        const body = await readJson(req);
+        geminiRequests.tokens.push(body);
+        return send(res, 200, {
+          name: `auth_tokens/e2e_${randomBytes(8).toString("hex")}`,
+          expireTime: body.expireTime,
+          newSessionExpireTime: body.newSessionExpireTime,
+          uses: body.uses,
+        });
+      }
+      const generate = url.pathname.match(/^\/gemini\/v1beta\/models\/([^/:]+):generateContent$/);
+      if (req.method === "POST" && generate) {
+        const body = await readJson(req);
+        geminiRequests.generate.push({ model: generate[1], body });
+        // The JSON schema tells exam ratings, live notes, writing and reports apart.
+        const properties = Object.keys(
+          body?.generationConfig?.responseJsonSchema?.properties ?? {},
+        );
+        const output = properties.includes("criteria")
+          ? examOutput
+          : properties.includes("issues")
+            ? (turnOutput ?? { issues: [] })
+            : properties.includes("summary")
+              ? feedbackOutput
+              : writingOutput;
+        if (!output) {
+          return send(res, 500, {
+            error: { code: 500, message: "no output configured", status: "INTERNAL" },
+          });
+        }
+        return send(res, 200, {
+          candidates: [
+            {
+              content: { role: "model", parts: [{ text: JSON.stringify(output) }] },
+              finishReason: "STOP",
+            },
+          ],
+          modelVersion: generate[1],
+        });
+      }
+      if (route === "POST /gemini/v1beta/interactions") {
+        const body = await readJson(req);
+        geminiRequests.speech.push(body);
+        return send(res, 200, {
+          id: `int_${randomBytes(6).toString("hex")}`,
+          status: "completed",
+          model: body.model,
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                { type: "audio", mime_type: "audio/wav", data: toneWav().toString("base64") },
+              ],
+            },
+          ],
+        });
+      }
+      return send(res, 404, { error: { code: 404, message: "not found", status: "NOT_FOUND" } });
+    }
+
     switch (route) {
       case "GET /health":
         return send(res, 200, { ok: true });
@@ -385,6 +455,7 @@ const server = createServer(async (req, res) => {
         publishedState = new Map();
         openaiMode = "ok";
         openaiRequests = [];
+        geminiRequests = { tokens: [], generate: [], speech: [] };
         feedbackRequests = [];
         feedbackOutput = null;
         examOutput = null;
@@ -588,6 +659,9 @@ const server = createServer(async (req, res) => {
 
       case "GET /__openai-requests":
         return send(res, 200, openaiRequests);
+
+      case "GET /__gemini-requests":
+        return send(res, 200, geminiRequests);
 
       case "POST /openai/v1/realtime/client_secrets": {
         // Mirrors the response shape of the official SDK's ClientSecretCreateResponse.

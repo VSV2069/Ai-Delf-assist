@@ -22,6 +22,8 @@ export type ConnectionErrorCode =
   | "sdp_exchange"
   /** Network failure reaching OpenAI. */
   | "network"
+  /** Gemini closed the WebSocket before the session was set up (token refused or expired). */
+  | "setup"
   /** The peer connection or data channel failed or timed out. */
   | "transport";
 

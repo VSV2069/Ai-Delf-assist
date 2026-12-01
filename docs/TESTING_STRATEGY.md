@@ -13,6 +13,7 @@
 | `npm run test:e2e`              | Playwright E2E (desktop + mobile Chromium) against `next dev` and an in-memory Supabase Auth stand-in |
 | `npm run test:e2e:prod`         | The same suite against `next build && next start` (production CSP) + performance budgets              |
 | `npm run test:e2e:all-browsers` | Adds Firefox, WebKit and iPhone (WebKit) projects for the portable specs (CI installs them)           |
+| `npm run test:e2e:gemini`       | The app with `AI_PROVIDER=gemini` against the Gemini stand-in; Live WebSocket via `routeWebSocket`    |
 | `npm run test:db`               | pgTAP schema/RLS/function/admin tests on a throwaway Postgres (157 assertions)                        |
 
 ## Test layers
@@ -171,6 +172,15 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 
 - `npm run test:e2e:prod` builds and serves the app (`E2E_PRODUCTION=1`): no `'unsafe-eval'`,
   minified bundles, the real worker/Wasm pipeline. The whole suite must pass there too.
+- `npm run test:e2e:gemini` (`E2E_AI_PROVIDER=gemini`) runs the server with Gemini as the AI
+  provider: token mints, structured outputs and TTS go to the local stand-in
+  (`tests/e2e/mock-supabase.mjs`, `/gemini/v1beta/*`), and the browser's Live WebSocket is
+  answered by `page.routeWebSocket` following the documented protocol. Covers a full lesson
+  (locked token, transcript, unknown-confidence turns, report), a DELF B1 simulation rated
+  through Gemini, the C2 audio via Gemini TTS, the free-tier notice (axe) and the privacy
+  page. `gemini-live.spec.ts` also runs in the default suite: the real transport in Chromium
+  (AudioWorklet capture at 16 kHz, 24 kHz playback) under the app's CSP. Combine with
+  `E2E_PRODUCTION=1` for the production CSP.
 - `npm run test:e2e:all-browsers` (`E2E_ALL_BROWSERS=1`) adds Firefox, WebKit and iPhone
   projects running the portable specs (no Chromium-only fake media, WebGL or WebRTC
   loopback). Only Chromium is installed in the build sandbox, so these run in CI

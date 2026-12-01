@@ -18,12 +18,7 @@ import {
   steeringNote,
   type RealtimeClientEvent,
 } from "./client-events";
-import {
-  RealtimeConnection,
-  RealtimeConnectionError,
-  type ConnectionErrorCode,
-  type RealtimeConnectionOptions,
-} from "./connection";
+import { RealtimeConnectionError, type ConnectionErrorCode } from "./connection";
 import {
   CredentialsError,
   fetchRealtimeCredentials,
@@ -38,6 +33,7 @@ import {
   type MicrophoneErrorCode,
 } from "./microphone";
 import { initialTranscriptState, transcriptReducer, type TranscriptState } from "./transcript";
+import { ProviderConnection, type RealtimeTransport, type TransportOptions } from "./transport";
 
 export type ClassroomPhase =
   "idle" | "requesting_microphone" | "connecting" | "live" | "reconnecting" | "ended" | "failed";
@@ -66,6 +62,8 @@ export interface ClassroomSnapshot {
   remoteStream: MediaStream | null;
   /** Out-of-band text requests by purpose (e.g. pronunciation impressions). */
   outOfBand: Readonly<Record<string, OutOfBandState>>;
+  /** Voice provider chosen by the server (null until credentials arrive). */
+  provider: BrowserRealtimeCredentials["provider"] | null;
 }
 
 export type OutOfBandState =
@@ -97,9 +95,7 @@ export interface SessionControllerOptions {
     sessionId: string,
     signal: AbortSignal,
   ) => Promise<BrowserRealtimeCredentials>;
-  createConnection?: (
-    options: RealtimeConnectionOptions,
-  ) => Pick<RealtimeConnection, "connect" | "send" | "close">;
+  createConnection?: (options: TransportOptions) => RealtimeTransport;
   maxReconnectAttempts?: number;
   reconnectDelayMs?: number;
   /**
@@ -138,6 +134,7 @@ export class RealtimeSessionController {
     speechSpeed: null,
     remoteStream: null,
     outOfBand: {},
+    provider: null,
   };
   private teacherAudioMuted = false;
   private pauseTimer: ReturnType<typeof setInterval> | null = null;
@@ -289,7 +286,18 @@ export class RealtimeSessionController {
       this.options.fetchCredentials ??
       ((sessionId: string, signal: AbortSignal) => fetchRealtimeCredentials(sessionId, { signal }));
     const createConnection =
-      this.options.createConnection ?? ((options) => new RealtimeConnection(options));
+      this.options.createConnection ?? ((options) => new ProviderConnection(options));
+    const getCredentials = async (signal: AbortSignal) => {
+      const credentials = await fetchCredentials(this.options.sessionId, signal);
+      if (generation === this.generation) {
+        this.update({
+          plan: credentials.plan,
+          provider: credentials.provider,
+          speechSpeed: this.snapshot.speechSpeed ?? credentials.plan.speechSpeed,
+        });
+      }
+      return credentials;
+    };
 
     const connection = createConnection({
       stream: microphone,
@@ -298,16 +306,8 @@ export class RealtimeSessionController {
         if (generation === this.generation || stream === null)
           this.update({ remoteStream: stream });
       },
-      getClientSecret: async (signal) => {
-        const credentials = await fetchCredentials(this.options.sessionId, signal);
-        if (generation === this.generation) {
-          this.update({
-            plan: credentials.plan,
-            speechSpeed: this.snapshot.speechSpeed ?? credentials.plan.speechSpeed,
-          });
-        }
-        return credentials.clientSecret;
-      },
+      getCredentials,
+      getClientSecret: async (signal) => (await getCredentials(signal)).clientSecret,
       onEvent: (event) => {
         if (generation === this.generation) this.handleEvent(event);
       },

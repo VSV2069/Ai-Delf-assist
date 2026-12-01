@@ -5,6 +5,12 @@ const MOCK_SUPABASE_PORT = 54399;
 
 /** E2E_PRODUCTION=1 runs the suite against `next build && next start` (production CSP). */
 const PRODUCTION = process.env.E2E_PRODUCTION === "1";
+/**
+ * E2E_AI_PROVIDER=gemini runs the app with Gemini as the AI provider against
+ * the local Gemini stand-in (token mints, structured outputs, TTS); specs play
+ * the Live WebSocket with `page.routeWebSocket`. Nothing reaches Google.
+ */
+const GEMINI = process.env.E2E_AI_PROVIDER === "gemini";
 /** E2E_ALL_BROWSERS=1 adds Firefox and WebKit (installed by `npx playwright install`, e.g. in CI). */
 const ALL_BROWSERS = process.env.E2E_ALL_BROWSERS === "1";
 /**
@@ -74,6 +80,13 @@ export default defineConfig({
         // minted locally; no request ever reaches api.openai.com.
         OPENAI_API_KEY: "sk-e2e-mock",
         OPENAI_BASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}/openai/v1`,
+        ...(GEMINI
+          ? {
+              AI_PROVIDER: "gemini",
+              GEMINI_API_KEY: "gemini-e2e-mock",
+              GEMINI_BASE_URL: `http://127.0.0.1:${MOCK_SUPABASE_PORT}/gemini`,
+            }
+          : {}),
         NEXT_TELEMETRY_DISABLED: "1",
         PLAYWRIGHT: "1",
       },

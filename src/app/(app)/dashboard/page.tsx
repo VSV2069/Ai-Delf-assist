@@ -17,7 +17,7 @@ import {
   WeeklyGoalCard,
 } from "@/features/dashboard/dashboard-sections";
 import { StatTile } from "@/features/dashboard/stat-tile";
-import { getServerEnv } from "@/lib/env/server";
+import { isAiConfigured } from "@/lib/env/server";
 import { daysUntil, formatDuration } from "@/lib/utils/format";
 import { getDashboardData } from "@/server/dashboard";
 import { getActiveGoal, requireOnboardedLearner } from "@/server/learner";
@@ -44,7 +44,7 @@ async function DashboardContent() {
 
   const { stats } = data;
   // No sessions are created that could never connect (see StartSessionButton).
-  const classroomAvailable = Boolean(getServerEnv().OPENAI_API_KEY);
+  const classroomAvailable = isAiConfigured();
   const examDays =
     goal?.target_exam_date && isExamObjective(goal.objective)
       ? daysUntil(goal.target_exam_date)

@@ -245,6 +245,30 @@ describe("evaluateSession for exam simulations", () => {
     expect(admin.calls).toEqual([]);
   });
 
+  it("rates with Gemini when it is the configured provider, through the same validation", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    resetServerEnvCache();
+    arrange();
+    const gemini = vi.fn(async () => modelOutput);
+    await expect(
+      evaluateSession(user, SESSION_ID, {}, { generateExamGemini: () => gemini as never }),
+    ).resolves.toEqual({ created: true });
+    expect(generateExam).not.toHaveBeenCalled();
+    expect((gemini.mock.calls[0] as unknown as [{ model: string }])[0].model).toBe(
+      "gemini-3.8-flash",
+    );
+    const payload = admin.calls.find((call) => call.table === "exam_evaluations")?.payload as {
+      analysis_model: string;
+      total_score: number | null;
+      criteria: StoredCriterion[];
+    };
+    expect(payload.analysis_model).toBe("gemini-3.8-flash");
+    // Same validator: pronunciation is still never rated from text.
+    expect(payload.total_score).toBeNull();
+    expect(payload.criteria.find((c) => c.key === "phonologie")?.status).toBe("not_assessable");
+  });
+
   it("names the missing variable before spending the rate-limit budget", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     resetServerEnvCache();

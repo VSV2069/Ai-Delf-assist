@@ -30,7 +30,12 @@ describe("content security policy", () => {
     expect(policy.get("default-src")).toEqual(["'self'"]);
     expect(policy.get("script-src")).toEqual(["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"]);
     // The browser talks to our origin and to OpenAI's SDP endpoint only — never Supabase.
-    expect(policy.get("connect-src")).toEqual(["'self'", "https://api.openai.com"]);
+    // OpenAI Realtime (WebRTC SDP) and Gemini Live (WebSocket, wss only) — nothing else.
+    expect(policy.get("connect-src")).toEqual([
+      "'self'",
+      "https://api.openai.com",
+      "wss://generativelanguage.googleapis.com",
+    ]);
     expect(policy.get("object-src")).toEqual(["'none'"]);
     expect(policy.get("frame-ancestors")).toEqual(["'none'"]);
     expect(policy.get("frame-src")).toEqual(["'none'"]);
@@ -59,6 +64,7 @@ describe("content security policy", () => {
     expect(policy.get("connect-src")).toEqual([
       "'self'",
       "https://api.openai.com",
+      "wss://generativelanguage.googleapis.com",
       "https://api.simli.ai",
       "wss://api.simli.ai",
     ]);

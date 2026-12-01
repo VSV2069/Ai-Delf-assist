@@ -2,7 +2,12 @@ import { z } from "zod";
 
 const credentialsSchema = z.object({
   credentials: z.object({
+    /** Which voice transport to open (older servers send no provider: OpenAI). */
+    provider: z.enum(["openai", "gemini"]).default("openai"),
+    /** OpenAI client secret, or the Gemini ephemeral token name (`auth_tokens/…`). */
     clientSecret: z.string().min(1),
+    /** Gemini only: API version the token works with. */
+    apiVersion: z.string().optional(),
     expiresAt: z.string(),
     model: z.string(),
     engineVersion: z.string(),
