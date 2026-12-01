@@ -52,6 +52,12 @@ export interface RealtimeConnectionOptions {
   onInvalidMessage?: () => void;
   /** The teacher's voice stream (for avatars: lip-sync and audio level). */
   onRemoteStream?: (stream: MediaStream | null) => void;
+  /**
+   * Local microphone voice activity (transports whose provider reports speech
+   * late, e.g. Gemini): keeps the pause monitor from treating a long answer as
+   * silence. Loudness only; nothing is recorded.
+   */
+  onVoiceActivity?: (speaking: boolean) => void;
   createPeerConnection?: () => RTCPeerConnection;
   fetch?: typeof fetch;
   baseUrl?: string;

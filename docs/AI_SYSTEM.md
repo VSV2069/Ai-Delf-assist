@@ -566,6 +566,24 @@ spec, not yet run against Google".
 | Out-of-band text answers (`conversation: "none"`) | none                                                  | "How is my pronunciation?" is hidden for Gemini sessions (`snapshot.provider`).                                                                                                                                                  |
 | `store: false` on Responses                       | not used for `generateContent` (unverified parameter) | Privacy page states the provider's terms instead.                                                                                                                                                                                |
 
+### 12.3a Turn-taking patience (owner feedback, 2026-12-01)
+
+The first live run showed the tutor cutting long answers off with a new question. Two
+causes, both fixed:
+
+1. Gemini sends the learner's transcript late, so the pause monitor (which only knew the
+   learner was speaking from transcript events) counted a long answer as silence and sent
+   a nudge — and any `clientContent` with `turnComplete` interrupts. Now the Gemini
+   transport runs a local loudness-only `VoiceActivityDetector` on the microphone blocks
+   (≥ 200 ms of speech to start, 1.5 s of quiet to stop, ignored while the teacher's voice
+   plays) and reports it through `onVoiceActivity` → pause-monitor `learner_started` /
+   `learner_stopped`. Nudges only fire in `awaiting_learner`, never during or right after an
+   answer. Nothing is recorded.
+2. End-of-turn detection was too eager: `silenceDurationMs` is now 2000 ms (low
+   eagerness) / 1600 ms (medium), both with `END_SENSITIVITY_LOW`, and the locked
+   instructions tell the model to stay silent when an answer sounds unfinished and to build
+   its reply on what the learner said.
+
 ### 12.4 Data use (Gemini API Additional Terms, read 2026-12-01)
 
 - **Unpaid services** (free quota): Google uses inputs and outputs to provide, improve and

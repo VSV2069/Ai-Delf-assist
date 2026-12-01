@@ -20,6 +20,7 @@ import {
   type TranslatorOutput,
 } from "./gemini-protocol";
 import { base64ToBytes, encodeMicrophoneChunk, pcm16ToFloat } from "./pcm";
+import { VoiceActivityDetector } from "./voice-activity";
 
 /** Same-origin AudioWorklet that hands microphone blocks to the main thread. */
 export const PCM_CAPTURE_WORKLET_URL = "/worklets/pcm-capture.js";
@@ -49,6 +50,8 @@ export interface GeminiLiveConnectionOptions {
   onInvalidMessage?: () => void;
   /** The teacher's voice stream (for avatars: lip-sync and audio level). */
   onRemoteStream?: (stream: MediaStream | null) => void;
+  /** Local voice activity of the learner (see `VoiceActivityDetector`). */
+  onVoiceActivity?: (speaking: boolean) => void;
   createWebSocket?: (url: string) => WebSocket;
   createAudioContext?: () => AudioContext;
   connectTimeoutMs?: number;
@@ -97,6 +100,11 @@ class TeacherAudioPlayer {
       this.playingResponse = chunk.responseId;
       this.onEvent({ type: "output_audio_buffer.started", response_id: chunk.responseId });
     }
+  }
+
+  /** True while teacher audio is queued or playing. */
+  get isPlaying(): boolean {
+    return this.sources.size > 0;
   }
 
   /** Stops and drops everything queued (no "stopped" event: the caller reports "cleared"). */
@@ -158,6 +166,7 @@ export class GeminiLiveConnection {
   private player: TeacherAudioPlayer | null = null;
   private capture: { source: MediaStreamAudioSourceNode; node: AudioWorkletNode } | null = null;
   private microphoneOpen = true;
+  private readonly voice = new VoiceActivityDetector();
   private startedAt = 0;
   private requested = false;
   private pendingHistory: GeminiContentTurn[] = [];
@@ -460,14 +469,33 @@ export class GeminiLiveConnection {
       // Muted: stop streaming and let the server flush what it has.
       if (this.microphoneOpen) this.sendMessage(audioStreamEndMessage());
       this.microphoneOpen = false;
+      this.reportVoice(null);
       return;
     }
     this.microphoneOpen = true;
+    this.reportVoice(samples);
     this.sendMessage(
       audioMessage(
         encodeMicrophoneChunk(samples, this.context.sampleRate, GEMINI_INPUT_SAMPLE_RATE),
       ),
     );
+  }
+
+  /**
+   * Tells the classroom when the learner starts/stops speaking, from the
+   * microphone's loudness. Ignored while the teacher's voice plays (echo).
+   */
+  private reportVoice(samples: Float32Array | null): void {
+    const notify = this.options.onVoiceActivity;
+    if (!notify || !this.context) return;
+    if (!samples) {
+      if (this.voice.isSpeaking) notify(false);
+      this.voice.reset();
+      return;
+    }
+    if (this.player?.isPlaying && !this.voice.isSpeaking) return;
+    const change = this.voice.push(samples, (samples.length / this.context.sampleRate) * 1000);
+    if (change) notify(change === "started");
   }
 
   private fail(error: RealtimeConnectionError): void {

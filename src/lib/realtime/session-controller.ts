@@ -308,6 +308,14 @@ export class RealtimeSessionController {
       },
       getCredentials,
       getClientSecret: async (signal) => (await getCredentials(signal)).clientSecret,
+      onVoiceActivity: (speaking) => {
+        if (generation !== this.generation) return;
+        const pause = pauseReducer(this.snapshot.pause, {
+          type: speaking ? "learner_started" : "learner_stopped",
+          at: this.now(),
+        });
+        if (pause !== this.snapshot.pause) this.update({ pause });
+      },
       onEvent: (event) => {
         if (generation === this.generation) this.handleEvent(event);
       },

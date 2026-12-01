@@ -41,7 +41,7 @@ describe("toGeminiLiveConfig", () => {
     expect(toGeminiLiveConfig(plan, provider).realtimeInputConfig).toEqual({
       automaticActivityDetection: {
         endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-        silenceDurationMs: 1200,
+        silenceDurationMs: 2000,
       },
       activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
     });
@@ -50,7 +50,8 @@ describe("toGeminiLiveConfig", () => {
       provider,
     );
     expect(medium.realtimeInputConfig?.automaticActivityDetection).toEqual({
-      silenceDurationMs: 800,
+      endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+      silenceDurationMs: 1600,
     });
   });
 
@@ -75,6 +76,12 @@ describe("toGeminiLiveConfig", () => {
 });
 
 describe("geminiAdapterNotes", () => {
+  it("tells the model to wait for unfinished answers", () => {
+    const notes = geminiAdapterNotes({ speechSpeed: 1 });
+    expect(notes).toContain("stay silent and let them continue");
+    expect(notes).toContain("Never cut the learner off");
+  });
+
   it("turns the planned speed into an instruction (no speed parameter in Gemini Live)", () => {
     expect(geminiAdapterNotes({ speechSpeed: 0.85 })).toContain(
       "about 85% of a normal native pace",

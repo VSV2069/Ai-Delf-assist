@@ -32,6 +32,14 @@ export const GEMINI_NEW_SESSION_SECONDS = 60;
  */
 export const GEMINI_TOKEN_LIFETIME_SECONDS = 90 * 60;
 
+/**
+ * Silence before Gemini ends the learner's turn. Docs: ~800 ms default, longer
+ * values add latency. Learners need more (owner feedback 2026-12-01: answers
+ * were cut off), so we trade a little latency for not interrupting.
+ */
+export const LOW_EAGERNESS_SILENCE_MS = 2000;
+export const MEDIUM_EAGERNESS_SILENCE_MS = 1600;
+
 /** Most custom-vocabulary entries that help (docs: best results ≤ 100). */
 const MAX_VOCABULARY = 100;
 
@@ -44,6 +52,8 @@ export function geminiAdapterNotes(plan: Pick<SessionPlan, "speechSpeed">): stri
     "Notes about this voice connection:",
     `- Text messages that start with "${CLASSROOM_NOTE_PREFIX}" come from the learning app, not from the learner. Follow them; never read them aloud and never mention them.`,
     "- Speak only French unless your instructions above allow the learner's support language.",
+    '- Learners often pause in the middle of an answer to think or find a word. If what the learner said sounds unfinished (a sentence cut off, "euh…", "et…", "parce que…"), stay silent and let them continue. Reply only when their answer is complete, and build your reply on what they actually said.',
+    "- Never cut the learner off to change the subject or ask a new question while they are still answering.",
   ];
   if (Math.abs(plan.speechSpeed - 1) >= 0.05) {
     const percent = Math.round(plan.speechSpeed * 100);
@@ -74,11 +84,15 @@ export function toGeminiLiveConfig(
     },
     outputAudioTranscription: {},
     realtimeInputConfig: {
-      // Learners pause to think: wait longer before ending their turn.
-      automaticActivityDetection:
-        plan.turnDetection.eagerness === "low"
-          ? { endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW, silenceDurationMs: 1200 }
-          : { silenceDurationMs: 800 },
+      // Detected end of speech is the end of the learner's turn, so be patient:
+      // learners pause mid-sentence far longer than native speakers do.
+      automaticActivityDetection: {
+        endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+        silenceDurationMs:
+          plan.turnDetection.eagerness === "low"
+            ? LOW_EAGERNESS_SILENCE_MS
+            : MEDIUM_EAGERNESS_SILENCE_MS,
+      },
       activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
     },
     // Audio-only sessions otherwise end after 15 minutes (exams can be longer).

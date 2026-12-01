@@ -104,8 +104,11 @@ let statuses: [ConnectionStatus, RealtimeConnectionError | undefined][];
 let track: { enabled: boolean; readyState: string; stop: ReturnType<typeof vi.fn> };
 let audio: { srcObject: unknown; play: ReturnType<typeof vi.fn> };
 
+let voice: boolean[];
+
 function connection() {
   return new GeminiLiveConnection({
+    onVoiceActivity: (speaking) => voice.push(speaking),
     getCredentials: async () => ({
       token: "auth_tokens/t1",
       model: "gemini-3.8-live",
@@ -139,6 +142,7 @@ async function connected() {
 
 beforeEach(() => {
   sockets = [];
+  voice = [];
   worklets = [];
   context = fakeContext();
   events = [];
@@ -180,6 +184,19 @@ describe("GeminiLiveConnection", () => {
     expect(
       sockets[0]!.sent.filter((message) => JSON.stringify(message).includes("audioStreamEnd")),
     ).toHaveLength(1);
+  });
+
+  it("reports the learner's voice from the microphone's loudness (no audio kept)", async () => {
+    await connected();
+    const port = worklets[0]!.port;
+    for (let index = 0; index < 8; index++) {
+      port.onmessage?.({ data: new Float32Array(2048).fill(0.1) } as MessageEvent);
+    }
+    expect(voice).toEqual([true]);
+    for (let index = 0; index < 40; index++) {
+      port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
+    }
+    expect(voice).toEqual([true, false]);
   });
 
   it("asks the teacher to start, then sends steering notes as labelled text", async () => {

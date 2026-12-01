@@ -352,6 +352,39 @@ describe("RealtimeSessionController", () => {
     classroom.end();
   });
 
+  it("never nudges while the learner is speaking, even before any transcript arrives", async () => {
+    vi.useFakeTimers();
+    let clock = 0;
+    const onPauseAction = vi.fn((action: string) => `note:${action}`);
+    const classroom = new RealtimeSessionController({
+      sessionId: "s-1",
+      audioElement: {} as HTMLAudioElement,
+      requestMicrophone,
+      fetchCredentials,
+      createConnection: (options) => {
+        const connection = new FakeConnection(options, async () => {});
+        connections.push(connection);
+        return connection;
+      },
+      onPauseAction,
+      now: () => clock,
+      pauseCheckIntervalMs: 100,
+    });
+    await classroom.start();
+    for (const event of greetingEvents) connections[0]?.emit(event);
+    // Gemini: the microphone hears the learner answering; the transcript comes later.
+    clock = 2000;
+    connections[0]!.options.onVoiceActivity?.(true);
+    clock = 30_000; // a long answer
+    await vi.advanceTimersByTimeAsync(100);
+    clock = 31_000;
+    connections[0]!.options.onVoiceActivity?.(false); // finished; a reply is expected
+    clock = 45_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(onPauseAction).not.toHaveBeenCalled();
+    classroom.end();
+  });
+
   it("changes the teacher's speed with session.update", async () => {
     const classroom = controller();
     await classroom.start();
