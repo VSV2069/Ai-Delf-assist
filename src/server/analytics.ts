@@ -1,31 +1,21 @@
 import "server-only";
 
 import type { SpeechMetricsInput } from "@/domain/analytics";
-import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import type { SessionUser } from "./auth/session";
-import { getPreferences } from "./learner";
 
 /**
  * Stores the learner's own speech metrics for a session (one row per session,
- * learner-written under RLS). Camera observations are kept only for lessons
- * (`allowVision`, never exams) and only while the learner has opted in —
- * checked here and again by the RLS policy.
+ * learner-written under RLS). The app has no camera features: nothing visual
+ * is ever stored.
  */
 export async function saveSpeechAnalytics(
   user: SessionUser,
   sessionId: string,
   metrics: SpeechMetricsInput,
-  options: { allowVision?: boolean } = {},
 ): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  const vision =
-    options.allowVision && metrics.visionObservations
-      ? (await getPreferences(user))?.camera_analysis_enabled
-        ? metrics.visionObservations
-        : null
-      : null;
   const { error } = await supabase.from("speech_analytics").upsert(
     {
       session_id: sessionId,
@@ -39,7 +29,7 @@ export async function saveSpeechAnalytics(
       longest_pause_ms: metrics.longestPauseMs,
       avg_response_latency_ms: metrics.avgResponseLatencyMs,
       nudges_given: metrics.nudgesGiven,
-      vision_observations: vision as unknown as Json,
+      vision_observations: null,
     },
     { onConflict: "session_id" },
   );

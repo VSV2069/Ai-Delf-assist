@@ -1,5 +1,9 @@
 import type { LearningMaterialSeed } from "@/domain/materials";
 
+import { READING_BANK_A } from "./reading-bank-1";
+import { READING_BANK_B } from "./reading-bank-2";
+import { READING_BANK_C } from "./reading-bank-3";
+
 /** Reading practice: original texts with comprehension questions. */
 export const READING: LearningMaterialSeed[] = [
   {
@@ -182,4 +186,7 @@ export const READING: LearningMaterialSeed[] = [
       ],
     },
   },
+  ...READING_BANK_A,
+  ...READING_BANK_B,
+  ...READING_BANK_C,
 ];

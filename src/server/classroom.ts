@@ -30,8 +30,6 @@ export interface ClassroomData {
   avatar: AvatarKind;
   /** False when no AI provider is configured: the page shows an explicit state. */
   teacherAvailable: boolean;
-  /** The learner opted in to on-device camera observations (lessons only). */
-  cameraAnalysis: boolean;
 }
 
 const KIND_LABELS: Record<SessionDto["kind"], string> = {
@@ -95,7 +93,6 @@ export async function loadClassroom(
     expressions: expressionsOf(material?.content),
     avatar: preferredAvatar(),
     teacherAvailable: isAiConfigured(),
-    cameraAnalysis: session.kind !== "exam" && (preferences?.camera_analysis_enabled ?? false),
   };
 }
 

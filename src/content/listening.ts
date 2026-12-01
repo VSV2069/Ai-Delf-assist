@@ -1,5 +1,9 @@
 import type { LearningMaterialSeed } from "@/domain/materials";
 
+import { LISTENING_BANK_A } from "./listening-bank-1";
+import { LISTENING_BANK_B } from "./listening-bank-2";
+import { LISTENING_BANK_C } from "./listening-bank-3";
+
 /** Listening practice: original scripts, read by text-to-speech. */
 export const LISTENING: LearningMaterialSeed[] = [
   {
@@ -168,4 +172,7 @@ export const LISTENING: LearningMaterialSeed[] = [
       ],
     },
   },
+  ...LISTENING_BANK_A,
+  ...LISTENING_BANK_B,
+  ...LISTENING_BANK_C,
 ];

@@ -13,7 +13,7 @@ const STEPS = [
   {
     icon: Video,
     title: "Enter the classroom",
-    body: "Allow your microphone — the camera is optional. Choose a friendly teacher, a strict one or an official examiner.",
+    body: "Allow your microphone — no camera needed. Choose a friendly teacher, a strict one or an official examiner.",
   },
   {
     icon: Mic,

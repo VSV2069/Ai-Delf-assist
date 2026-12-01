@@ -13,6 +13,7 @@ const gemini: Extract<AiProvider, { name: "gemini" }> = {
     liveModel: "gemini-3.8-live",
     liveVoice: "Erinome",
     textModel: "gemini-3.8-flash",
+    textFallbackModel: "gemini-3.5-flash-lite",
     ttsModel: "gemini-3.8-flash-tts",
     ttsVoice: "Charon",
     baseUrl: undefined,
@@ -84,5 +85,35 @@ describe("textBackend", () => {
     );
     expect(openaiFactory).toHaveBeenCalledWith("o", undefined);
     expect(backend.model).toBe("live");
+  });
+});
+
+describe("geminiStructuredGenerator when the model is overloaded", () => {
+  it("answers with the real fallback model and reports which one answered", async () => {
+    const { ApiError: GeminiApiError } = await import("@google/genai");
+    const generateContent = vi.fn(async ({ model }: { model: string }) => {
+      if (model === "gemini-3.8-flash")
+        throw new GeminiApiError({ message: "overloaded", status: 503 });
+      return { text: JSON.stringify({ ok: true }) };
+    });
+    vi.doMock("./gemini", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("./gemini")>()),
+      geminiClient: () => ({ models: { generateContent } }),
+    }));
+    vi.resetModules();
+    const { geminiStructuredGenerator } = await import("./ai-text");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const used: string[] = [];
+    const generate = geminiStructuredGenerator(gemini.gemini, z.object({ ok: z.boolean() }), {
+      maxOutputTokens: 10,
+      timeoutMs: 10,
+      onModel: (model) => used.push(model),
+    });
+    await expect(
+      generate({ model: "gemini-3.8-flash", instructions: "i", input: "x" }),
+    ).resolves.toEqual({ ok: true });
+    expect(used).toEqual(["gemini-3.5-flash-lite"]);
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    vi.doUnmock("./gemini");
   });
 });

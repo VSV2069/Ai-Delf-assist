@@ -11,7 +11,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AssistantPanel } from "./assistant-panel";
 import { LiveClassroom } from "./live-classroom";
 import { currentCaption } from "./teacher-stage";
-import { useCamera } from "./use-camera";
 import { useClassroomShortcuts } from "./use-classroom-shortcuts";
 
 const turn = (overrides: Partial<TranscriptTurn>): TranscriptTurn => ({
@@ -56,14 +55,10 @@ function snapshot(overrides: Partial<ClassroomSnapshot> = {}): ClassroomSnapshot
     remoteStream: null,
     outOfBand: {},
     provider: "openai",
+    learnerTurnOpen: false,
     ...overrides,
   };
 }
-
-const fakeStream = () => {
-  const track = { stop: vi.fn(), kind: "video" };
-  return { stream: { getTracks: () => [track] } as unknown as MediaStream, track };
-};
 
 describe("AssistantPanel", () => {
   it("shows live metrics, used expressions and unclear words", () => {
@@ -99,47 +94,6 @@ describe("currentCaption", () => {
   it("returns the teacher's latest words", () => {
     expect(currentCaption(snapshot())).toBe("Bonjour ! Qu’avez-vous fait ?");
     expect(currentCaption(snapshot({ transcript: initialTranscriptState }))).toBeNull();
-  });
-});
-
-describe("useCamera", () => {
-  it("starts, stops and releases the stream on unmount", async () => {
-    const { stream, track } = fakeStream();
-    const { result, unmount } = renderHook(() => useCamera(async () => stream));
-    await act(() => result.current.start());
-    expect(result.current.state).toEqual({ status: "on", stream });
-    act(() => result.current.stop());
-    expect(track.stop).toHaveBeenCalledTimes(1);
-    await act(() => result.current.start());
-    unmount();
-    expect(track.stop).toHaveBeenCalledTimes(2);
-  });
-
-  it("releases a stream granted after unmount", async () => {
-    const { stream, track } = fakeStream();
-    let grant: (value: MediaStream) => void = () => {};
-    const { result, unmount } = renderHook(() =>
-      useCamera(() => new Promise<MediaStream>((resolve) => (grant = resolve))),
-    );
-    let pending: Promise<void> = Promise.resolve();
-    act(() => {
-      pending = result.current.start();
-    });
-    unmount();
-    grant(stream);
-    await pending;
-    expect(track.stop).toHaveBeenCalled();
-  });
-
-  it("reports errors with a code", async () => {
-    const { CameraError } = await import("@/lib/media/camera");
-    const { result } = renderHook(() =>
-      useCamera(async () => {
-        throw new CameraError("denied");
-      }),
-    );
-    await act(() => result.current.start());
-    expect(result.current.state).toEqual({ status: "error", code: "denied" });
   });
 });
 

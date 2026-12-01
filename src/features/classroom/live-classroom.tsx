@@ -1,14 +1,11 @@
 "use client";
 
-import { MessageSquareText, Sparkles, VideoOff } from "lucide-react";
-import { useRef, useState, useEffect } from "react";
+import { MessageSquareText, Sparkles } from "lucide-react";
+import { useRef, useState } from "react";
 
 import type { Expression } from "@/ai/analysis/expressions";
 import { MIN_SPEECH_SPEED } from "@/ai/conversation/controls";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CAMERA_ERROR_MESSAGES } from "@/lib/media/camera";
 import type { AvatarKind } from "@/lib/avatar/types";
 import type { ClassroomSnapshot } from "@/lib/realtime/session-controller";
 import type { TranscriptSyncStatus } from "@/lib/realtime/transcript-sync";
@@ -17,13 +14,9 @@ import { AssistantPanel } from "./assistant-panel";
 import { ControlBar } from "./control-bar";
 import { TeacherStage } from "./teacher-stage";
 import { TranscriptPanel } from "./transcript-panel";
-import { useCamera } from "./use-camera";
 import { useClassroomShortcuts, type Shortcut } from "./use-classroom-shortcuts";
 import { useLiveNotes } from "./use-live-notes";
-import { useVisionAnalysis } from "./use-vision";
-import { VisionIndicator } from "./vision-indicator";
 import { PRONUNCIATION_PURPOSE } from "@/ai/analysis/pronunciation";
-import type { VisionSummary } from "@/ai/analysis/vision";
 
 export type TeacherControl = "repeat_question" | "slow_down" | "explain";
 type PanelTab = "transcript" | "assistant";
@@ -45,12 +38,10 @@ export interface LiveClassroomProps {
   liveNotes: boolean;
   /** Pronunciation impressions on request (lessons only, never exams). */
   onPronunciationCheck?: () => void;
-  /** The learner opted in to on-device camera observations. */
-  cameraAnalysis?: boolean;
-  /** Receives the summary reader, so the lesson end can store it (with consent). */
-  onVisionReader?: (read: () => VisionSummary | null) => void;
   onToggleMute: () => void;
   onInterrupt: () => void;
+  /** "I've finished" (Gemini: the device decides when the learner's turn ends). */
+  onFinishedSpeaking?: () => void;
   onControl: (control: TeacherControl) => void;
   onEnd: () => void;
   /** The avatar plays the voice itself (Simli): mute the other playback. */
@@ -59,24 +50,12 @@ export interface LiveClassroomProps {
 
 /**
  * Live classroom: teacher stage (left), transcript + learning assistant
- * (right, swipeable tabs on phones), control bar (bottom). The camera is a
- * local self-view only and can be switched off at any time; voice continues.
+ * (right, swipeable tabs on phones), control bar (bottom). Voice only: the
+ * app never uses the learner's camera.
  */
 export function LiveClassroom(props: LiveClassroomProps) {
   const { snapshot } = props;
-  const camera = useCamera();
   const live = useLiveNotes(props.sessionId, snapshot.transcript.turns, props.liveNotes);
-  const [visionOn, setVisionOn] = useState(true);
-  const cameraStream = camera.state.status === "on" ? camera.state.stream : null;
-  const vision = useVisionAnalysis(
-    cameraStream,
-    Boolean(props.cameraAnalysis) && visionOn,
-    () => snapshot.transcript.learnerSpeaking,
-  );
-  const { onVisionReader } = props;
-  useEffect(() => {
-    onVisionReader?.(vision.summary);
-  }, [onVisionReader, vision.summary]);
   const [tab, setTab] = useState<PanelTab>("transcript");
   const [subtitles, setSubtitles] = useState(props.subtitlesDefault);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -90,7 +69,6 @@ export function LiveClassroom(props: LiveClassroomProps) {
       label: snapshot.muted ? "Unmute microphone" : "Mute microphone",
       run: props.onToggleMute,
     },
-    { key: "c", label: "Camera on / off", run: camera.toggle },
     {
       key: "r",
       label: "Ask to repeat the question",
@@ -105,6 +83,15 @@ export function LiveClassroom(props: LiveClassroomProps) {
       ? [{ key: "e", label: "Ask for an explanation", run: () => props.onControl("explain") }]
       : []),
     { key: "i", label: "Interrupt the teacher", run: () => teacherSpeaking && props.onInterrupt() },
+    ...(props.onFinishedSpeaking
+      ? [
+          {
+            key: "f",
+            label: "I’ve finished speaking (the teacher answers now)",
+            run: () => snapshot.learnerTurnOpen && props.onFinishedSpeaking?.(),
+          },
+        ]
+      : []),
     { key: "t", label: "Subtitles on / off", run: () => setSubtitles((value) => !value) },
     { key: "?", label: "Show these shortcuts", run: () => setHelpOpen(true) },
   ];
@@ -135,27 +122,8 @@ export function LiveClassroom(props: LiveClassroomProps) {
             snapshot={snapshot}
             teacherName={props.teacherName}
             showSubtitles={subtitles}
-            cameraStream={cameraStream}
             warning={props.warning}
           />
-          {props.cameraAnalysis && cameraStream ? (
-            <VisionIndicator
-              state={vision.state}
-              on={visionOn}
-              onToggle={() => setVisionOn((value) => !value)}
-            />
-          ) : null}
-          {camera.state.status === "error" ? (
-            <Alert variant="warning">
-              <VideoOff aria-hidden />
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{CAMERA_ERROR_MESSAGES[camera.state.code]}</span>
-                <Button size="sm" variant="ghost" onClick={camera.stop}>
-                  Dismiss
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
         </div>
 
         <Tabs
@@ -222,8 +190,6 @@ export function LiveClassroom(props: LiveClassroomProps) {
 
       <ControlBar
         muted={snapshot.muted}
-        cameraOn={camera.state.status === "on"}
-        cameraStarting={camera.state.status === "starting"}
         subtitlesOn={subtitles}
         teacherSpeaking={teacherSpeaking}
         canExplain={props.canExplain}
@@ -232,16 +198,13 @@ export function LiveClassroom(props: LiveClassroomProps) {
         helpOpen={helpOpen}
         onHelpOpenChange={setHelpOpen}
         onToggleMute={props.onToggleMute}
-        onToggleCamera={camera.toggle}
         onToggleSubtitles={() => setSubtitles((value) => !value)}
         onRepeat={() => props.onControl("repeat_question")}
         onSlower={() => props.onControl("slow_down")}
         onExplain={() => props.onControl("explain")}
         onInterrupt={props.onInterrupt}
-        onEnd={() => {
-          camera.stop();
-          props.onEnd();
-        }}
+        onFinishedSpeaking={snapshot.learnerTurnOpen ? props.onFinishedSpeaking : undefined}
+        onEnd={props.onEnd}
       />
     </div>
   );

@@ -24,6 +24,8 @@ import { getOwnSession } from "./sessions";
 export function preferredAvatar(env: ServerEnv = getServerEnv()): AvatarKind {
   if (env.AVATAR_PROVIDER === "simli" && env.SIMLI_API_KEY && env.SIMLI_FACE_ID) return "simli";
   // "none" and the not-yet-supported "tavus" use the built-in animated teacher.
+  // The photorealistic portrait becomes the default once its asset is added
+  // (public/avatar/camille.{webp,json}, from `npm run avatar:landmarks`).
   return "three_d";
 }
 

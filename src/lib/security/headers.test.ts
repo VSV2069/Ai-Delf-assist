@@ -28,7 +28,8 @@ describe("content security policy", () => {
   it("is strict by default in production", () => {
     const policy = directives(contentSecurityPolicy(production));
     expect(policy.get("default-src")).toEqual(["'self'"]);
-    expect(policy.get("script-src")).toEqual(["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"]);
+    // No Wasm since the camera analysis was removed.
+    expect(policy.get("script-src")).toEqual(["'self'", "'unsafe-inline'"]);
     // The browser talks to our origin and to OpenAI's SDP endpoint only — never Supabase.
     // OpenAI Realtime (WebRTC SDP) and Gemini Live (WebSocket, wss only) — nothing else.
     expect(policy.get("connect-src")).toEqual([
@@ -145,7 +146,7 @@ describe("security headers", () => {
     const permissions = securityHeaders(production).find(
       (header) => header.key === "Permissions-Policy",
     )!.value;
-    expect(permissions).toContain("camera=(self)");
+    expect(permissions).toContain("camera=()");
     expect(permissions).toContain("microphone=(self)");
     expect(permissions).toContain("geolocation=()");
   });

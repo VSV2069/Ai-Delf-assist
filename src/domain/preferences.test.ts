@@ -10,7 +10,6 @@ const valid = {
   pauseNudgeSeconds: 8,
   pauseHelpSeconds: 20,
   storeTranscripts: false,
-  cameraAnalysisEnabled: false,
   dataRetentionDays: 30,
 } as const;
 

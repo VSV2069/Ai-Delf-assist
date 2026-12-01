@@ -1,7 +1,7 @@
 "use client";
 
-import { Mic, Video, WifiOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Mic, WifiOff } from "lucide-react";
+import { useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,28 +11,6 @@ import type { ClassroomSnapshot } from "@/lib/realtime/session-controller";
 import { cn } from "@/lib/utils/cn";
 
 import { TeacherAvatar } from "./teacher-avatar";
-
-function SelfView({ stream }: { stream: MediaStream }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.srcObject = stream;
-    return () => {
-      video.srcObject = null;
-    };
-  }, [stream]);
-  return (
-    <video
-      ref={ref}
-      muted
-      autoPlay
-      playsInline
-      aria-label="Your camera preview, visible only to you"
-      className="size-full -scale-x-100 object-cover"
-    />
-  );
-}
 
 /** The teacher's most recent words, for on-stage subtitles. */
 export function currentCaption(snapshot: ClassroomSnapshot): string | null {
@@ -46,7 +24,6 @@ export function TeacherStage({
   snapshot,
   teacherName,
   showSubtitles,
-  cameraStream,
   warning,
   onAvatarOwnsAudio,
 }: {
@@ -55,7 +32,6 @@ export function TeacherStage({
   snapshot: ClassroomSnapshot;
   teacherName: string;
   showSubtitles: boolean;
-  cameraStream: MediaStream | null;
   warning: string | null;
   onAvatarOwnsAudio?: (owns: boolean) => void;
 }) {
@@ -79,15 +55,6 @@ export function TeacherStage({
       aria-label="Classroom stage"
       className="relative flex min-h-[22rem] flex-col items-center justify-center gap-5 overflow-hidden rounded-3xl border bg-[radial-gradient(120%_90%_at_50%_0%,var(--brand-soft)_0%,var(--card)_60%)] px-6 pt-10 pb-24 lg:min-h-[30rem]"
     >
-      <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-        {cameraStream ? (
-          <Badge variant="outline" className="gap-1.5 bg-card/90" role="status">
-            <span className="size-2 rounded-full bg-destructive" aria-hidden />
-            <Video aria-hidden /> Camera on · only you see it
-          </Badge>
-        ) : null}
-      </div>
-
       {snapshot.phase === "reconnecting" ? (
         <Alert variant="warning" className="max-w-sm">
           <WifiOff aria-hidden />
@@ -145,18 +112,11 @@ export function TeacherStage({
           data-testid="subtitles"
           className={cn(
             "absolute inset-x-4 bottom-4 mx-auto max-w-xl rounded-xl bg-foreground/80 px-4 py-2 text-center text-sm leading-relaxed text-background transition-opacity sm:text-base",
-            cameraStream && "sm:right-48",
             !transcript.teacherSpeaking && "opacity-70",
           )}
         >
           {caption}
         </p>
-      ) : null}
-
-      {cameraStream ? (
-        <div className="absolute top-4 right-4 aspect-[4/3] w-24 overflow-hidden rounded-xl bg-muted shadow-floating ring-1 ring-border sm:top-auto sm:bottom-4 sm:w-40">
-          <SelfView stream={cameraStream} />
-        </div>
       ) : null}
     </section>
   );

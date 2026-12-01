@@ -32,7 +32,6 @@ export const preferencesSchema = z
     pauseNudgeSeconds: z.number().int().min(3).max(60),
     pauseHelpSeconds: z.number().int().min(5).max(120),
     storeTranscripts: z.boolean(),
-    cameraAnalysisEnabled: z.boolean(),
     dataRetentionDays: z.number().int().min(7).max(3650).nullable(),
   })
   .refine((prefs) => prefs.pauseHelpSeconds > prefs.pauseNudgeSeconds, {
@@ -52,7 +51,8 @@ export function toPreferencesRow(prefs: z.output<typeof preferencesSchema>) {
     pause_nudge_seconds: prefs.pauseNudgeSeconds,
     pause_help_seconds: prefs.pauseHelpSeconds,
     store_transcripts: prefs.storeTranscripts,
-    camera_analysis_enabled: prefs.cameraAnalysisEnabled,
+    // The app has no camera features; the column stays off.
+    camera_analysis_enabled: false,
     data_retention_days: prefs.dataRetentionDays,
   };
 }

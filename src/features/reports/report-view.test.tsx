@@ -96,35 +96,9 @@ describe("camera observations", () => {
     nudgesGiven: 0,
   };
 
-  it("shows neutral sentences only when a summary was stored", () => {
-    const { rerender } = render(<ReportView report={report} analytics={analytics} level="B1" />);
+  it("has no camera section (the app never uses the camera)", () => {
+    render(<ReportView report={report} analytics={analytics} level="B1" />);
     expect(screen.queryByText("Camera observations")).not.toBeInTheDocument();
-    rerender(
-      <ReportView
-        report={report}
-        analytics={{
-          ...analytics,
-          visionObservations: {
-            version: 1,
-            measuredSeconds: 300,
-            inFramePercent: 70,
-            partlyOutPercent: 5,
-            awayFromScreenPercent: 10,
-            mouthMovementWhileSpeakingPercent: null,
-          },
-        }}
-        level="B1"
-      />,
-    );
-    expect(screen.getByText("Camera observations")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Your face was outside the camera frame for about 30 % of the measured time.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/never feelings or personality, and never used for any score/),
-    ).toBeInTheDocument();
   });
 });
 

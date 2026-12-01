@@ -23,6 +23,7 @@ const task: WritingContent = {
     { fr: "On va", en: "We’re going to" },
     { fr: "Réponds-moi", en: "Reply to me" },
   ],
+  modelAnswerFr: "Salut ! Je t’invite à mon anniversaire samedi chez moi. Réponds-moi vite !",
 };
 
 /** Synthetic learner text written for these tests. */

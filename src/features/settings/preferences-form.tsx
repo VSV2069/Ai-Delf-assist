@@ -43,7 +43,6 @@ export type PreferencesValues = {
   pauseNudgeSeconds: number;
   pauseHelpSeconds: number;
   storeTranscripts: boolean;
-  cameraAnalysisEnabled: boolean;
   dataRetentionDays: number | null;
 };
 
@@ -237,8 +236,8 @@ export function PreferencesForm({ initial }: { initial: PreferencesValues }) {
             <ShieldCheck className="size-4 text-brand" aria-hidden="true" /> Privacy
           </CardTitle>
           <CardDescription>
-            Raw audio and video are never stored. These choices are enforced by the database, not
-            just the app.
+            Raw audio is never stored, and the app never uses your camera. These choices are
+            enforced by the database, not just the app.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -248,12 +247,6 @@ export function PreferencesForm({ initial }: { initial: PreferencesValues }) {
               description="Needed for reports that quote what you said and for your session history. When off, transcripts are not saved."
               checked={values.storeTranscripts}
               onCheckedChange={(checked) => set("storeTranscripts", checked)}
-            />
-            <ToggleRow
-              label="Camera observations"
-              description="Simple on-device measurements (such as staying in frame) added to your report. Video never leaves your device and is never used for scoring."
-              checked={values.cameraAnalysisEnabled}
-              onCheckedChange={(checked) => set("cameraAnalysisEnabled", checked)}
             />
           </div>
           <FormField

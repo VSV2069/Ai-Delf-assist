@@ -13,7 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,6 @@ import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
 import type { Expression } from "@/ai/analysis/expressions";
 import type { AvatarKind } from "@/lib/avatar/types";
 import { PRONUNCIATION_PURPOSE, pronunciationInstructions } from "@/ai/analysis/pronunciation";
-import type { VisionSummary } from "@/ai/analysis/vision";
 import { computeSpeechMetrics } from "@/ai/analysis/speech-metrics";
 import { controlInstruction } from "@/ai/conversation/controls";
 import { CEFR_LEVELS, type CefrLevel } from "@/domain/cefr";
@@ -57,8 +56,6 @@ export interface ClassroomProps {
   expressions?: readonly Expression[];
   /** Avatar chosen by the server for this deployment. */
   avatar?: AvatarKind;
-  /** On-device camera observations (learner opted in). */
-  cameraAnalysis?: boolean;
   /** Provider data-use notice to show before joining (e.g. Gemini free tier). */
   dataUseNotice?: string | null;
 }
@@ -113,14 +110,8 @@ export function Classroom({
   supportLanguage,
   expressions = [],
   avatar = "three_d",
-  cameraAnalysis = false,
   dataUseNotice = null,
 }: ClassroomProps) {
-  /** Reads the on-device camera summary from the live view at the end. */
-  const visionSummaryRef = useRef<(() => VisionSummary | null) | null>(null);
-  const setVisionReader = useCallback((read: () => VisionSummary | null) => {
-    visionSummaryRef.current = read;
-  }, []);
   // Construction is pure (no browser APIs), so it is safe during render; the
   // audio element is created on first connect, after the learner clicked "Join".
   const [controller] = useState(() => {
@@ -223,7 +214,6 @@ export function Classroom({
     await sync.flush();
     const result = await completeSessionAction(session.id, {
       ...metrics,
-      visionObservations: cameraAnalysis ? (visionSummaryRef.current?.() ?? null) : null,
     });
     if (!result.ok) {
       setFinish({ state: "error", message: result.message });
@@ -302,8 +292,6 @@ export function Classroom({
         subtitlesDefault={subtitlesEnabled}
         canExplain={session.mode !== "examiner"}
         liveNotes={session.kind !== "exam" && session.mode !== "examiner"}
-        cameraAnalysis={cameraAnalysis}
-        onVisionReader={setVisionReader}
         onPronunciationCheck={
           // Needs an out-of-band answer from the realtime model (OpenAI only).
           session.kind !== "exam" && session.mode !== "examiner" && snapshot.provider !== "gemini"
@@ -316,6 +304,7 @@ export function Classroom({
         }
         onToggleMute={() => controller.setMuted(!snapshot.muted)}
         onInterrupt={() => controller.interrupt()}
+        onFinishedSpeaking={() => controller.finishSpeaking()}
         onControl={applyControl}
         onEnd={() => void endLesson()}
       />

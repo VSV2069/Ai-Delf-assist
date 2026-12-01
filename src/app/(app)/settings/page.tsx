@@ -47,7 +47,6 @@ async function SettingsContent() {
           pauseNudgeSeconds: prefs?.pause_nudge_seconds ?? 8,
           pauseHelpSeconds: prefs?.pause_help_seconds ?? 20,
           storeTranscripts: prefs?.store_transcripts ?? true,
-          cameraAnalysisEnabled: prefs?.camera_analysis_enabled ?? false,
           dataRetentionDays: prefs?.data_retention_days ?? null,
         }}
       />

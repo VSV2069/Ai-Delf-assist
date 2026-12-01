@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   CheckCircle2,
+  CircleCheck,
   CircleStop,
   ClipboardCheck,
   FileText,
@@ -111,6 +112,8 @@ export function ExamRunner({
     return instance;
   });
   const [sync] = useState(() => new TranscriptSync({ sessionId, enabled: storeTranscripts }));
+  // The renderer actually shown (fallbacks included), for an honest label.
+  const [avatarKind, setAvatarKind] = useState(avatar);
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -594,6 +597,7 @@ export function ExamRunner({
             speaking={snapshot.transcript.teacherSpeaking}
             listening={snapshot.transcript.learnerSpeaking}
             interruptions={0}
+            onKindChange={setAvatarKind}
             onOwnsAudioChange={(owns) => controller.setTeacherAudioMuted(owns)}
           />
           <div className="space-y-1 text-center">
@@ -601,7 +605,7 @@ export function ExamRunner({
               {EXAMINER_NAME} <span className="text-muted-foreground">· AI, not a real person</span>
             </p>
             <Badge variant="outline">
-              {AVATAR_LABELS[avatar === "simli" ? "simli" : "three_d"].badge}
+              {AVATAR_LABELS[avatarKind].badge}
             </Badge>
           </div>
           <p role="status" className="text-sm text-muted-foreground">
@@ -658,6 +662,11 @@ export function ExamRunner({
         >
           {snapshot.muted ? <MicOff /> : <Mic />} {snapshot.muted ? "Unmute" : "Mute"}
         </Button>
+        {snapshot.learnerTurnOpen ? (
+          <Button variant="brand" onClick={() => controller.finishSpeaking()}>
+            <CircleCheck /> I’ve finished
+          </Button>
+        ) : null}
         <Button
           variant="secondary"
           onClick={() => {

@@ -10,7 +10,7 @@
 // the demo forgets everything. No real AI runs: joining a live lesson needs a
 // real OpenAI key, and the demo says so instead of faking a teacher.
 // ─────────────────────────────────────────────────────────────────────────────
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -186,15 +186,6 @@ async function seed() {
 }
 
 async function main() {
-  // MediaPipe assets for the optional camera observations (downloads the model once).
-  const vendor = spawnSync(process.execPath, ["scripts/vendor-mediapipe.mjs"], {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
-  if (vendor.status !== 0) {
-    console.warn("Camera observations unavailable: the MediaPipe assets could not be prepared.");
-  }
-
   run(
     "Test stand-in",
     [join(ROOT, "node_modules/tsx/dist/cli.mjs"), "tests/e2e/mock-supabase.mjs"],

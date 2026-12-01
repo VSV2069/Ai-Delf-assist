@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <h2>The short version</h2>
         <ul>
           <li>We do not store recordings of your voice. Audio is streamed, not saved.</li>
-          <li>Your camera is optional. Video is processed on your device and never uploaded.</li>
+          <li>We never use your camera. The lessons and exams are voice only.</li>
           <li>You choose whether transcripts are kept. You can delete everything at any time.</li>
           <li>We never infer emotions, personality or other sensitive traits from your face.</li>
           <li>We do not sell your data and we do not use advertising trackers.</li>
@@ -105,18 +105,10 @@ export default function PrivacyPage() {
       </section>
 
       <section>
-        <h2>Your camera</h2>
+        <h2>No camera</h2>
         <p>
-          The camera is never required. If you switch it on, the video stays in your browser: it
-          shows your own preview and, only if you opt in, powers simple on-device measurements —
-          whether your face is in the frame, roughly where you are facing, and whether your lips
-          move while you speak. They run in your browser with Google’s open-source MediaPipe model,
-          which we serve ourselves; its built-in usage logging is blocked, so no image, measurement
-          or log leaves your device during analysis. Only a few aggregated, neutral percentages (for
-          example “face in frame 92 % of the time”) can be saved with a lesson report. We never read
-          expressions, and nothing about your feelings, attention or personality is inferred. Camera
-          measurements are never used in exams or for any score, and you can switch them off
-          instantly during a lesson.
+          The app never asks for or uses your camera. Lessons and exam simulations are voice only,
+          and nothing about your face, feelings, attention or personality is ever inferred.
         </p>
       </section>
 
@@ -150,7 +142,7 @@ export default function PrivacyPage() {
             <strong>Avatar provider</strong> — the default animated teacher is drawn in your browser
             and sends nothing anywhere. When a realistic video teacher is enabled, the provider
             receives your teacher’s generated audio to animate the face. It does not receive your
-            voice or your camera.
+            voice.
           </li>
         </ul>
       </section>
@@ -174,7 +166,6 @@ export default function PrivacyPage() {
         <h2>Your controls</h2>
         <ul>
           <li>Turn transcript storage on or off at any time.</li>
-          <li>Opt in or out of camera measurements.</li>
           <li>Choose how long conversation transcripts are kept.</li>
           <li>Delete all your learning data, or your whole account.</li>
         </ul>

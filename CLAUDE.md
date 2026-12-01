@@ -125,7 +125,7 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - Media is owned by `RealtimeSessionController`: every exit path calls `end()`, which
   stops the microphone. `RealtimeConnection` never stops tracks it did not create.
 - Low-confidence ASR spans (`overlapsLowConfidence`) and turns without logprobs are
-  never reported as learner mistakes: unknown confidence is `lowConfidenceSpans: null`
+  never reported as learner mistakes (sole exception: labelled Gemini reports, see below): unknown confidence is `lowConfidenceSpans: null`
   (never `[]`), and corrections go through `isSafeToCorrect()`. Fixtures are synthetic
   and labelled as such; give "clearly heard" fixture turns synthetic logprobs.
 - Live notes (`/api/sessions/:id/analyze-turn`) are lessons-only, shown not stored, and
@@ -134,12 +134,10 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 - The classroom (`src/features/classroom`) starts transcript sync only after the session
   is confirmed `active`; with `store_transcripts` off it sends nothing. Ended sessions
   render inside the same `<Classroom>` component so `refresh()` keeps client state.
-- The camera is a local self-view (`useCamera`): never add video tracks to the
-  realtime connection, never upload frames. Camera off must never affect the voice.
-- Camera observations (`useVisionAnalysis`, `vision.worker.ts`): consent + lessons only,
-  landmark geometry only (no blendshapes), neutral sentences, aggregate shares stored via
-  `saveSpeechAnalytics({ allowVision })`. Keep `restrictToOrigin` in the worker and the
-  vendored, checksum-pinned assets (`npm run vendor:mediapipe`).
+- The app never uses the camera (removed at the owner's request): `Permissions-Policy`
+  is `camera=()`. Don't add a camera, self-view or video analysis back without the owner.
+  `speech_analytics.vision_observations` is always written `null`;
+  `user_preferences.camera_analysis_enabled` is always `false` (legacy columns).
 - Avatars (`TeacherAvatar`, `src/lib/avatar`): keep the honest labels (`AVATAR_LABELS`)
   and the fallback chain; Simli keys stay server-side (`/api/avatar/session`). The 3D
   teacher is an original design — don't model it on an existing character.
@@ -158,8 +156,12 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
   (`gemini-connection.ts`), not the SDK; server messages are translated into the existing
   events by the pure `GeminiEventTranslator` — keep `gemini-protocol.test.ts` typed against
   the SDK.
-- Gemini transcripts have no confidence: keep them "unknown" (never mistakes). Features that
+- Gemini transcripts have no confidence: they stay "unknown" (`lowConfidenceSpans: null`).
+  Reports may correct them only through `validateFeedback({ unverifiedTranscript: true })`
+  (≥ 2 words, verbatim, labelled in the report); live notes never run on them. Features that
   need OpenAI-only capabilities (out-of-band answers) must check `snapshot.provider`.
+- Gemini turn-taking is decided on the device (automatic VAD disabled in the token):
+  `activityStart` on speech, `activityEnd` after `TURN_END_SILENCE_MS` or "I've finished".
 - Free tier data use must stay disclosed (`aiDisclosure()`); `GEMINI_BILLING=paid` only when
   billing is really on. Gemini E2E: `npm run test:e2e:gemini` (stand-in + `routeWebSocket`).
 
@@ -199,6 +201,11 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 
 - Content lives in `src/content/*`, validated by `src/domain/materials.ts`; reseed with
   `npm run db:seed:generate`. Texts and recordings are original practice material.
+- Practice test banks (`src/content/*-bank-*.ts`, built with `bank-helpers.ts`): 50 tests
+  per area (reading, listening, writing), every level. `spreadAnswers()` places the right
+  option; answer keys and writing model answers stay closed (`<details>`) until the
+  learner opens them. Model answers are never sent to the AI. `seed-sql.test.ts` checks
+  counts, answer spread and that each model answer fits its own word range.
 - Self-study answers are checked on the device; writing feedback is validated
   (`validateWriting`) and never stored; TTS only on request (`/api/learn/audio`).
 - Pronunciation recordings stay in memory on the device and release the microphone.
@@ -254,8 +261,8 @@ npm run db:seed:generate  # regenerate supabase/seed.sql from src/content
 ## Privacy & safety invariants
 
 - No raw audio/video persisted by default; transcripts only if `store_transcripts`.
-- Camera analysis: local, opt-in, neutral observations only; never emotion/personality
-  inference; never used for exam scoring.
+- No camera: the app requests audio only. If video ever returns: local, opt-in, neutral
+  observations only; never emotion/personality inference; never used for exam scoring.
 - Low-confidence ASR spans are never reported as learner mistakes.
 - RLS on every table; the Supabase secret key is used only server-side to write
   AI-generated results and to delete accounts.

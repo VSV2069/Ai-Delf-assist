@@ -13,7 +13,7 @@ import { ApiError } from "./http";
  */
 export function geminiClient(
   apiKey: string,
-  options: { baseUrl?: string; timeoutMs?: number } = {},
+  options: { baseUrl?: string; timeoutMs?: number; retries?: number } = {},
 ): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
@@ -21,8 +21,27 @@ export function geminiClient(
       apiVersion: GEMINI_LIVE_API_VERSION,
       timeout: options.timeoutMs ?? 30_000,
       ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+      // "Model overloaded" (503) and quota bursts (429) are common on the free
+      // tier and usually pass within seconds (SDK HttpRetryOptions).
+      ...(options.retries
+        ? {
+            retryOptions: {
+              attempts: options.retries + 1,
+              initialDelay: 2,
+              maxDelay: 12,
+              httpStatusCodes: RETRYABLE_STATUSES,
+            },
+          }
+        : {}),
     },
   });
+}
+
+/** Statuses worth retrying (and, for reports, trying the fallback model on). */
+export const RETRYABLE_STATUSES = [429, 500, 503, 504];
+
+export function isRetryableGeminiError(error: unknown): boolean {
+  return error instanceof GeminiApiError && RETRYABLE_STATUSES.includes(error.status);
 }
 
 type Scope = "realtime" | "evaluation" | "audio";

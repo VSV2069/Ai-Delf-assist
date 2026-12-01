@@ -3,6 +3,7 @@
 import {
   CircleStop,
   Hand,
+  CircleCheck,
   Keyboard,
   Lightbulb,
   Mic,
@@ -10,8 +11,6 @@ import {
   Repeat,
   Snail,
   Subtitles,
-  Video,
-  VideoOff,
 } from "lucide-react";
 import type * as React from "react";
 
@@ -56,8 +55,6 @@ function ControlButton({
 
 export interface ControlBarProps {
   muted: boolean;
-  cameraOn: boolean;
-  cameraStarting: boolean;
   subtitlesOn: boolean;
   teacherSpeaking: boolean;
   canExplain: boolean;
@@ -66,12 +63,13 @@ export interface ControlBarProps {
   helpOpen: boolean;
   onHelpOpenChange: (open: boolean) => void;
   onToggleMute: () => void;
-  onToggleCamera: () => void;
   onToggleSubtitles: () => void;
   onRepeat: () => void;
   onSlower: () => void;
   onExplain: () => void;
   onInterrupt: () => void;
+  /** Shown while the learner's turn is open (Gemini): answer now. */
+  onFinishedSpeaking?: () => void;
   onEnd: () => void;
 }
 
@@ -89,15 +87,6 @@ export function ControlBar(props: ControlBarProps) {
         variant={props.muted ? "secondary" : "outline"}
         icon={props.muted ? <MicOff /> : <Mic />}
         onClick={props.onToggleMute}
-      />
-      <ControlButton
-        label={props.cameraOn ? "Camera off" : "Camera"}
-        shortcut="c"
-        aria-pressed={props.cameraOn}
-        variant="outline"
-        loading={props.cameraStarting}
-        icon={props.cameraOn ? <VideoOff /> : <Video />}
-        onClick={props.onToggleCamera}
       />
       <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
       <ControlButton
@@ -122,6 +111,15 @@ export function ControlBar(props: ControlBarProps) {
           variant="secondary"
           icon={<Lightbulb />}
           onClick={props.onExplain}
+        />
+      ) : null}
+      {props.onFinishedSpeaking ? (
+        <ControlButton
+          label="I’ve finished"
+          shortcut="f"
+          variant="brand"
+          icon={<CircleCheck />}
+          onClick={props.onFinishedSpeaking}
         />
       ) : null}
       {props.teacherSpeaking ? (

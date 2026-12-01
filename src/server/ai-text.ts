@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { AiProvider, requireGemini } from "@/lib/env/server";
 
-import { geminiClient, toGeminiProviderError } from "./gemini";
+import { geminiClient, isRetryableGeminiError, toGeminiProviderError } from "./gemini";
 import type { ApiError } from "./http";
 import { toProviderError } from "./openai-errors";
 
@@ -75,15 +75,19 @@ function simplify(node: unknown): unknown {
 export function geminiStructuredGenerator<T>(
   gemini: ReturnType<typeof requireGemini>,
   schema: z.ZodType<T>,
-  options: StructuredOptions,
+  options: StructuredOptions & {
+    /** Reports which model actually answered (the fallback after overloads). */
+    onModel?: (model: string) => void;
+  },
 ): StructuredGenerator<T> {
   const client = geminiClient(gemini.apiKey, {
     baseUrl: gemini.baseUrl,
     timeoutMs: options.timeoutMs,
+    retries: 2,
   });
   const responseJsonSchema = toGeminiJsonSchema(schema);
-  return async ({ model, instructions, input }) => {
-    const response = await client.models.generateContent({
+  const call = (model: string, instructions: string, input: string, primary: boolean) =>
+    client.models.generateContent({
       model,
       contents: input,
       config: {
@@ -91,10 +95,25 @@ export function geminiStructuredGenerator<T>(
         responseMimeType: "application/json",
         responseJsonSchema,
         maxOutputTokens: options.maxOutputTokens,
-        // Gemini 3.8 Flash supports low/medium/high (not minimal).
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        // Gemini 3.8 Flash supports low/medium/high (not minimal); the fallback
+        // uses its own default thinking.
+        ...(primary ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
       },
     });
+  return async ({ model, instructions, input }) => {
+    let response: Awaited<ReturnType<typeof call>>;
+    try {
+      response = await call(model, instructions, input, true);
+      options.onModel?.(model);
+    } catch (error) {
+      // Still overloaded after the retries: a real, smaller Gemini model answers
+      // instead (recorded as the report's model — never a simulated report).
+      const fallback = gemini.textFallbackModel;
+      if (!isRetryableGeminiError(error) || !fallback || fallback === model) throw error;
+      console.error("[evaluation] gemini overloaded, using the fallback model");
+      response = await call(fallback, instructions, input, false);
+      options.onModel?.(fallback);
+    }
     const text = response.text;
     if (!text) return null;
     try {
@@ -123,11 +142,19 @@ export function textBackend<T>(
 ): TextBackend<T> {
   if (provider.name === "gemini") {
     const gemini = provider.gemini;
+    let used = gemini.textModel;
     return {
       generate: (
-        factories.gemini ?? ((config) => geminiStructuredGenerator(config, schema, options))
+        factories.gemini ??
+        ((config) =>
+          geminiStructuredGenerator(config, schema, {
+            ...options,
+            onModel: (model) => (used = model),
+          }))
       )(gemini),
-      model: gemini.textModel,
+      get model() {
+        return used;
+      },
       toError: (error) => toGeminiProviderError(error, "evaluation"),
     };
   }

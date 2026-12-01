@@ -81,6 +81,39 @@ test("the hub lists every area; grammar and reading are checked on the device", 
   await audit(page, "reading", /Learning Center/);
 });
 
+test("test banks: 50 per area, answers and model answers closed until asked", async ({ page }) => {
+  await signUpOnboarded(page, "Aline");
+  for (const area of ["reading", "listening", "writing"]) {
+    await page.goto(`/learn/${area}`);
+    await expect(page.getByText("50 activities · Jump to")).toBeVisible();
+  }
+  // Writing list → jump to C2 → a task with a hidden model answer.
+  await page
+    .getByRole("navigation", { name: "Jump to a level" })
+    .getByRole("link", { name: /^C2/ })
+    .click();
+  await expect(page).toHaveURL(/#level-C2$/);
+  await page.goto("/learn/writing/a1-carte-postale-vacances");
+  const model = page.getByTestId("model-answer");
+  await expect(model.getByText(/Je suis à Biarritz/)).toBeHidden();
+  await model.getByText("Show a model answer").click();
+  await expect(model.getByText(/Je suis à Biarritz/)).toBeVisible();
+  await expect(
+    model.getByText("One possible answer, written for this app.", { exact: false }),
+  ).toBeVisible();
+  await audit(page, "writing with model answer", /Learning Center/);
+
+  // Reading: the answer key is closed, then shows the right option of each question.
+  await page.goto("/learn/reading/a1-carte-postale-nice");
+  const key = page.getByTestId("answer-key");
+  await expect(key.getByText(/Avec ses parents/)).toBeHidden();
+  await key.getByText("Show answers").click();
+  await expect(key.getByText(/Avec ses parents/)).toBeVisible();
+  await expect(key.getByText(/Au marché aux fleurs/)).toBeVisible();
+  await expect(key.getByText("Hide answers")).toBeVisible();
+  await audit(page, "reading with answer key", /Learning Center/);
+});
+
 test("listening: AI-voiced recording on request, transcript after the answers", async ({
   page,
 }) => {

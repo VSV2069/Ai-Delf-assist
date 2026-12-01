@@ -64,6 +64,11 @@ export interface ClassroomSnapshot {
   outOfBand: Readonly<Record<string, OutOfBandState>>;
   /** Voice provider chosen by the server (null until credentials arrive). */
   provider: BrowserRealtimeCredentials["provider"] | null;
+  /**
+   * The learner's turn is open and the device decides when it ends (Gemini):
+   * offer "I've finished" so the teacher answers without waiting for silence.
+   */
+  learnerTurnOpen: boolean;
 }
 
 export type OutOfBandState =
@@ -135,6 +140,7 @@ export class RealtimeSessionController {
     remoteStream: null,
     outOfBand: {},
     provider: null,
+    learnerTurnOpen: false,
   };
   private teacherAudioMuted = false;
   private pauseTimer: ReturnType<typeof setInterval> | null = null;
@@ -224,6 +230,12 @@ export class RealtimeSessionController {
     this.update({ outOfBand: { ...this.snapshot.outOfBand, [purpose]: state } });
   }
 
+  /** "I've finished": the teacher answers now instead of waiting for silence. */
+  finishSpeaking(): boolean {
+    if (this.snapshot.phase !== "live") return false;
+    return this.connection?.endTurn?.() ?? false;
+  }
+
   /** Stops the teacher mid-sentence (manual interrupt). */
   interrupt(): void {
     const responseId = this.snapshot.transcript.activeResponseId ?? undefined;
@@ -268,7 +280,7 @@ export class RealtimeSessionController {
     this.connection?.close();
     this.connection = null;
     this.releaseMicrophone();
-    this.update({ phase: "ended" });
+    this.update({ phase: "ended", learnerTurnOpen: false });
   }
 
   /**
@@ -314,7 +326,7 @@ export class RealtimeSessionController {
           type: speaking ? "learner_started" : "learner_stopped",
           at: this.now(),
         });
-        if (pause !== this.snapshot.pause) this.update({ pause });
+        this.update({ pause, learnerTurnOpen: speaking });
       },
       onEvent: (event) => {
         if (generation === this.generation) this.handleEvent(event);
@@ -371,6 +383,7 @@ export class RealtimeSessionController {
     const generation = ++this.generation;
     this.update({
       phase: "reconnecting",
+      learnerTurnOpen: false,
       reconnectAttempts: attempts + 1,
       transcript: {
         ...this.snapshot.transcript,

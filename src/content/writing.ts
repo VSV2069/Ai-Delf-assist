@@ -1,5 +1,9 @@
 import type { LearningMaterialSeed } from "@/domain/materials";
 
+import { WRITING_BANK_A } from "./writing-bank-1";
+import { WRITING_BANK_B } from "./writing-bank-2";
+import { WRITING_BANK_C } from "./writing-bank-3";
+
 /** Writing practice: original tasks with AI feedback. */
 export const WRITING: LearningMaterialSeed[] = [
   {
@@ -29,6 +33,8 @@ export const WRITING: LearningMaterialSeed[] = [
         { fr: "On va + infinitif", en: "We’re going to…" },
         { fr: "Réponds-moi avant…", en: "Let me know before…" },
       ],
+      modelAnswerFr:
+        "Salut Hugo !\nSamedi 14 juin, je fête mon anniversaire et je t’invite ! La fête commence à 19 heures chez moi, 12 rue des Lilas. On va manger un grand gâteau au chocolat, écouter de la musique et danser dans le jardin s’il fait beau. Tu peux venir avec ta sœur, si tu veux. Apporte seulement ta bonne humeur !\nRéponds-moi avant jeudi, s’il te plaît, pour savoir combien de pizzas commander.\nÀ bientôt,\nClara",
     },
   },
   {
@@ -58,6 +64,8 @@ export const WRITING: LearningMaterialSeed[] = [
         { fr: "Par exemple, …", en: "For example, …" },
         { fr: "C’est pourquoi je pense que…", en: "That’s why I think that…" },
       ],
+      modelAnswerFr:
+        "À mon avis, interdire complètement les réseaux sociaux aux moins de quinze ans n’est pas une bonne solution, même si je comprends l’inquiétude des parents.\nD’abord, ces applications ne servent pas seulement à se distraire : beaucoup d’adolescents les utilisent pour garder le contact avec leurs amis, s’organiser pour les devoirs ou découvrir des passions. Par exemple, mon neveu a appris à jouer de la guitare grâce à des vidéos partagées par d’autres jeunes.\nDe plus, une interdiction serait facile à contourner. Les jeunes créeraient des comptes avec une fausse date de naissance et les parents perdraient tout contrôle.\nCependant, il est vrai que les réseaux sociaux présentent des dangers : le harcèlement, les fausses informations ou le temps passé devant l’écran au lieu de dormir. C’est pourquoi je pense qu’il vaut mieux accompagner les enfants : limiter le temps d’écran, parler avec eux de ce qu’ils voient et leur apprendre à protéger leurs données.\nDonc, plutôt qu’interdire, éduquons : c’est plus difficile, mais beaucoup plus efficace.",
     },
   },
   {
@@ -90,6 +98,11 @@ export const WRITING: LearningMaterialSeed[] = [
           en: "Yours faithfully (formal closing)",
         },
       ],
+      modelAnswerFr:
+        "Monsieur le Maire,\n\nJe me permets de vous écrire afin de vous proposer un projet qui, me semble-t-il, améliorerait sensiblement la vie des habitants de notre quartier : la transformation du parking situé derrière la médiathèque en jardin partagé.\n\nAujourd’hui, ce parking reste presque vide en dehors du marché du samedi, alors que les familles du centre-ville manquent cruellement d’espaces verts. Les enfants jouent sur les trottoirs et les personnes âgées n’ont guère d’endroits ombragés où se reposer pendant l’été, de plus en plus chaud.\n\nUn jardin partagé offrirait des parcelles cultivées par des associations et des écoles, quelques bancs et une aire de jeux. Outre son intérêt écologique, puisqu’il rafraîchirait le quartier, il favoriserait les rencontres entre générations, que la municipalité cherche justement à encourager.\n\nCertes, on m’objectera que les commerçants du marché ont besoin de places de stationnement. Il me semble toutefois essentiel que cette question soit résolue autrement : le parking de la gare, à cinq minutes à pied, reste largement disponible le samedi matin, et une navette pourrait y être mise en place à moindre coût.\n\nEnfin, ce projet pourrait être réalisé progressivement et à un coût limité : une première partie du parking serait aménagée dès le printemps, à titre d’essai, puis le jardin serait agrandi si les habitants s’en emparent. Un bilan public, au bout d’un an, permettrait de décider de la suite en toute transparence.\n\nJe serais heureux de présenter ce projet plus en détail lors d’une prochaine réunion du conseil de quartier, avec plusieurs habitants déjà prêts à s’y investir.\n\nJe vous prie d’agréer, Monsieur le Maire, l’expression de mes salutations distinguées.\n\nJulien Morel",
     },
   },
+  ...WRITING_BANK_A,
+  ...WRITING_BANK_B,
+  ...WRITING_BANK_C,
 ];

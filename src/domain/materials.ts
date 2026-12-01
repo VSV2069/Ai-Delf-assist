@@ -111,6 +111,12 @@ export const writingContentSchema = z
     /** What the feedback looks at, in plain English. */
     criteriaEn: z.array(z.string().min(5)).min(2).max(5),
     usefulPhrases: z.array(frEn).min(3).max(8),
+    /**
+     * One possible answer (original), hidden until the learner asks for it.
+     * Optional so rows seeded before it existed still parse; every seed item has one
+     * (checked in `seed-sql.test.ts`).
+     */
+    modelAnswerFr: z.string().min(40).max(4000).optional(),
   })
   .refine((content) => content.minWords < content.maxWords, {
     message: "minWords must be below maxWords",

@@ -25,13 +25,11 @@
     "test:e2e:prod": "E2E_PRODUCTION=1 playwright test",
     "test:e2e:all-browsers": "E2E_ALL_BROWSERS=1 playwright test",
     "test:e2e:gemini": "E2E_AI_PROVIDER=gemini playwright test tests/e2e/gemini-classroom.spec.ts tests/e2e/gemini-live.spec.ts",
-    "vendor:mediapipe": "node scripts/vendor-mediapipe.mjs",
-    "predev": "node scripts/vendor-mediapipe.mjs",
-    "prebuild": "node scripts/vendor-mediapipe.mjs"
+    "avatar:vendor": "node scripts/vendor-mediapipe.mjs",
+    "avatar:landmarks": "node scripts/avatar-landmarks.mjs"
   },
   "dependencies": {
     "@google/genai": "3.6.1",
-    "@mediapipe/tasks-vision": "1.2.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "class-variance-authority": "^0.7.1",
@@ -52,6 +50,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
+    "@mediapipe/tasks-vision": "1.2.3",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",

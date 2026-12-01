@@ -170,7 +170,11 @@ export async function evaluateSession(
         "Your feedback could not be generated. Please try again.",
       );
     }
-    report = validateFeedback(parsed.data, input, { evidenceStored: storeTranscripts });
+    report = validateFeedback(parsed.data, input, {
+      evidenceStored: storeTranscripts,
+      // Gemini transcripts carry no confidence: corrections are labelled as unverified.
+      unverifiedTranscript: provider.name === "gemini",
+    });
     model = backend.model;
   }
 

@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { learnArea, type LearnArea } from "@/domain/learn";
 import { PRONUNCIATION_FOCUS_LABELS } from "@/domain/pronunciation";
 import { StartSessionButton } from "@/features/classroom/start-session-button";
+import { AnswerKey, ModelAnswer } from "@/features/learn/answer-key";
 import { ComprehensionQuiz } from "@/features/learn/comprehension-quiz";
 import { GrammarExercises } from "@/features/learn/grammar-exercises";
 import { LearnAudio } from "@/features/learn/learn-audio";
@@ -143,6 +144,7 @@ function MaterialBody({ material }: { material: MaterialDetail }) {
             <ListeningPractice questions={content.questions} scriptFr={content.scriptFr} />
           </Section>
           <Glossary items={content.glossary} />
+          <AnswerKey questions={content.questions} />
         </div>
       );
     case "reading":
@@ -162,6 +164,7 @@ function MaterialBody({ material }: { material: MaterialDetail }) {
             <ComprehensionQuiz questions={content.questions} />
           </Section>
           <Glossary items={content.glossary} />
+          <AnswerKey questions={content.questions} />
         </div>
       );
     case "writing":
@@ -191,6 +194,7 @@ function MaterialBody({ material }: { material: MaterialDetail }) {
               maxWords={content.maxWords}
             />
           </Section>
+          {content.modelAnswerFr ? <ModelAnswer textFr={content.modelAnswerFr} /> : null}
         </div>
       );
     case "pronunciation":

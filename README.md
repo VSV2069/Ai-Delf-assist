@@ -11,8 +11,8 @@ DELF/DALF speaking-exam simulator with evidence-based reports.
 > - the AI teacher's live voice classroom, with the labelled 3D teacher or Simli;
 > - a DELF/DALF A1–C2 speaking-exam simulator with evidence-checked practice estimates;
 > - live notes, a weakness tracker, progress charts and pronunciation impressions;
-> - opt-in on-device camera observations;
-> - a Learning Center covering seven skills;
+> - a Learning Center covering seven skills, with 50 practice tests each for reading,
+>   listening and writing (answers hidden until you open them);
 > - an admin console.
 >
 > Day 20 added security headers and a CSP enforced across the whole E2E suite, a
@@ -40,7 +40,7 @@ You can also create new accounts; no email is sent.
   you stop it (Ctrl+C).
 - Joining a live lesson needs a real OpenAI key. In the demo, the classroom explains this
   instead of faking a teacher.
-- Needs Node.js ≥ 20.9. The first run downloads the on-device camera model, about 4 MB.
+- Needs Node.js ≥ 20.9.
 
 ## Requirements
 

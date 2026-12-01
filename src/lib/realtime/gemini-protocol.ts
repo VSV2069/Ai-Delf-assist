@@ -46,6 +46,8 @@ export type GeminiClientMessage =
   | { setup: { model: string; sessionResumption: { handle?: string } } }
   | { realtimeInput: { audio: { data: string; mimeType: string } } }
   | { realtimeInput: { audioStreamEnd: true } }
+  | { realtimeInput: { activityStart: Record<string, never> } }
+  | { realtimeInput: { activityEnd: Record<string, never> } }
   | { clientContent: { turns: GeminiContentTurn[]; turnComplete: boolean } };
 
 /**
@@ -73,6 +75,20 @@ export function audioMessage(base64Pcm: string): GeminiClientMessage {
 /** Sent when the microphone is muted, to flush cached audio (docs: automatic VAD). */
 export function audioStreamEndMessage(): GeminiClientMessage {
   return { realtimeInput: { audioStreamEnd: true } };
+}
+
+/**
+ * Turn boundaries we decide on the device (automatic VAD is disabled in the
+ * locked setup): the learner's turn starts on speech and ends only after a
+ * long silence or when they press "I've finished" (docs: "Disable automatic
+ * VAD and send activityStart and activityEnd messages manually").
+ */
+export function activityStartMessage(): GeminiClientMessage {
+  return { realtimeInput: { activityStart: {} } };
+}
+
+export function activityEndMessage(): GeminiClientMessage {
+  return { realtimeInput: { activityEnd: {} } };
 }
 
 export function classroomNote(text: string): string {

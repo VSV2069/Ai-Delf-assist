@@ -37,21 +37,10 @@ describe("toGeminiLiveConfig", () => {
     expect(config.contextWindowCompression).toEqual({ slidingWindow: {} });
   });
 
-  it("waits longer for learners who pause (low eagerness)", () => {
+  it("leaves the end of the learner's turn to the device (no automatic VAD)", () => {
     expect(toGeminiLiveConfig(plan, provider).realtimeInputConfig).toEqual({
-      automaticActivityDetection: {
-        endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-        silenceDurationMs: 2000,
-      },
+      automaticActivityDetection: { disabled: true },
       activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
-    });
-    const medium = toGeminiLiveConfig(
-      { ...plan, turnDetection: { type: "semantic", eagerness: "medium" } },
-      provider,
-    );
-    expect(medium.realtimeInputConfig?.automaticActivityDetection).toEqual({
-      endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-      silenceDurationMs: 1600,
     });
   });
 

@@ -91,7 +91,7 @@ function websocketOrigin(origin: string): string {
 
 export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
   const connect = ["'self'", OPENAI_REALTIME_ORIGIN, GEMINI_LIVE_ORIGIN];
-  const scripts = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
+  const scripts = ["'self'", "'unsafe-inline'"];
   if (options.simliOrigin) {
     connect.push(options.simliOrigin, websocketOrigin(options.simliOrigin));
     // simli-client loads its AudioWorklet from a blob: URL it creates itself.
@@ -112,7 +112,7 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
     // Model voices and local recordings are blob: URLs; live audio/video use srcObject.
     ["media-src", ["'self'", "blob:"]],
     ["connect-src", [...new Set(connect)]],
-    // The on-device vision worker is a same-origin script.
+    // Same-origin workers only (none are used today; kept strict).
     ["worker-src", ["'self'", "blob:"]],
     ["manifest-src", ["'self'"]],
     ["frame-src", ["'none'"]],
@@ -128,7 +128,8 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
 
 /** Only the features the app uses are allowed, and only for our own origin. */
 export const PERMISSIONS_POLICY = [
-  "camera=(self)",
+  // Voice only: the app never uses a camera.
+  "camera=()",
   "microphone=(self)",
   "autoplay=(self)",
   "fullscreen=(self)",

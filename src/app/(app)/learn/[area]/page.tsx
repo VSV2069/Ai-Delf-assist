@@ -38,13 +38,40 @@ async function AreaContent({ area }: { area: LearnArea }) {
   }
   const level = profile.current_level;
   const levels = CEFR_LEVELS.filter((candidate) => items.some((item) => item.level === candidate));
+  const countAt = (candidate: string) => items.filter((item) => item.level === candidate).length;
   return (
     <div className="space-y-8">
+      <nav aria-label="Jump to a level" className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">
+          {items.length} {items.length === 1 ? "activity" : "activities"} · Jump to
+        </span>
+        {levels.map((candidate) => (
+          <a
+            key={candidate}
+            href={`#level-${candidate}`}
+            className="rounded-full border px-3 py-1 font-medium transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-current={candidate === level ? "true" : undefined}
+          >
+            {candidate} <span className="text-muted-foreground">({countAt(candidate)})</span>
+          </a>
+        ))}
+      </nav>
       {levels.map((candidate) => (
-        <section key={candidate} aria-labelledby={`level-${candidate}`} className="space-y-3">
-          <h2 id={`level-${candidate}`} className="flex items-center gap-2 text-sm font-semibold">
+        <section
+          key={candidate}
+          aria-labelledby={`level-${candidate}-title`}
+          className="scroll-mt-24 space-y-3"
+          id={`level-${candidate}`}
+        >
+          <h2
+            id={`level-${candidate}-title`}
+            className="flex items-center gap-2 text-sm font-semibold"
+          >
             <Badge variant={candidate === level ? "brand" : "outline"}>{candidate}</Badge>
-            {candidate === level ? <span className="text-muted-foreground">Your level</span> : null}
+            <span className="text-muted-foreground">
+              {countAt(candidate)} {countAt(candidate) === 1 ? "activity" : "activities"}
+              {candidate === level ? " · Your level" : ""}
+            </span>
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {items

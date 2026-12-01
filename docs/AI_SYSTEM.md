@@ -435,8 +435,19 @@ max_output_tokens: 6000, store: false })` → `output_parsed`. Verified in the S
   from the text, "not met" may be an absence; corrections must be the learner's exact words
   (typed text, so spelling is in scope), confidence ≥ 0.6, ≤ 8; word count and length note
   computed locally. Fewer than 15 words → no model call. Not stored; no grade.
+- **Practice test banks (2026-12-01):** 50 original tests per area (reading, listening,
+  writing) across A1–C2, written for this app (`src/content/*-bank-*.ts`). Reading and
+  listening answers are checked on the device; their answer keys and the writing model
+  answers are closed disclosures the learner opens. Model answers are **not** part of the
+  writing-feedback prompt (only `taskFr` and the criteria are), so feedback judges the
+  learner's own text, never a comparison with a "right" answer.
 
-## 5.5 Camera observations (Day 18)
+## 5.5 Camera observations (Day 18) — removed 2026-12-01
+
+> **Removed at the owner's request.** The app no longer uses the camera at all (no
+> self-view, no worker, no consent toggle; `Permissions-Policy: camera=()`). The record
+> below is kept for history; MediaPipe is now only a development dependency of the
+> offline portrait-landmark tool (§6.2).
 
 - **Library (verified in `@mediapipe/tasks-vision@1.2.3` `vision.d.ts`):**
   `FilesetResolver.forVisionTasks(basePath, useModule)`, `FaceLandmarker.createFromOptions(
@@ -493,6 +504,26 @@ real Simli key and network access are needed; until then it is "implemented, unv
 
 Tavus echo mode is **not implemented** (it needs the Daily SDK and audio re-encoding);
 `AVATAR_PROVIDER=tavus` uses the built-in teacher and `/setup` says so.
+
+### 6.2 Photoreal portrait teacher (engine ready, waiting for the portrait)
+
+Owner request: a realistic human teacher whose mouth opens and closes with the voice. The
+reference the owner showed (a Gaussian-splat demo) has no licence and uses pre-recorded
+timings, so it is not used. Instead:
+
+- **Portrait:** an AI-generated image of a **fictional** person (never a real one), made
+  by the owner. `npm run avatar:landmarks -- <image> camille` crops it, encodes WebP and
+  finds the face landmarks offline with MediaPipe Face Landmarker in headless Chromium
+  (same verified API as §5.5), writing `public/avatar/camille.{webp,json}`. Nothing of
+  this runs in the learner's browser except the image and the rig.
+- **Renderer** (`src/lib/avatar/portrait-teacher.ts`, WebGL 1): one fragment shader warps
+  the photo — jaw drop with an inner-mouth cavity, blinks, brow lift on stressed syllables,
+  a slight smile while listening, gentle head motion (off with reduced motion). Driven by
+  the teacher stream's loudness and spectrum (`AnalyserNode`, not connected to the
+  speakers, nothing recorded); pure motion logic in `portrait-motion.ts` (unit-tested).
+- **Label:** "AI-generated teacher — not a real person". Fallback chain:
+  portrait → animated 3D teacher → illustration. Until the portrait files exist,
+  `preferredAvatar()` stays on the 3D teacher.
 
 ---
 
@@ -557,14 +588,14 @@ spec, not yet run against Google".
 
 ### 12.3 Behaviour differences, handled honestly
 
-| OpenAI feature                                    | Gemini Live                                           | What the app does                                                                                                                                                                                                                |
-| ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ASR logprobs → low-confidence spans               | none                                                  | Learner turns have **unknown confidence**: they are quoted as evidence (exam ratings work), but **never reported as mistakes** (`isSafeToCorrect`), and live notes don't run. Reports therefore list no corrections with Gemini. |
-| `system` conversation items                       | no system role                                        | Notes are user text prefixed `[Classroom note]`; the locked instructions say such text comes from the app and must not be read aloud.                                                                                            |
-| `audio.output.speed`                              | no speed parameter                                    | The plan's speed is an instruction in the locked prompt; "Slow down" adds a pace note.                                                                                                                                           |
-| `response.cancel`                                 | no cancel message                                     | Manual interrupt drops queued audio locally; the next note (`turnComplete`) interrupts generation server-side.                                                                                                                   |
-| Out-of-band text answers (`conversation: "none"`) | none                                                  | "How is my pronunciation?" is hidden for Gemini sessions (`snapshot.provider`).                                                                                                                                                  |
-| `store: false` on Responses                       | not used for `generateContent` (unverified parameter) | Privacy page states the provider's terms instead.                                                                                                                                                                                |
+| OpenAI feature                                    | Gemini Live                                           | What the app does                                                                                                                                                                                                      |
+| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ASR logprobs → low-confidence spans               | none                                                  | Learner turns have **unknown confidence**: they are quoted as evidence (exam ratings work), live notes don't run, and reports correct only verbatim multi-word phrases, labelled as an unverified transcript (§12.3b). |
+| `system` conversation items                       | no system role                                        | Notes are user text prefixed `[Classroom note]`; the locked instructions say such text comes from the app and must not be read aloud.                                                                                  |
+| `audio.output.speed`                              | no speed parameter                                    | The plan's speed is an instruction in the locked prompt; "Slow down" adds a pace note.                                                                                                                                 |
+| `response.cancel`                                 | no cancel message                                     | Manual interrupt drops queued audio locally; the next note (`turnComplete`) interrupts generation server-side.                                                                                                         |
+| Out-of-band text answers (`conversation: "none"`) | none                                                  | "How is my pronunciation?" is hidden for Gemini sessions (`snapshot.provider`).                                                                                                                                        |
+| `store: false` on Responses                       | not used for `generateContent` (unverified parameter) | Privacy page states the provider's terms instead.                                                                                                                                                                      |
 
 ### 12.3a Turn-taking patience (owner feedback, 2026-12-01)
 
@@ -583,6 +614,28 @@ causes, both fixed:
    eagerness) / 1600 ms (medium), both with `END_SENSITIVITY_LOW`, and the locked
    instructions tell the model to stay silent when an answer sounds unfinished and to build
    its reply on what the learner said.
+
+### 12.3b Device-decided turns, report reliability, labelled mistakes (2026-12-01, second live run)
+
+- **Turns:** Gemini's automatic VAD is disabled in the locked setup
+  (`automaticActivityDetection: { disabled: true }`). The device sends `activityStart` when
+  the local detector hears speech (with a 500 ms pre-roll so first syllables aren't lost;
+  a louder bar while the teacher's voice plays, against echo), streams audio only during the
+  learner's turn, and sends `activityEnd` after **10 s of silence** (`TURN_END_SILENCE_MS`,
+  owner request), on **"I've finished"** (button + `f` shortcut, lessons and exams) or on
+  mute. Docs: "Disable automatic VAD and send activityStart and activityEnd messages
+  manually"; manual end thresholds should be ≥ 500 ms. Sending no audio between turns also
+  avoids paying for silence.
+- **Reports:** live logs showed `503` (model overloaded) from `gemini-3.8-flash` on the free
+  tier. The SDK now retries 429/5xx twice (2 s → 12 s back-off, `HttpRetryOptions`), then the
+  stable `gemini-3.5-flash-lite` (model page: structured outputs supported, read 2026-12-01)
+  answers; the report records the model that really answered. A publishable/anon key put in
+  `SUPABASE_SECRET_KEY` (live logs: `42501` on insert) is now reported as misconfigured.
+- **Mistakes with Gemini:** corrections may come from unknown-confidence turns only when
+  `unverifiedTranscript` is set (provider = Gemini), the phrase has ≥ 2 words and appears
+  verbatim in what the learner said; flagged-unclear spans never count; the report says the
+  transcript is unverified (`metrics.transcriptConfidence`). OpenAI turns without logprobs
+  keep the strict rule. `FEEDBACK_ENGINE_VERSION` → `feedback-2026.12.1`.
 
 ### 12.4 Data use (Gemini API Additional Terms, read 2026-12-01)
 

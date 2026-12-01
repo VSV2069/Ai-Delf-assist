@@ -41,7 +41,9 @@ keep this document in sync. Verified by 157 pgTAP assertions in `supabase/tests/
 - Raw audio/video is never stored. Transcript text is stored only when
   `user_preferences.store_transcripts = true` — **enforced by RLS**, not just the app.
   Camera observations (`speech_analytics.vision_observations`) are likewise rejected
-  unless `camera_analysis_enabled = true`.
+  unless `camera_analysis_enabled = true`. Since 2026-12-01 the app no longer uses the
+  camera: it writes `vision_observations = null` and `camera_analysis_enabled = false`
+  (columns kept; no migration needed, nothing was ever stored in production).
 
 ## Enums
 

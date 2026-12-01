@@ -7,7 +7,6 @@ import {
   Lightbulb,
   MessageSquareQuote,
   Mic,
-  ScanFace,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
@@ -15,7 +14,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { visionObservations } from "@/ai/analysis/vision";
 import {
   FEEDBACK_DIMENSIONS,
   ruleLabel,
@@ -174,8 +172,9 @@ export function ReportView({
             <Lightbulb className="size-4 text-brand" aria-hidden /> Corrections
           </CardTitle>
           <CardDescription>
-            Only mistakes in words we heard clearly. Anything the speech recognition was unsure
-            about is never counted as a mistake.
+            {metrics.transcriptConfidence === "unverified"
+              ? "Based on the transcript of what you said. This voice service doesn’t tell us how sure it was of each word, so if a phrase below isn’t what you actually said, ignore its correction."
+              : "Only mistakes in words we heard clearly. Anything the speech recognition was unsure about is never counted as a mistake."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -278,28 +277,6 @@ export function ReportView({
           </CardContent>
         </Card>
       </div>
-
-      {analytics?.visionObservations ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ScanFace className="size-4 text-brand" aria-hidden /> Camera observations
-            </CardTitle>
-            <CardDescription>
-              Measured on your device during about{" "}
-              {formatShortDuration(analytics.visionObservations.measuredSeconds)} — framing and
-              posture only, never feelings or personality, and never used for any score.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-1.5 pl-5 text-sm">
-              {visionObservations(analytics.visionObservations).map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      ) : null}
 
       {report.recommendedNext ? (
         <Card>

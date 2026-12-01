@@ -235,4 +235,25 @@ describe("unknown recognition confidence", () => {
     expect(report.corrections).toEqual([]);
     expect(report.metrics.dimensions.grammar.evidence).toEqual(["j'ai resté à la maison"]);
   });
+  it("with a provider that never gives confidence (Gemini), reports verbatim multi-word mistakes, labelled", () => {
+    const gemini: FeedbackInput = {
+      ...input,
+      turns: input.turns.map((turn) =>
+        turn.role === "learner" ? { role: "learner", text: turn.text } : turn,
+      ),
+    };
+    const report = validateFeedback(output(), gemini, {
+      evidenceStored: true,
+      unverifiedTranscript: true,
+    });
+    const originals = report.corrections.map((correction) => correction.original);
+    // Real phrases the learner said are corrected…
+    expect(originals).toContain("j’ai resté");
+    expect(originals).toContain("parce que il");
+    // …invented ones never are.
+    expect(originals).not.toContain("je mange");
+    expect(report.metrics.transcriptConfidence).toBe("unverified");
+    // Without the option, unknown confidence still never yields mistakes.
+    expect(validateFeedback(output(), gemini, { evidenceStored: true }).corrections).toEqual([]);
+  });
 });

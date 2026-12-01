@@ -65,8 +65,8 @@ export default defineConfig({
     },
     {
       command: PRODUCTION
-        ? `node scripts/vendor-mediapipe.mjs && npx next build && npx next start --port ${APP_PORT} --hostname 127.0.0.1`
-        : `node scripts/vendor-mediapipe.mjs && npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
+        ? `npx next build && npx next start --port ${APP_PORT} --hostname 127.0.0.1`
+        : `npx next dev --port ${APP_PORT} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${APP_PORT}/`,
       reuseExistingServer: false,
       timeout: PRODUCTION ? 600_000 : 180_000,

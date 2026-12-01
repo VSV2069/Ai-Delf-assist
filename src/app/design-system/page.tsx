@@ -202,9 +202,9 @@ function Showcase() {
         <div className="grid gap-3">
           <Alert variant="info">
             <Info />
-            <AlertTitle>Camera analysis stays on your device</AlertTitle>
+            <AlertTitle>Your voice is never recorded</AlertTitle>
             <AlertDescription>
-              Video frames are never uploaded. You can turn it off any time.
+              Audio is streamed to the AI teacher and never stored as a recording.
             </AlertDescription>
           </Alert>
           <Alert variant="warning">

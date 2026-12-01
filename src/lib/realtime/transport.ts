@@ -18,6 +18,8 @@ export interface RealtimeTransport {
   connect(): Promise<void>;
   send(event: RealtimeClientEvent): boolean;
   close(): void;
+  /** Ends the learner's turn now, where the device decides turns (Gemini). */
+  endTurn?(): boolean;
 }
 
 /**
@@ -67,5 +69,9 @@ export class ProviderConnection implements RealtimeTransport {
   close(): void {
     this.abort.abort();
     this.inner?.close();
+  }
+
+  endTurn(): boolean {
+    return this.inner?.endTurn?.() ?? false;
   }
 }

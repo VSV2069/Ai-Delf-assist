@@ -61,7 +61,6 @@ async function ClassroomContent({ params }: { params: Promise<{ sessionId: strin
       supportLanguage={data.supportLanguage}
       expressions={data.expressions}
       avatar={data.avatar}
-      cameraAnalysis={data.cameraAnalysis}
       dataUseNotice={aiDisclosure().freeTierNotice}
     />
   );

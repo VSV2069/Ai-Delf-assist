@@ -7,9 +7,9 @@ import {
   type ProviderWindow,
 } from "./helpers/realtime-provider";
 
-/** Day 10: camera self-view, subtitles, assistant panel, shortcuts, mobile swipe. */
+/** Day 10: subtitles, assistant panel, shortcuts, mobile swipe; voice only (no camera). */
 test.use({
-  permissions: ["microphone", "camera"],
+  permissions: ["microphone"],
   launchOptions: {
     args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
   },
@@ -42,36 +42,34 @@ const trackStates = (page: import("@playwright/test").Page, kind: "audio" | "vid
     kind,
   );
 
-test("the camera is a local self-view: never sent, switched off instantly, voice continues", async ({
+test("voice only: no camera control, no camera request, only the microphone is sent", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const requests: unknown[] = [];
+    (window as unknown as { __mediaRequests: unknown[] }).__mediaRequests = requests;
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      requests.push(constraints);
+      return original(constraints);
+    };
+  });
   await joinPractice(page, "Chloe");
   const controls = page.getByRole("toolbar", { name: "Lesson controls" });
-  await controls.getByRole("button", { name: "Camera", exact: true }).click();
-  await expect(page.getByLabel("Your camera preview, visible only to you")).toBeVisible();
-  await expect(page.getByText("Camera on · only you see it")).toBeVisible();
-  expect(await trackStates(page, "video")).toEqual(["live"]);
-
-  // Only the microphone reaches the AI provider.
+  await expect(controls.getByRole("button", { name: /camera/i })).toHaveCount(0);
+  const requests = await page.evaluate(
+    () => (window as unknown as { __mediaRequests: { video?: unknown }[] }).__mediaRequests,
+  );
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every((constraints) => !constraints.video)).toBe(true);
   const kinds = await page.evaluate(
     () => (window as unknown as ProviderWindow).__provider.trackKinds,
   );
   expect(kinds).toEqual(["audio"]);
 
-  await controls.getByRole("button", { name: "Camera off" }).click();
-  await expect(page.getByLabel("Your camera preview, visible only to you")).toHaveCount(0);
-  expect(await trackStates(page, "video")).toEqual(["ended"]);
-  // Voice continues.
-  await expect(page.getByText("Live", { exact: true })).toBeVisible();
-  expect(await trackStates(page, "audio")).toEqual(["live"]);
-
-  // Ending the lesson with the camera on releases everything.
-  await controls.getByRole("button", { name: "Camera", exact: true }).click();
-  await expect(page.getByLabel("Your camera preview, visible only to you")).toBeVisible();
   await controls.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
   await expect(page.getByRole("link", { name: "See your report" })).toBeVisible();
-  expect((await trackStates(page, "video")).every((state) => state === "ended")).toBe(true);
   expect((await trackStates(page, "audio")).every((state) => state === "ended")).toBe(true);
 });
 
@@ -163,28 +161,4 @@ test("on phones, swiping the panel switches between transcript and assistant", a
   );
   // Controls stay reachable at the bottom of the screen.
   await expect(page.getByRole("button", { name: "End lesson" })).toBeInViewport();
-});
-
-test("a blocked camera is explained and the voice lesson continues", async ({ page }) => {
-  // Deny only video requests; the microphone keeps working.
-  await page.addInitScript(() => {
-    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async (constraints) => {
-      if (constraints && typeof constraints === "object" && constraints.video) {
-        throw new DOMException("Permission denied", "NotAllowedError");
-      }
-      return original(constraints);
-    };
-  });
-  await joinPractice(page, "Theo");
-  await page
-    .getByRole("toolbar", { name: "Lesson controls" })
-    .getByRole("button", { name: "Camera", exact: true })
-    .click();
-  await expect(page.getByText(/Camera access is blocked/)).toBeVisible();
-  await expect(page.getByText(/your voice lesson continues/)).toBeVisible();
-  await expect(page.getByText("Live", { exact: true })).toBeVisible();
-  expect(await trackStates(page, "audio")).toEqual(["live"]);
-  await page.getByRole("button", { name: "Dismiss" }).click();
-  await expect(page.getByText(/Camera access is blocked/)).toHaveCount(0);
 });

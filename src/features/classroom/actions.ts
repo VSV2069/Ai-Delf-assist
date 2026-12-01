@@ -62,9 +62,9 @@ export async function completeSessionAction(
     const parsed = metrics ? speechMetricsSchema.safeParse(metrics) : null;
     if (parsed?.success) {
       // Metrics are useful, not essential: a failure must not undo the completion.
-      await saveSpeechAnalytics(user, sessionId, parsed.data, {
-        allowVision: session.kind !== "exam",
-      }).catch((error: unknown) => failure("", "classroom:save-analytics", error));
+      await saveSpeechAnalytics(user, sessionId, parsed.data).catch((error: unknown) =>
+        failure("", "classroom:save-analytics", error),
+      );
     }
     refresh();
     return { ok: true, data: { durationSeconds: session.durationSeconds } };

@@ -22,7 +22,7 @@ function expectHardened(headers: Record<string, string>, label: string) {
   expect(csp, label).toContain("connect-src 'self' https://api.openai.com");
   expect(csp, label).toContain("frame-ancestors 'none'");
   expect(csp, label).toContain("object-src 'none'");
-  expect(headers["permissions-policy"], label).toContain("camera=(self)");
+  expect(headers["permissions-policy"], label).toContain("camera=()");
   expect(headers["x-powered-by"], label).toBeUndefined();
 }
 

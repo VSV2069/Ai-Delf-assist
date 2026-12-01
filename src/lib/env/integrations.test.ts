@@ -17,6 +17,7 @@ const baseEnv: ServerEnv = {
   GEMINI_LIVE_MODEL: undefined,
   GEMINI_LIVE_VOICE: undefined,
   GEMINI_TEXT_MODEL: undefined,
+  GEMINI_TEXT_FALLBACK_MODEL: undefined,
   GEMINI_TTS_MODEL: undefined,
   GEMINI_TTS_VOICE: undefined,
   GEMINI_BILLING: "free",
@@ -81,5 +82,17 @@ describe("integration statuses", () => {
     const avatar = byId({ ...baseEnv, AVATAR_PROVIDER: "simli", SIMLI_API_KEY: "k" }, "avatar");
     expect(avatar.state).toBe("missing");
     expect(avatar.missing).toEqual(["SIMLI_FACE_ID"]);
+  });
+});
+
+describe("isNotASecretKey", () => {
+  it("rejects publishable and anon keys, accepts secret ones", async () => {
+    const { isNotASecretKey } = await import("./server");
+    const jwt = (role: string) =>
+      `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.sig`;
+    expect(isNotASecretKey("sb_publishable_abc")).toBe(true);
+    expect(isNotASecretKey(jwt("anon"))).toBe(true);
+    expect(isNotASecretKey(jwt("service_role"))).toBe(false);
+    expect(isNotASecretKey("sb_secret_abc")).toBe(false);
   });
 });

@@ -41,6 +41,8 @@ const serverEnvSchema = z.object({
   GEMINI_LIVE_MODEL: optionalString,
   GEMINI_LIVE_VOICE: optionalString,
   GEMINI_TEXT_MODEL: optionalString,
+  // Used for reports only when the text model stays overloaded after retries.
+  GEMINI_TEXT_FALLBACK_MODEL: optionalString,
   GEMINI_TTS_MODEL: optionalString,
   GEMINI_TTS_VOICE: optionalString,
   // "paid" only when the key's Cloud project has active billing (Gemini API "Paid
@@ -151,6 +153,8 @@ export const GEMINI_DEFAULTS = {
   liveModel: "gemini-3.8-live",
   liveVoice: "Erinome",
   textModel: "gemini-3.8-flash",
+  /** Stable, structured outputs supported (model page, read 2026-12-01). */
+  textFallbackModel: "gemini-3.5-flash-lite",
   ttsModel: "gemini-3.8-flash-tts",
   /** A different voice from the examiner's, so the recording is not confused with it. */
   ttsVoice: "Charon",
@@ -165,6 +169,7 @@ export function requireGemini(env: ServerEnv = getServerEnv()) {
     liveModel: env.GEMINI_LIVE_MODEL ?? GEMINI_DEFAULTS.liveModel,
     liveVoice: env.GEMINI_LIVE_VOICE ?? GEMINI_DEFAULTS.liveVoice,
     textModel: env.GEMINI_TEXT_MODEL ?? GEMINI_DEFAULTS.textModel,
+    textFallbackModel: env.GEMINI_TEXT_FALLBACK_MODEL ?? GEMINI_DEFAULTS.textFallbackModel,
     ttsModel: env.GEMINI_TTS_MODEL ?? GEMINI_DEFAULTS.ttsModel,
     ttsVoice: env.GEMINI_TTS_VOICE ?? GEMINI_DEFAULTS.ttsVoice,
     baseUrl: env.GEMINI_BASE_URL,
@@ -204,9 +209,33 @@ export function isAiConfigured(env: ServerEnv = getServerEnv()): boolean {
   return missingAiConfiguration(env).length === 0;
 }
 
+/**
+ * True for a key that can't write AI results: the publishable key or a legacy
+ * `anon` JWT pasted into SUPABASE_SECRET_KEY (writes then fail with 42501).
+ */
+export function isNotASecretKey(key: string): boolean {
+  if (key.startsWith("sb_publishable_")) return true;
+  const payload = key.split(".")[1];
+  if (!key.startsWith("eyJ") || !payload) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      role?: unknown;
+    };
+    return claims.role === "anon";
+  } catch {
+    return false;
+  }
+}
+
 export function requireSupabaseAdmin(env: ServerEnv = getServerEnv()) {
   if (!env.SUPABASE_SECRET_KEY) {
     throw new MissingConfigurationError("Supabase admin", ["SUPABASE_SECRET_KEY"]);
+  }
+  if (isNotASecretKey(env.SUPABASE_SECRET_KEY)) {
+    console.error("[config] SUPABASE_SECRET_KEY holds a publishable/anon key");
+    throw new MissingConfigurationError("Supabase admin", [
+      "SUPABASE_SECRET_KEY (the secret key sb_secret_…, not the publishable key)",
+    ]);
   }
   return { secretKey: env.SUPABASE_SECRET_KEY };
 }

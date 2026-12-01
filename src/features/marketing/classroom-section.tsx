@@ -34,7 +34,7 @@ export function ClassroomSection() {
             </Link>
           </Button>
           <p className="text-xs text-muted-foreground">
-            Free account · microphone required · camera optional
+            Free account · microphone required · no camera
           </p>
         </div>
       </div>

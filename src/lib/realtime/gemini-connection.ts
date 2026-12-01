@@ -3,7 +3,8 @@ import { RealtimeConnectionError, type ConnectionStatus } from "./connection";
 import type { RealtimeEvent } from "./events";
 import {
   audioMessage,
-  audioStreamEndMessage,
+  activityEndMessage,
+  activityStartMessage,
   classroomNote,
   clientContentMessage,
   durationToMs,
@@ -20,7 +21,7 @@ import {
   type TranslatorOutput,
 } from "./gemini-protocol";
 import { base64ToBytes, encodeMicrophoneChunk, pcm16ToFloat } from "./pcm";
-import { VoiceActivityDetector } from "./voice-activity";
+import { rms, VoiceActivityDetector } from "./voice-activity";
 
 /** Same-origin AudioWorklet that hands microphone blocks to the main thread. */
 export const PCM_CAPTURE_WORKLET_URL = "/worklets/pcm-capture.js";
@@ -30,6 +31,15 @@ const PLAYBACK_LEAD_SECONDS = 0.06;
 /** A gap shorter than this between chunks is not "the teacher stopped". */
 const STOP_DEBOUNCE_MS = 250;
 const CONTINUE_NOTE = "Please continue the conversation.";
+/**
+ * The learner's turn ends after this much silence (owner request: "wait until
+ * I finish; answer after ~10 s of silence") or at once with "I've finished".
+ */
+export const TURN_END_SILENCE_MS = 10_000;
+/** Audio kept from just before speech is detected, so first syllables aren't lost. */
+const PRE_ROLL_MS = 500;
+/** Below this loudness a block counts as silence for the end of the turn. */
+const SILENCE_LEVEL = 0.012;
 
 export interface GeminiCredentials {
   /** Ephemeral token name (`auth_tokens/…`) minted by our server. */
@@ -165,8 +175,12 @@ export class GeminiLiveConnection {
   private context: AudioContext | null = null;
   private player: TeacherAudioPlayer | null = null;
   private capture: { source: MediaStreamAudioSourceNode; node: AudioWorkletNode } | null = null;
-  private microphoneOpen = true;
   private readonly voice = new VoiceActivityDetector();
+  /** Louder bar while the teacher's voice plays, so echo doesn't start a turn. */
+  private readonly bargeIn = new VoiceActivityDetector({ startThreshold: 0.06, minSpeechMs: 300 });
+  private turnOpen = false;
+  private lastSpeechAt = 0;
+  private preRoll: string[] = [];
   private startedAt = 0;
   private requested = false;
   private pendingHistory: GeminiContentTurn[] = [];
@@ -405,6 +419,10 @@ export class GeminiLiveConnection {
     const handle = this.resumptionHandle;
     if (!handle) return; // The server will close; the controller reconnects with history.
     this.resuming = true;
+    // A turn open on the old connection can't continue on the new one.
+    if (this.turnOpen) this.options.onVoiceActivity?.(false);
+    this.turnOpen = false;
+    this.preRoll = [];
     this.detachSocket();
     this.apply(this.translator.reset(this.elapsed()));
     try {
@@ -460,42 +478,58 @@ export class GeminiLiveConnection {
     this.capture = { source, node };
   }
 
+  /**
+   * Microphone block → Gemini, with turn boundaries decided here: speech opens
+   * the learner's turn (with a short pre-roll), and the turn closes only after
+   * `TURN_END_SILENCE_MS` of silence, on "I've finished", or on mute. Between
+   * turns nothing is sent. Loudness only; no audio is kept beyond the pre-roll.
+   */
   private onMicrophoneBlock(samples: Float32Array): void {
     if (!this.ready || !this.context) return;
     const live = this.options.stream
       .getAudioTracks()
       .some((track) => track.enabled && track.readyState === "live");
     if (!live) {
-      // Muted: stop streaming and let the server flush what it has.
-      if (this.microphoneOpen) this.sendMessage(audioStreamEndMessage());
-      this.microphoneOpen = false;
-      this.reportVoice(null);
+      this.endTurn();
+      this.preRoll = [];
       return;
     }
-    this.microphoneOpen = true;
-    this.reportVoice(samples);
-    this.sendMessage(
-      audioMessage(
-        encodeMicrophoneChunk(samples, this.context.sampleRate, GEMINI_INPUT_SAMPLE_RATE),
-      ),
-    );
+    const blockMs = (samples.length / this.context.sampleRate) * 1000;
+    const chunk = encodeMicrophoneChunk(samples, this.context.sampleRate, GEMINI_INPUT_SAMPLE_RATE);
+    const now = this.now();
+
+    if (!this.turnOpen) {
+      this.preRoll.push(chunk);
+      const keep = Math.max(1, Math.ceil(PRE_ROLL_MS / blockMs));
+      if (this.preRoll.length > keep) this.preRoll.splice(0, this.preRoll.length - keep);
+      const detector = this.player?.isPlaying ? this.bargeIn : this.voice;
+      if (detector.push(samples, blockMs) !== "started") return;
+      this.voice.reset();
+      this.bargeIn.reset();
+      this.turnOpen = true;
+      this.lastSpeechAt = now;
+      this.sendMessage(activityStartMessage());
+      for (const buffered of this.preRoll) this.sendMessage(audioMessage(buffered));
+      this.preRoll = [];
+      this.options.onVoiceActivity?.(true);
+      return;
+    }
+
+    this.sendMessage(audioMessage(chunk));
+    if (rms(samples) >= SILENCE_LEVEL) this.lastSpeechAt = now;
+    else if (now - this.lastSpeechAt >= TURN_END_SILENCE_MS) this.endTurn();
   }
 
   /**
-   * Tells the classroom when the learner starts/stops speaking, from the
-   * microphone's loudness. Ignored while the teacher's voice plays (echo).
+   * Ends the learner's turn now ("I've finished", mute, or the long silence):
+   * Gemini then answers what was said. Returns false when no turn is open.
    */
-  private reportVoice(samples: Float32Array | null): void {
-    const notify = this.options.onVoiceActivity;
-    if (!notify || !this.context) return;
-    if (!samples) {
-      if (this.voice.isSpeaking) notify(false);
-      this.voice.reset();
-      return;
-    }
-    if (this.player?.isPlaying && !this.voice.isSpeaking) return;
-    const change = this.voice.push(samples, (samples.length / this.context.sampleRate) * 1000);
-    if (change) notify(change === "started");
+  endTurn(): boolean {
+    if (!this.turnOpen) return false;
+    this.turnOpen = false;
+    this.sendMessage(activityEndMessage());
+    this.options.onVoiceActivity?.(false);
+    return true;
   }
 
   private fail(error: RealtimeConnectionError): void {
@@ -520,6 +554,8 @@ export class GeminiLiveConnection {
   }
 
   private teardown(): void {
+    this.turnOpen = false;
+    this.preRoll = [];
     if (this.resumeTimer) clearTimeout(this.resumeTimer);
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.resumeTimer = null;

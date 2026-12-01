@@ -1,5 +1,6 @@
 import type { WebSocketRoute } from "@playwright/test";
 
+import { fakeVoiceFile } from "./helpers/fake-voice";
 import { expect, test, type Page } from "./helpers/fixtures";
 
 import { EXAM_TURNS, examEvaluationOutput } from "../fixtures/realtime/exam-conversation";
@@ -27,6 +28,7 @@ test.use({
     args: [
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${fakeVoiceFile()}`,
       "--autoplay-policy=no-user-gesture-required",
     ],
   },
@@ -55,6 +57,7 @@ interface GeminiStandIn {
   setups: unknown[];
   notes: string[];
   audioChunks: number;
+  activityEnds: number;
   sockets: number;
   /** The learner says `text` (synthetic transcript, no confidence); the model replies. */
   learner(text: string): void;
@@ -80,6 +83,7 @@ async function installGemini(page: Page): Promise<GeminiStandIn> {
     setups: [],
     notes: [],
     audioChunks: 0,
+    activityEnds: 0,
     sockets: 0,
     learner(text) {
       if (!current) throw new Error("no Gemini socket");
@@ -93,12 +97,16 @@ async function installGemini(page: Page): Promise<GeminiStandIn> {
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as {
         setup?: unknown;
-        realtimeInput?: { audio?: unknown };
+        realtimeInput?: { audio?: unknown; activityEnd?: unknown };
         clientContent?: { turns: { parts: { text: string }[] }[] };
       };
       if (message.setup) {
         standIn.setups.push(message.setup);
         socket.send(JSON.stringify({ setupComplete: {} }));
+        return;
+      }
+      if (message.realtimeInput?.activityEnd) {
+        standIn.activityEnds += 1;
         return;
       }
       if (message.realtimeInput?.audio) {
@@ -191,6 +199,11 @@ test("a lesson with the Gemini teacher: locked token, live transcript, saved tur
   expect(gemini.setups).toEqual([{ model: "models/gemini-3.8-live", sessionResumption: {} }]);
   expect(gemini.notes[0]).toMatch(/^\[Classroom note\] /);
   await expect.poll(() => gemini.audioChunks).toBeGreaterThan(0);
+  // The learner's turn stays open through pauses; "I've finished" ends it at once.
+  const finished = page.getByRole("button", { name: /I’ve finished/ });
+  await expect(finished).toBeVisible();
+  await finished.click();
+  await expect.poll(() => gemini.activityEnds).toBe(1);
 
   await page.getByRole("button", { name: "End lesson" }).click();
   await expect(page.getByText("Lesson finished — bravo !")).toBeVisible();
@@ -226,8 +239,11 @@ test("a lesson with the Gemini teacher: locked token, live transcript, saved tur
   );
   await page.goto(`/reports/${sessionId}`);
   await expect(page.getByText(reportFeedbackOutput.summary)).toBeVisible();
-  // Unknown confidence → the "j’ai resté" correction is not reported as a mistake.
-  await expect(page.getByText("je suis resté", { exact: true })).toHaveCount(0);
+  // Gemini gives no confidence: real multi-word mistakes are shown, labelled as unverified;
+  // invented ones never are.
+  await expect(page.getByText(/doesn’t tell us how sure it was/)).toBeVisible();
+  await expect(page.getByText("je suis resté", { exact: true })).toBeVisible();
+  await expect(page.getByText("j’ai mangé", { exact: true })).toHaveCount(0);
 });
 
 test("the privacy page names Google and explains the free tier", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 
+import { fakeVoiceFile } from "./helpers/fake-voice";
 import { expect, test } from "./helpers/fixtures";
 
 /**
@@ -38,6 +39,7 @@ test.use({
     args: [
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${fakeVoiceFile()}`,
       "--autoplay-policy=no-user-gesture-required",
     ],
   },
@@ -61,10 +63,11 @@ test("streams 16 kHz microphone audio and plays Gemini's reply under the app's C
 
   const received: {
     setup?: unknown;
+    activityStarts: number;
     audioChunks: number;
     mimeTypes: Set<string>;
     content: unknown[];
-  } = { audioChunks: 0, mimeTypes: new Set(), content: [] };
+  } = { activityStarts: 0, audioChunks: 0, mimeTypes: new Set(), content: [] };
   let url = "";
   await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (socket) => {
     url = socket.url();
@@ -78,7 +81,12 @@ test("streams 16 kHz microphone audio and plays Gemini's reply under the app's C
         );
         return;
       }
-      const input = message.realtimeInput as { audio?: { mimeType: string } } | undefined;
+      const input = message.realtimeInput as
+        { audio?: { mimeType: string }; activityStart?: object } | undefined;
+      if (input?.activityStart) {
+        received.activityStarts += 1;
+        return;
+      }
       if (input?.audio) {
         received.audioChunks += 1;
         received.mimeTypes.add(input.audio.mimeType);
@@ -165,6 +173,8 @@ test("streams 16 kHz microphone audio and plays Gemini's reply under the app's C
   expect(received.setup).toEqual({ model: "models/gemini-3.8-live", sessionResumption: {} });
   expect(result.sent).toBe(true);
   expect(received.content).toHaveLength(1);
+  // Speech opens the learner's turn (the device decides turns), then 16 kHz audio flows.
+  expect(received.activityStarts).toBe(1);
   expect(received.audioChunks).toBeGreaterThan(5);
   expect([...received.mimeTypes]).toEqual(["audio/pcm;rate=16000"]);
   expect(result.playing).toBe(1);

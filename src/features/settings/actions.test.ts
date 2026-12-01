@@ -88,7 +88,6 @@ describe("updatePreferencesAction", () => {
       pauseNudgeSeconds: 8,
       pauseHelpSeconds: 20,
       storeTranscripts: false,
-      cameraAnalysisEnabled: true,
       dataRetentionDays: null,
     });
     expect(result).toEqual({ ok: true });

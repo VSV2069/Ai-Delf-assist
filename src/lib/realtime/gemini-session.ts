@@ -1,6 +1,5 @@
 import {
   ActivityHandling,
-  EndSensitivity,
   Modality,
   type CreateAuthTokenParameters,
   type LiveConnectConfig,
@@ -31,14 +30,6 @@ export const GEMINI_NEW_SESSION_SECONDS = 60;
  * mints a new one through the normal reconnect path.
  */
 export const GEMINI_TOKEN_LIFETIME_SECONDS = 90 * 60;
-
-/**
- * Silence before Gemini ends the learner's turn. Docs: ~800 ms default, longer
- * values add latency. Learners need more (owner feedback 2026-12-01: answers
- * were cut off), so we trade a little latency for not interrupting.
- */
-export const LOW_EAGERNESS_SILENCE_MS = 2000;
-export const MEDIUM_EAGERNESS_SILENCE_MS = 1600;
 
 /** Most custom-vocabulary entries that help (docs: best results ≤ 100). */
 const MAX_VOCABULARY = 100;
@@ -84,15 +75,10 @@ export function toGeminiLiveConfig(
     },
     outputAudioTranscription: {},
     realtimeInputConfig: {
-      // Detected end of speech is the end of the learner's turn, so be patient:
-      // learners pause mid-sentence far longer than native speakers do.
-      automaticActivityDetection: {
-        endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-        silenceDurationMs:
-          plan.turnDetection.eagerness === "low"
-            ? LOW_EAGERNESS_SILENCE_MS
-            : MEDIUM_EAGERNESS_SILENCE_MS,
-      },
+      // Turn boundaries are decided on the device (activityStart/activityEnd):
+      // the learner's turn ends after a long silence or "I've finished", never
+      // on a short thinking pause (owner feedback 2026-12-01).
+      automaticActivityDetection: { disabled: true },
       activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
     },
     // Audio-only sessions otherwise end after 15 minutes (exams can be longer).

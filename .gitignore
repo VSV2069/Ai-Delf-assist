@@ -49,5 +49,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 
-# vendored MediaPipe assets (scripts/vendor-mediapipe.mjs)
+# MediaPipe for the offline avatar landmark tool (scripts/vendor-mediapipe.mjs)
+/.cache/
 /public/vendor/mediapipe/

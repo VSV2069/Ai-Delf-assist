@@ -25,7 +25,7 @@ export const MICROPHONE_CONSTRAINTS: MediaStreamConstraints = {
 
 /**
  * Maps getUserMedia failures (DOMException names per the Media Capture spec)
- * to a device-independent code; shared by the microphone and the camera.
+ * to a device-independent code.
  */
 export function toMediaErrorCode(error: unknown): MicrophoneErrorCode {
   if (error instanceof MicrophoneError) return error.code;

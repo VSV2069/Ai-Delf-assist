@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * Vendors the on-device camera-analysis assets into public/vendor/mediapipe/
- * (git-ignored), so the browser loads them from our origin — never from a
- * third-party CDN at runtime:
+ * Development tool only (the app itself never uses a camera or MediaPipe).
+ * Prepares MediaPipe's Face Landmarker in .cache/mediapipe/ (git-ignored) so
+ * `npm run avatar:landmarks` can map the face points of the teacher's
+ * portrait once, offline:
  *   - the Wasm runtime of @mediapipe/tasks-vision (copied from node_modules,
  *     same version as the JS bundle);
  *   - the Face Landmarker model (Apache-2.0), downloaded once and verified
  *     against a pinned SHA-256.
- * Without network access the model is skipped with a warning; the classroom
- * then says camera observations are unavailable instead of faking them.
  */
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -16,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const out = join(root, "public", "vendor", "mediapipe");
+const out = join(root, ".cache", "mediapipe");
 // The package's "exports" map hides package.json, so resolve the directory directly.
 const pkgDir = join(root, "node_modules", "@mediapipe", "tasks-vision");
 const { version } = JSON.parse(await readFile(join(pkgDir, "package.json"), "utf8"));
@@ -67,6 +66,6 @@ try {
 } catch (error) {
   await rm(modelPath, { force: true });
   console.warn(
-    `[mediapipe] model not available (${error instanceof Error ? error.message : error}); camera observations will show as unavailable.`,
+    `[mediapipe] model not available (${error instanceof Error ? error.message : error}); the landmark tool can't run unavailable.`,
   );
 }

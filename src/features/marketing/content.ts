@@ -103,7 +103,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Do I need a camera?",
     answer:
-      "No. Your voice is all you need. The camera is optional: if you turn it on, it only powers your own preview and, if you opt in, simple neutral observations such as whether your face stayed in frame. Video is analysed on your device and never uploaded.",
+      "No. Your voice is all you need: lessons and exam simulations are voice only, and the app never uses your camera.",
   },
   {
     question: "Is my voice recorded?",

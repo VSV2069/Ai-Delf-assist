@@ -103,9 +103,7 @@ describe("session transitions", () => {
       nudgesGiven: 1,
     };
     await completeSessionAction(SESSION_ID, metrics);
-    expect(saveSpeechAnalytics).toHaveBeenCalledWith(user, SESSION_ID, metrics, {
-      allowVision: true,
-    });
+    expect(saveSpeechAnalytics).toHaveBeenCalledWith(user, SESSION_ID, metrics);
 
     saveSpeechAnalytics.mockClear();
     await completeSessionAction(SESSION_ID, { ...metrics, wordsSpoken: -1 });

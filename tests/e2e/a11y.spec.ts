@@ -11,7 +11,7 @@ import { installProvider, MOCK, PASSWORD, signUpOnboarded } from "./helpers/real
 
 /** Automated WCAG 2.1 A/AA checks (axe-core) on the main learner screens. */
 test.use({
-  permissions: ["microphone", "camera"],
+  permissions: ["microphone"],
   launchOptions: {
     args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
   },
@@ -54,11 +54,6 @@ test("dashboard, classroom (pre-join, live, assistant) and report have no WCAG A
 
   await page.getByRole("button", { name: "Join the lesson" }).click();
   await expect(page.getByRole("log", { name: "Lesson transcript" })).toContainText("Dimanche");
-  await page
-    .getByRole("toolbar", { name: "Lesson controls" })
-    .getByRole("button", { name: "Camera", exact: true })
-    .click();
-  await expect(page.getByLabel("Your camera preview, visible only to you")).toBeVisible();
   await expectAccessible(page, "classroom live");
 
   await page.getByRole("tab", { name: "Assistant" }).click();

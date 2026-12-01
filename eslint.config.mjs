@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored third-party runtime (scripts/vendor-mediapipe.mjs).
     "public/vendor/**",
+    // MediaPipe for the offline avatar landmark tool (scripts/vendor-mediapipe.mjs).
+    ".cache/**",
   ]),
 ]);
 

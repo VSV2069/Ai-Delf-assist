@@ -7,7 +7,7 @@
 ## 1. Vision
 
 A virtual French teacher that looks and behaves like a real teacher in a live video
-call. The learner opens the classroom, turns on the microphone (camera optional) and
+call. The learner opens the classroom, turns on the microphone (no camera is used) and
 speaks French. The teacher listens, answers in real time at the learner's level,
 notices mistakes, encourages longer answers, explains when useful, runs realistic
 DELF/DALF speaking simulations and produces evidence-based reports while remembering
@@ -34,8 +34,9 @@ Two experiences:
    exact missing credential names; fallbacks are labelled as fallbacks.
 4. Demo data is always labelled as demo data.
 5. AI results are **never** presented as official DELF/DALF results.
-6. Camera analysis produces neutral observations only — no emotion, personality,
-   honesty, intelligence or "confidence" inference, and it never affects exam scores.
+6. The app does not use the camera (removed at the owner's request, 2026-12-01). If video
+   ever returns: neutral observations only — no emotion, personality, honesty,
+   intelligence or "confidence" inference, and never in exam scores.
 7. Raw audio and video are not stored by default. Transcript storage is user-controlled.
 8. Speaking quality and latency come before feature breadth.
 
@@ -71,11 +72,10 @@ Review Mistakes. **All values from the database**; empty states when there is no
 Layout — **left:** teacher video/avatar, teacher name, speaking indicator, connection
 status, subtle speaking animation · **right:** live transcript, learning assistant
 (mistakes, vocabulary suggestions, speaking analytics) · **bottom:** microphone,
-camera, end session, subtitles, repeat question, slow down, request explanation.
+end session, subtitles, repeat question, slow down, request explanation, "I've finished".
 
 - Works on desktop and mobile browsers.
-- Clear microphone and camera permission handling (prompt, denied, missing device,
-  device in use). Camera can be disabled while voice continues.
+- Clear microphone permission handling (prompt, denied, missing device, device in use).
 - Modes:
   - **Friendly teacher** — supportive, conversational, constructive corrections,
     explains grammar and vocabulary, adapts complexity.
@@ -88,7 +88,9 @@ camera, end session, subtitles, repeat question, slow down, request explanation.
 
 Speaking (topic conversations) is the MVP priority. Grammar, vocabulary (flashcards
 with spaced repetition), pronunciation, listening, reading and writing (AI feedback)
-each ship with a **small but genuinely functional** set — no empty placeholder pages.
+each ship with a genuinely functional set — no empty placeholder pages. Reading,
+listening and writing each offer **50 original practice tests** across A1–C2; answers
+(and writing model answers) stay hidden until the learner chooses to open them.
 
 ### 4.7 DELF/DALF Exam Center
 
@@ -115,7 +117,7 @@ practice recommendations. Charts render stored data only.
 ### 4.10 Settings & privacy
 
 Defaults (teacher mode, support language, subtitles, speech speed), transcript storage
-toggle, camera analysis opt-in, data retention period, export/delete data, delete account.
+toggle, data retention period, export/delete data, delete account.
 
 ### 4.11 Pricing hypothesis (landing page)
 
@@ -148,7 +150,9 @@ Pause handling: brief pause → nothing; longer pause → gentle encouragement
 (« Prenez votre temps. Vous pouvez continuer. »); extended silence → offer help.
 Full specification: [AI_SYSTEM.md](./AI_SYSTEM.md).
 
-## 6. Computer vision (optional)
+## 6. Computer vision (removed 2026-12-01)
+
+> Removed at the owner's request: the app no longer uses the camera. Kept for history.
 
 Browser-only MediaPipe Face Landmarker. Possible measurements: face detected, face
 position, head orientation, approximate gaze, mouth movement while speaking. Output is

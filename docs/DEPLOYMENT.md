@@ -96,8 +96,7 @@ it before inviting learners. Target platform: **Vercel** (Node.js runtime) + **S
    DELF B1 simulation and finish it; open a DALF C2 simulation and play the audio document.
 
 6. Import the repository. Framework preset: Next.js. Build command: `npm run build`
-   (its `prebuild` step vendors the MediaPipe Wasm from `node_modules` and downloads the
-   face model from `storage.googleapis.com`, verifying its SHA-256). Node.js 22.
+   (no prebuild step: the camera feature and its MediaPipe assets were removed). Node.js 22.
 7. Set the environment variables (§4) for Production and Preview **before the first
    build**. The security headers and CSP are computed at build time.
 8. Deploy. Use a Preview deployment with its own Supabase project, or at least separate
@@ -135,8 +134,8 @@ Set for every response in `next.config.ts` from `src/lib/security/headers.ts`:
   - `frame-ancestors 'none'`, `frame-src 'none'`, `object-src 'none'`, `form-action 'self'`, `base-uri 'self'`.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin`.
-- `Permissions-Policy`: camera, microphone, autoplay and fullscreen are allowed for our
-  own origin only; the rest are off.
+- `Permissions-Policy`: microphone, autoplay and fullscreen are allowed for our own origin
+  only; the camera and the rest are off (`camera=()`).
 - `Strict-Transport-Security: max-age=31536000` when the site URL is HTTPS.
 
 Why inline scripts are allowed: Cache Components prerenders static shells that contain
@@ -171,8 +170,7 @@ against local stand-ins so far.
    assessable". DALF C2: the audio document plays twice. _(first live run: examiner, TTS)_
 5. Learning Center: listening and pronunciation "Load the recording" (TTS); writing
    feedback. _(first live run)_
-6. Camera: with consent, observations appear in the report; DevTools → Network shows no
-   requests to other hosts from the vision worker.
+6. No camera: the browser never asks for camera access (the app requests audio only).
 7. Settings: turn transcripts off → a lesson stores no messages; delete learning data;
    delete the account.
 8. Headers (§5) and `select jobname from cron.job;` (§2.6).

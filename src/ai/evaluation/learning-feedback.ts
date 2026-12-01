@@ -6,6 +6,7 @@ import type { SupportLanguage, TeacherMode } from "@/domain/learning";
 
 import {
   clip,
+  isClearlyHeard,
   isSafeToCorrect,
   isLearnerQuote,
   learnerTexts,
@@ -22,7 +23,7 @@ import {
  * point at text that was heard clearly, unknown rule keys are normalised.
  * Practice feedback only: never an exam score, never "official".
  */
-export const FEEDBACK_ENGINE_VERSION = "feedback-2026.11.2";
+export const FEEDBACK_ENGINE_VERSION = "feedback-2026.12.1";
 
 /** Below this many learner words there is too little to evaluate. */
 export const MIN_WORDS_FOR_FEEDBACK = 15;
@@ -128,6 +129,11 @@ export const reportMetricsSchema = z.object({
   vocabulary: z.array(z.object({ word: z.string(), meaning: z.string(), example: z.string() })),
   /** False when transcripts are off: quotes were checked but not kept. */
   evidenceStored: z.boolean(),
+  /**
+   * "unverified": the speech recogniser gave no confidence (Gemini), so the
+   * corrections come from the transcript as written and are labelled so.
+   */
+  transcriptConfidence: z.enum(["scored", "unverified"]).optional(),
   learnerWords: z.int().min(0),
 });
 export type ReportMetrics = z.infer<typeof reportMetricsSchema>;
@@ -238,7 +244,16 @@ export function emptyReport(
 export function validateFeedback(
   raw: FeedbackModelOutput,
   input: FeedbackInput,
-  options: { evidenceStored: boolean },
+  options: {
+    evidenceStored: boolean;
+    /**
+     * The provider never gives recognition confidence (Gemini): corrections
+     * may come from turns with unknown confidence, but only for phrases of
+     * two words or more that the learner really said, and the report says the
+     * transcript is unverified. Spans flagged as unclear still never count.
+     */
+    unverifiedTranscript?: boolean;
+  },
 ): ValidatedReport {
   const texts = learnerTexts(input.turns);
 
@@ -272,8 +287,12 @@ export function validateFeedback(
     if (correction.confidence < MIN_CORRECTION_CONFIDENCE) continue;
     if (!original || !corrected || normalizeForMatch(original) === normalizeForMatch(corrected))
       continue;
-    // Never report text the recogniser was unsure about — or gave no confidence for — as a mistake.
-    if (!isSafeToCorrect(original, texts)) continue;
+    // Never report text the recogniser was unsure about — or gave no confidence for — as a mistake,
+    // unless the provider gives no confidence at all (then: multi-word, verbatim, labelled).
+    const allowed = options.unverifiedTranscript
+      ? wordCount(original) >= 2 && isClearlyHeard(original, texts)
+      : isSafeToCorrect(original, texts);
+    if (!allowed) continue;
     const key = normalizeForMatch(original);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -323,6 +342,7 @@ export function validateFeedback(
         })),
       evidenceStored: options.evidenceStored,
       learnerWords: learnerWordCount(input.turns),
+      ...(options.unverifiedTranscript ? { transcriptConfidence: "unverified" as const } : {}),
     },
   };
 }

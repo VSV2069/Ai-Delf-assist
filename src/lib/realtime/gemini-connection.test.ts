@@ -170,33 +170,82 @@ describe("GeminiLiveConnection", () => {
     expect(live.status).toBe("connected");
   });
 
-  it("streams microphone blocks as 16 kHz PCM and stops while muted", async () => {
+  it("opens the learner's turn on speech (with pre-roll) and sends only 16 kHz PCM", async () => {
     await connected();
     const port = worklets[0]!.port;
-    port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
-    expect(sockets[0]!.sent.at(-1)).toMatchObject({
-      realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000" } },
-    });
-    track.enabled = false;
-    port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
-    port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
-    expect(sockets[0]!.sent.at(-1)).toEqual({ realtimeInput: { audioStreamEnd: true } });
+    const block = (level: number) => ({ data: new Float32Array(2048).fill(level) }) as MessageEvent;
+    port.onmessage?.(block(0)); // silence between turns: nothing is sent
+    expect(sockets[0]!.sent).toHaveLength(1); // the setup only
+    for (let index = 0; index < 6; index++) port.onmessage?.(block(0.1));
+    const sent = sockets[0]!.sent.slice(1) as Record<string, { audio?: { mimeType: string } }>[];
+    expect(sent[0]).toEqual({ realtimeInput: { activityStart: {} } });
     expect(
-      sockets[0]!.sent.filter((message) => JSON.stringify(message).includes("audioStreamEnd")),
-    ).toHaveLength(1);
+      sent
+        .slice(1)
+        .every((message) => message.realtimeInput?.audio?.mimeType === "audio/pcm;rate=16000"),
+    ).toBe(true);
+    expect(voice).toEqual([true]);
   });
 
-  it("reports the learner's voice from the microphone's loudness (no audio kept)", async () => {
-    await connected();
+  it("keeps the turn open through a thinking pause and ends it after 10 s of silence", async () => {
+    let clock = 0;
+    const live = new GeminiLiveConnection({
+      getCredentials: async () => ({
+        token: "auth_tokens/t1",
+        model: "gemini-3.8-live",
+        apiVersion: "v1beta",
+      }),
+      stream: { getAudioTracks: () => [track] } as unknown as MediaStream,
+      audioElement: audio as unknown as HTMLAudioElement,
+      onEvent: (event) => events.push(event),
+      onVoiceActivity: (speaking) => voice.push(speaking),
+      createWebSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+      createAudioContext: () => context as unknown as AudioContext,
+      now: () => clock,
+    });
+    const done = live.connect();
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
+    sockets[0]!.open();
+    sockets[0]!.receive({ setupComplete: {} });
+    await done;
     const port = worklets[0]!.port;
-    for (let index = 0; index < 8; index++) {
+    const block = (level: number) => ({ data: new Float32Array(2048).fill(level) }) as MessageEvent;
+    const ends = () =>
+      sockets[0]!.sent.filter((message) => JSON.stringify(message).includes("activityEnd"));
+    for (let index = 0; index < 6; index++) port.onmessage?.(block(0.1));
+    clock = 6000; // a 6-second pause to think
+    port.onmessage?.(block(0));
+    expect(ends()).toHaveLength(0);
+    port.onmessage?.(block(0.1)); // continues the answer
+    clock = 15_000;
+    port.onmessage?.(block(0));
+    expect(ends()).toHaveLength(0);
+    clock = 16_100; // 10 s since the last sound
+    port.onmessage?.(block(0));
+    expect(ends()).toHaveLength(1);
+    expect(voice).toEqual([true, false]);
+  });
+
+  it('"I\'ve finished" ends the turn at once; muting ends it too', async () => {
+    const live = await connected();
+    const port = worklets[0]!.port;
+    for (let index = 0; index < 6; index++) {
       port.onmessage?.({ data: new Float32Array(2048).fill(0.1) } as MessageEvent);
     }
-    expect(voice).toEqual([true]);
-    for (let index = 0; index < 40; index++) {
-      port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
+    expect(live.endTurn()).toBe(true);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ realtimeInput: { activityEnd: {} } });
+    expect(live.endTurn()).toBe(false);
+    for (let index = 0; index < 6; index++) {
+      port.onmessage?.({ data: new Float32Array(2048).fill(0.1) } as MessageEvent);
     }
-    expect(voice).toEqual([true, false]);
+    track.enabled = false;
+    port.onmessage?.({ data: new Float32Array(2048) } as MessageEvent);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ realtimeInput: { activityEnd: {} } });
+    expect(voice).toEqual([true, false, true, false]);
   });
 
   it("asks the teacher to start, then sends steering notes as labelled text", async () => {

@@ -110,14 +110,17 @@ PostgREST `order` and `limit` (needed by `.limit(1).maybeSingle()` queries).
 The stand-in serves every catalogue material from `src/content/*` and the vocabulary
 catalogue, stores `vocabulary_progress` upserts, answers `writing_feedback` requests with
 `/__writing-output`, and reuses the TTS stand-in for listening/pronunciation audio.
-`tests/e2e/learn.spec.ts` covers one flow per area with axe.
+`tests/e2e/learn.spec.ts` covers one flow per area with axe, plus the test banks: 50
+activities per area, the level jump links, and answer keys / model answers that stay
+closed until opened. `src/content/seed-sql.test.ts` checks the banks themselves (counts per
+level, original-source labels, answer positions spread over the options, distinct options,
+each writing model answer inside its own word range).
 
-### Camera observations
+### Camera observations (removed)
 
-`tests/e2e/vision.spec.ts` runs the real Face Landmarker in a worker on Chromium's fake
-camera (synthetic pattern, no face), checks consent gating, the off switch, that only
-aggregate shares are stored (the stand-in mirrors the RLS consent rule) and that no
-request leaves the origin. Accuracy on real faces is not testable here.
+The camera feature and `tests/e2e/vision.spec.ts` were removed on 2026-12-01 at the
+owner's request. `classroom-premium.spec.ts` checks that a lesson works voice-only and the
+headers test checks `camera=()`.
 
 ### Text-to-speech stand-in
 
@@ -209,7 +212,7 @@ OpenAI; live calls need a real key (see the roadmap's external blockers).
 | 3   | Onboarding completion               | E2E ✅ + pgTAP `complete_onboarding` ✅ + domain unit tests ✅                                                                                                       | 5           |
 | 4   | AI session creation                 | route integration ✅ + service unit tests ✅ + E2E ✅ (dashboard → classroom in every lesson spec)                                                                   | 6           |
 | 5   | Microphone permission denied        | component ✅ + E2E ✅ (stubbed `NotAllowedError`) + mapping unit tests ✅                                                                                            | 7           |
-| 6   | Camera permission denied            | unit ✅ (mapping, `useCamera`) + E2E ✅ (blocked camera explained, voice continues; camera never sent to the provider)                                               | 10          |
+| 6   | Camera permission denied            | **N/A since 2026-12-01** — the camera was removed at the owner's request; the app requests audio only (`camera=()`, voice-only E2E)                                  | 10          |
 | 7   | Realtime connection failure         | adapter ✅ + controller ✅ + E2E ✅ (503 not configured, SDP 401 in real WebRTC)                                                                                     | 7           |
 | 8   | AI response interruption (barge-in) | transcript reducer + pause monitor ✅ (fixtures) + E2E ✅ (controls reach the provider; manual interrupt) — live barge-in still needs a key                          | 7 / 9       |
 | 9   | Session completion                  | E2E ✅ (start → talk → end → completed, summary kept after refresh) + action unit tests ✅                                                                           | 8           |
